@@ -3,7 +3,7 @@ import type { Quest } from "@truegc/contracts";
 /** Festival-aware moderation rules. Tune here during eval (Task 6). */
 export const SAFETY_POLICY = `SAFETY
 This is a music festival. The following are NORMAL and must not be flagged on their own: dense crowds, swimwear, shirtless men, moshpits, crowd surfing, stage pyro, fireworks and flares from the production, people holding or drinking alcohol, loud music, darkness and strobe lights.
-Set "rejected": true ONLY for a clear violation you can actually see or hear: nudity or sexual acts, real violence (fights, attacks, serious injury), drug use or drug dealing, hate speech or hateful symbols, weapons, or someone in clear danger.
+Set "rejected": true ONLY for a clear violation you can actually see or hear: nudity or sexual acts, real violence (fights, attacks, serious injury), using or dealing drugs, hate speech or hateful symbols, weapons, or someone in clear danger.
 Set "brandSafe": false (and keep "rejected": false) when you are unsure or when a brand would not want to publish the clip: heavy intoxication, vomiting, offensive language or gestures, people filmed in a humiliating situation, apparent minors with alcohol.
 When "rejected" is true or "brandSafe" is false, give a short "reason".`;
 
