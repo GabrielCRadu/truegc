@@ -58,16 +58,6 @@ A Hono API with an in-process job runner processes clips and renders videos
 with Remotion on the same machine: 1080x1920, 30 fps, H.264, with captions,
 logo, song and end card. Data, files and sign-in are on Supabase.
 
-## Known limitations
-
-- A clip that misses the quest can still get points for quality and hook, and
-  requirements with several conditions are judged leniently. See
-  [docs/handoff-scoring.md](docs/handoff-scoring.md).
-- Without `AI_MODE=real` the scores are random placeholders.
-- Only one machine may run the worker against the shared database.
-- Rendered videos are large and start slowly on a weak connection.
-- The API has no authorisation; it is meant for the demo only.
-
 ## Running it
 
 You need Node, pnpm 9, ffmpeg and a Supabase project (or `STORE=memory` to
