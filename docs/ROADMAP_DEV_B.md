@@ -4,7 +4,7 @@ Owner: Dev B. Update the checkboxes and the Status line after every sprint.
 Source of truth for scope: CLAUDE.md, docs/P1_DEV_B_INTELLIGENCE.md,
 docs/P2_DEV_B_WEB.md. This file only adds sequencing and sprint breakdown.
 
-Status: Sprint 0 done on code side (see Log). Waiting on: real clips in fixtures/clips, GEMINI_API_KEY + ANTHROPIC_API_KEY in .env. Task 1 DONE. Next: Task 2 (Gemini analysis), start with 2.1.
+Status: Sprint 0 done on code side (see Log). Waiting on: real clips in fixtures/clips, GEMINI_API_KEY + ANTHROPIC_API_KEY in .env. Task 1 DONE. Task 2 in progress, order changed: pure parts first (2.1-2.4), real Gemini client last (2.5) because GEMINI_API_KEY and real clips are missing.
 Clock: T+0:00 not yet set (write the real start time here: ____). Upstream docs now use numbered checkpoints instead of T+ times; the times below are only our own pacing.
 
 Environment checked: ffmpeg 8.1.2 with blackdetect, blurdetect, ebur128 and
@@ -54,15 +54,22 @@ Fallbacks:
 - A filter output is hard to parse in 1.3/1.4 -> use ffprobe frame sampling or skip the metric for the demo and set it to a neutral value, note in decisions.md.
 - Task takes > 1h30 -> ship 1.1, 1.2, 1.5 (duration + black + audio), defer blur.
 
-### Task 2 - Gemini analysis (T+1:45 to T+3:30, 1h 45) -> sprints later
-- [ ] 2.1 Gemini Files API upload + wait until ACTIVE (15 min)
-- [ ] 2.2 Structured JSON call with Zod-derived schema, festival-aware safety prompt (30 min)
-- [ ] 2.3 criteria with evidenceSec + reason, roles, bestSegment, summary (20 min)
-- [ ] 2.4 score = criteria 60 + quality 20 + hook 20 (10 min)
-- [ ] 2.5 Zod validate + retry once on invalid JSON (10 min)
-- [ ] 2.6 analyzeClip(): quality gate first, reject = no Gemini call (10 min)
-- [ ] 2.7 hash-based cache (pulled forward from Task 6, it saves time while tuning) (10 min)
-Done when: a fixture clip returns a full valid Analysis. Fallback: if Files API upload is slow, inline base64 for clips under 20 MB.
+### Task 2 - Gemini analysis (1h 45) -> MINI SPRINTS
+
+No GEMINI_API_KEY, no real clips yet -> build everything behind an injectable
+`GeminiPort` and test with a fake. The real client is the LAST sprint (needs the key).
+Output: `analyzeClip(file, quest, submissionId)` in packages/ai/src/analysis/.
+
+| Sprint | Time | What | Done when |
+|---|---|---|---|
+| 2.1 | 10 min | `computeScore()` pure: criteria 60 (passed share), quality 20 (ok, minus blur/silence penalty), hook 20 (roles.hook). Rejected = 0 | unit tests on edge cases (no criteria, all pass, none pass) |
+| 2.2 | 15 min | Zod `GeminiOutput` (safety, criteria, roles, bestSegment, summary) + `toAnalysis()`: passed criteria must carry evidenceSec, clamp segment to duration, drop unknown criterion ids | invalid / partial outputs are rejected or repaired, tested |
+| 2.3 | 15 min | `buildPrompt(quest)`: festival-aware safety policy, criteria list, role definitions, evidence rules | prompt snapshot test contains every criterion id and the policy |
+| 2.4 | 20 min | `analyzeClip()` orchestration with fake `GeminiPort`: quality gate first (reject = no Gemini call), parse, retry once on invalid JSON, hash cache | tests: rejected clip never calls Gemini; bad JSON retried once; cache hit skips call |
+| 2.5 | 25 min | Real `GeminiPort` with @google/genai: Files API upload, wait ACTIVE, generateContent with JSON schema. `pnpm --filter @truegc/ai analyze <clip>` smoke script | NEEDS KEY + a real clip: one clip returns a valid Analysis |
+| 2.6 | 10 min | Wire into package index behind `AI_MODE=real` (default stays stub so Dev A tests keep passing); note in decisions.md | api tests still green, real mode works with key |
+
+Fallback: Files API upload slow -> inline base64 for clips under 20 MB.
 
 ### Checkpoint T+3:30 with Dev A (15 min max)
 - [ ] fixture clip goes upload -> SCORED through the API
