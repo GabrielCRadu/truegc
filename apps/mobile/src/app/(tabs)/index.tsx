@@ -1,0 +1,54 @@
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { FlatList, RefreshControl, useWindowDimensions } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { api } from "../../api";
+import { FeedVideo } from "../../components/FeedVideo";
+import { Body, ErrorView, Loading, Title } from "../../components/ui";
+import { colors } from "../../theme";
+import type { FeedItem } from "../../types";
+
+export default function Feed() {
+  const { width } = useWindowDimensions();
+  const [items, setItems] = useState<FeedItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setItems(await api.feed());
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  if (error && !items) return <ErrorView message={error} onRetry={load} />;
+  if (!items) return <Loading />;
+
+  return (
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <FlatList
+        data={items}
+        keyExtractor={(i) => i.cutId}
+        contentContainerStyle={{ padding: 20, gap: 32 }}
+        ListHeaderComponent={<Title>Feed</Title>}
+        ListEmptyComponent={<Body muted>No videos yet</Body>}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
+        renderItem={({ item }) => <FeedVideo item={item} width={width - 40} />}
+      />
+    </SafeAreaView>
+  );
+}

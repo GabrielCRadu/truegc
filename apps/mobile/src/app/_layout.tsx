@@ -1,0 +1,39 @@
+import { BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold } from "@expo-google-fonts/bricolage-grotesque";
+import {
+  InstrumentSans_400Regular,
+  InstrumentSans_500Medium,
+  InstrumentSans_600SemiBold,
+} from "@expo-google-fonts/instrument-sans";
+import { useFonts } from "expo-font";
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { View } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { PersonProvider } from "../person";
+import { colors } from "../theme";
+
+export default function RootLayout() {
+  const [loaded, error] = useFonts({
+    BricolageGrotesque_600SemiBold,
+    BricolageGrotesque_700Bold,
+    InstrumentSans_400Regular,
+    InstrumentSans_500Medium,
+    InstrumentSans_600SemiBold,
+  });
+  // On font failure fall back to system fonts rather than a blank app.
+  if (!loaded && !error) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+
+  return (
+    <SafeAreaProvider>
+      <PersonProvider>
+        <StatusBar style="light" />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="who" />
+          <Stack.Screen name="camera" options={{ presentation: "fullScreenModal", animation: "fade" }} />
+          <Stack.Screen name="send" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
+        </Stack>
+      </PersonProvider>
+    </SafeAreaProvider>
+  );
+}
