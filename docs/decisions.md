@@ -172,3 +172,23 @@ See docs/review-2026-12-12.md for the full review (Dev B items there).
   eligible clips. The order is the order in the video: opening first. Any
   failure falls back to score order.
 - `buildTimeline` is still deterministic.
+
+## Campaigns (design decisions 2026-12-12, Dev A)
+
+Source: `trueGC design decisions.md` (repo root). Overrides the "later" list in
+CLAUDE.md for: music bed, FCPXML export, phone feed.
+
+- Campaign = single (one quest, one chosen clip with overlays + song) or
+  multi (hook / content... / cta quests, one clip each). Stages
+  DRAFT -> FILMING (publish) -> READY (a cut is approved).
+- Quest fields visible / said / vibe become criteria directly (no AI call);
+  `avoid` goes into the description the analysis sees.
+- Draft quests take no uploads (409). Published quests cannot be edited.
+- Campaign cut: POST gives a DRAFT timeline (best scored clip per part),
+  organiser swaps parts, then renders. Approve puts it in the phone feed.
+- Song, music and sounds are organiser uploads into the public `brand`
+  bucket (signed upload url from `POST /uploads`).
+- Transitions are presets (cut / fade / slide / zoom) plus an optional
+  uploaded sound. No AI in the cut yet (Gemini quota).
+- Exports: raw clips zip and FCPXML 1.10 zip (Resolve). Media paths are
+  relative; Resolve may ask to relink. Captions ship as SRT.
