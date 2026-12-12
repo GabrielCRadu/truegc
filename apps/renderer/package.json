@@ -3,9 +3,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "studio": "remotion studio src/remotion/index.ts"
   },
   "dependencies": {
-    "@truegc/contracts": "workspace:*"
+    "@remotion/bundler": "4.0.549",
+    "@remotion/renderer": "4.0.549",
+    "@truegc/contracts": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "4.0.549",
+    "zod": "^4.6.7"
+  },
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@remotion/cli": "4.0.549",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0"
   }
 }
