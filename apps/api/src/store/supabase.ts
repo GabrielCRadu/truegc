@@ -1,6 +1,32 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Brand, Cut, CutStatus, Quest, Submission, SubmissionStatus, User, UserRole } from "@truegc/contracts";
-import type { CutPatch, NewQuest, NewSubmission, Store, SubmissionPatch } from "../ports.ts";
+import type {
+  Brand,
+  BrandAsset,
+  BrandKit,
+  Campaign,
+  Cut,
+  CutStatus,
+  Quest,
+  Submission,
+  SubmissionStatus,
+  User,
+  UserRole,
+} from "@truegc/contracts";
+import type {
+  BrandKitPatch,
+  CampaignPatch,
+  CampaignQuery,
+  CutPatch,
+  NewCampaign,
+  NewCut,
+  NewQuest,
+  NewSubmission,
+  QuestFields,
+  QuestPatch,
+  Store,
+  SubmissionPatch,
+} from "../ports.ts";
+import { sortCampaignQuests } from "../campaign-rules.ts";
 import { ApiError, notFound } from "../errors.ts";
 
 // Row shapes (snake_case) -> contract types (camelCase).
@@ -34,7 +60,55 @@ function toQuest(r: Row): Quest {
     criteria: r.criteria ?? [],
     brand: toBrand(brandRow),
     createdAt: r.created_at,
+    campaignId: r.campaign_id ?? null,
+    role: r.role ?? null,
+    position: r.position ?? 0,
+    status: r.status ?? "PUBLISHED",
+    visible: r.visible ?? null,
+    said: r.said ?? null,
+    vibe: r.vibe ?? null,
+    avoid: r.avoid ?? null,
+    referenceVideoUrl: r.reference_video_url ?? null,
   };
+}
+
+function questFieldsRow(q: QuestFields & { title?: string; description?: string; criteria?: unknown }): Row {
+  const row: Row = {};
+  const map: [keyof typeof q, string][] = [
+    ["title", "title"],
+    ["description", "description"],
+    ["criteria", "criteria"],
+    ["campaignId", "campaign_id"],
+    ["role", "role"],
+    ["position", "position"],
+    ["status", "status"],
+    ["visible", "visible"],
+    ["said", "said"],
+    ["vibe", "vibe"],
+    ["avoid", "avoid"],
+    ["referenceVideoUrl", "reference_video_url"],
+  ];
+  for (const [k, col] of map) if (q[k] !== undefined) row[col] = q[k];
+  return row;
+}
+
+function toCampaign(r: Row, publishedOnly = false): Campaign {
+  const qs = ((r.quests ?? []) as Row[]).map(toQuest).filter((q) => !publishedOnly || q.status === "PUBLISHED");
+  return {
+    id: r.id,
+    organiserId: r.organiser_id,
+    name: r.name,
+    type: r.type,
+    coverUrl: r.cover_url,
+    stage: r.stage,
+    settings: r.settings,
+    quests: sortCampaignQuests(qs),
+    createdAt: r.created_at,
+  };
+}
+
+function toAsset(r: Row): BrandAsset {
+  return { id: r.id, kind: r.kind, name: r.name, url: r.url, createdAt: r.created_at };
 }
 
 function toSubmission(r: Row): Submission {
@@ -61,6 +135,7 @@ function toCut(r: Row): Cut {
     videoUrl: r.video_url,
     error: r.error,
     createdAt: r.created_at,
+    campaignId: r.campaign_id ?? null,
   };
 }
 
@@ -76,6 +151,7 @@ function submissionPatchRow(p: SubmissionPatch): Row {
 
 function cutPatchRow(p: CutPatch): Row {
   const row: Row = { updated_at: new Date().toISOString() };
+  if (p.approvedAt !== undefined) row.approved_at = p.approvedAt;
   if (p.status !== undefined) row.status = p.status;
   if (p.timeline !== undefined) row.timeline = p.timeline;
   if (p.videoUrl !== undefined) row.video_url = p.videoUrl;
@@ -84,8 +160,29 @@ function cutPatchRow(p: CutPatch): Row {
 }
 
 const QUEST_SELECT = "*, brands(*)";
+const CAMPAIGN_SELECT = "*, quests(*)";
+
+function toKit(r: Row): Omit<BrandKit, "assets"> {
+  return {
+    organiserId: r.organiser_id,
+    logoUrl: r.logo_url,
+    primaryColor: r.primary_color,
+    accentColor: r.accent_color,
+    palette: r.palette ?? [],
+    font: r.font,
+    fontUrl: r.font_url,
+  };
+}
 
 export function createSupabaseStore(db: SupabaseClient): Store {
+  const listAssets = async (organiserId: string): Promise<BrandAsset[]> =>
+    (
+      must(
+        await db.from("brand_assets").select().eq("organiser_id", organiserId).order("created_at", { ascending: false }),
+        "assets",
+      ) as Row[]
+    ).map(toAsset);
+
   return {
     kind: "supabase",
     async listUsers(role?: UserRole) {
@@ -114,9 +211,7 @@ export function createSupabaseStore(db: SupabaseClient): Store {
           .from("quests")
           .insert({
             organiser_id: q.organiserId,
-            title: q.title,
-            description: q.description,
-            criteria: q.criteria,
+            ...questFieldsRow(q),
           })
           .select(QUEST_SELECT)
           .single(),
@@ -124,6 +219,84 @@ export function createSupabaseStore(db: SupabaseClient): Store {
       );
       return toQuest(r as Row);
     },
+    async updateQuest(id, patch: QuestPatch) {
+      const r = must(
+        await db.from("quests").update(questFieldsRow(patch)).eq("id", id).select(QUEST_SELECT).maybeSingle(),
+        "update quest",
+      );
+      if (!r) throw notFound("quest");
+      return toQuest(r as Row);
+    },
+    async deleteQuest(id) {
+      must(await db.from("quests").delete().eq("id", id), "delete quest");
+    },
+
+    async createCampaign(c: NewCampaign) {
+      const r = must(
+        await db
+          .from("campaigns")
+          .insert({ organiser_id: c.organiserId, name: c.name, type: c.type, cover_url: c.coverUrl, settings: c.settings })
+          .select(CAMPAIGN_SELECT)
+          .single(),
+        "create campaign",
+      );
+      return toCampaign(r);
+    },
+    async getCampaign(id, opts) {
+      const r = must(await db.from("campaigns").select(CAMPAIGN_SELECT).eq("id", id).maybeSingle(), "campaign");
+      return r ? toCampaign(r, opts?.publishedOnly) : null;
+    },
+    async listCampaigns(q: CampaignQuery = {}) {
+      let query = db.from("campaigns").select(CAMPAIGN_SELECT).order("created_at", { ascending: false });
+      if (q.organiserId) query = query.eq("organiser_id", q.organiserId);
+      if (q.stage) query = query.eq("stage", q.stage);
+      return (must(await query, "campaigns") as Row[]).map((r) => toCampaign(r, q.publishedOnly));
+    },
+    async updateCampaign(id, patch: CampaignPatch) {
+      const row: Row = { updated_at: new Date().toISOString() };
+      if (patch.name !== undefined) row.name = patch.name;
+      if (patch.coverUrl !== undefined) row.cover_url = patch.coverUrl;
+      if (patch.settings !== undefined) row.settings = patch.settings;
+      if (patch.stage !== undefined) row.stage = patch.stage;
+      const r = must(
+        await db.from("campaigns").update(row).eq("id", id).select(CAMPAIGN_SELECT).maybeSingle(),
+        "update campaign",
+      );
+      if (!r) throw notFound("campaign");
+      return toCampaign(r);
+    },
+
+    async getBrandKit(organiserId) {
+      const k = must(await db.from("brand_kits").select().eq("organiser_id", organiserId).maybeSingle(), "brand kit");
+      if (!k) return null;
+      return { ...toKit(k), assets: await listAssets(organiserId) };
+    },
+    async saveBrandKit(organiserId, patch: BrandKitPatch) {
+      const row: Row = { organiser_id: organiserId, updated_at: new Date().toISOString() };
+      if (patch.logoUrl !== undefined) row.logo_url = patch.logoUrl;
+      if (patch.primaryColor !== undefined) row.primary_color = patch.primaryColor;
+      if (patch.accentColor !== undefined) row.accent_color = patch.accentColor;
+      if (patch.palette !== undefined) row.palette = patch.palette;
+      if (patch.font !== undefined) row.font = patch.font;
+      if (patch.fontUrl !== undefined) row.font_url = patch.fontUrl;
+      const k = must(await db.from("brand_kits").upsert(row).select().single(), "save brand kit");
+      return { ...toKit(k), assets: await listAssets(organiserId) };
+    },
+    async addBrandAsset(organiserId, a) {
+      const r = must(
+        await db.from("brand_assets").insert({ organiser_id: organiserId, ...a }).select().single(),
+        "add asset",
+      );
+      return toAsset(r);
+    },
+    async getBrandAsset(id) {
+      const r = must(await db.from("brand_assets").select().eq("id", id).maybeSingle(), "asset");
+      return r ? toAsset(r) : null;
+    },
+    async deleteBrandAsset(organiserId, id) {
+      must(await db.from("brand_assets").delete().eq("id", id).eq("organiser_id", organiserId), "delete asset");
+    },
+
     async setBrand(questId, brand) {
       must(
         await db.from("brands").upsert({
@@ -196,9 +369,35 @@ export function createSupabaseStore(db: SupabaseClient): Store {
       return toSubmission(r as Row);
     },
 
-    async createCut(questId) {
-      const r = must(await db.from("cuts").insert({ quest_id: questId }).select().single(), "create cut");
+    async createCut(input: string | NewCut) {
+      const n: NewCut = typeof input === "string" ? { questId: input } : input;
+      const row: Row = { quest_id: n.questId };
+      if (n.campaignId) row.campaign_id = n.campaignId;
+      if (n.status) row.status = n.status;
+      if (n.timeline) row.timeline = n.timeline;
+      const r = must(await db.from("cuts").insert(row).select().single(), "create cut");
       return toCut(r as Row);
+    },
+    async listCampaignCuts(campaignId) {
+      const rows = must(
+        await db.from("cuts").select().eq("campaign_id", campaignId).order("created_at", { ascending: false }),
+        "campaign cuts",
+      );
+      return (rows as Row[]).map(toCut);
+    },
+    async listApprovedCuts() {
+      const rows = must(
+        await db
+          .from("cuts")
+          .select()
+          .eq("status", "APPROVED")
+          .not("campaign_id", "is", null)
+          .not("approved_at", "is", null)
+          .order("approved_at", { ascending: false })
+          .limit(100),
+        "approved cuts",
+      );
+      return (rows as Row[]).map((r) => ({ ...toCut(r), approvedAt: r.approved_at as string }));
     },
     async getCut(id) {
       const r = must(await db.from("cuts").select().eq("id", id).maybeSingle(), "cut");

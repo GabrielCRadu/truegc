@@ -111,6 +111,13 @@ export function createPipeline(deps: PipelineDeps, opts: PipelineOptions = {}) {
   async function buildCut(cutId: string, signal: AbortSignal): Promise<void> {
     const cut = await store.getCut(cutId);
     if (cut?.status !== "RENDERING") return;
+
+    // Campaign cuts carry their timeline (built and swapped by the organiser).
+    if (cut.campaignId && cut.timeline) {
+      await renderAndUpload(cutId, Timeline.parse(cut.timeline), cut.campaignId, signal);
+      return;
+    }
+
     const quest = await store.getQuest(cut.questId);
     if (!quest) throw new Error("quest not found");
     const brand = quest.brand ?? DEFAULT_BRAND;
@@ -145,7 +152,10 @@ export function createPipeline(deps: PipelineDeps, opts: PipelineOptions = {}) {
     if (timeline.clips.length === 0) throw new Error("timeline has no clips");
     signal.throwIfAborted();
     await store.updateCut(cutId, { timeline });
+    await renderAndUpload(cutId, timeline, quest.id, signal);
+  }
 
+  async function renderAndUpload(cutId: string, timeline: Timeline, folder: string, signal: AbortSignal) {
     const mp4 = await renderer.renderCut(timeline, { signal });
     // Timed out or cancelled while rendering: do not resurrect a FAILED cut.
     if (signal.aborted || (await store.getCut(cutId))?.status !== "RENDERING") {
@@ -154,7 +164,7 @@ export function createPipeline(deps: PipelineDeps, opts: PipelineOptions = {}) {
     }
     let videoUrl: string;
     try {
-      videoUrl = await files.uploadRender(mp4, `${quest.id}/${cutId}.mp4`);
+      videoUrl = await files.uploadRender(mp4, `${folder}/${cutId}.mp4`);
     } catch (err) {
       // Keep the mp4 so a 3 minute render is not lost; say where it is.
       throw new Error(`${err instanceof Error ? err.message : err} (render kept at ${mp4})`);

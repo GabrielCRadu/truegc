@@ -4,6 +4,15 @@
 import type {
   Analysis,
   Brand,
+  BrandAsset,
+  BrandAssetKind,
+  BrandKit,
+  Campaign,
+  CampaignStage,
+  CampaignType,
+  QuestRole,
+  QuestStatus,
+  VideoSettings,
   Criterion,
   Cut,
   CutStatus,
@@ -24,11 +33,60 @@ export const DEFAULT_BRAND: Brand = {
   ctaText: "Join the quest",
 };
 
-export interface NewQuest {
+export interface QuestFields {
+  campaignId?: string | null;
+  role?: QuestRole | null;
+  position?: number;
+  status?: QuestStatus;
+  visible?: string | null;
+  said?: string | null;
+  vibe?: string | null;
+  avoid?: string | null;
+  referenceVideoUrl?: string | null;
+}
+
+export interface NewQuest extends QuestFields {
   organiserId: string;
   title: string;
   description: string;
   criteria: Criterion[];
+}
+
+export interface QuestPatch extends QuestFields {
+  title?: string;
+  description?: string;
+  criteria?: Criterion[];
+}
+
+export interface NewCampaign {
+  organiserId: string;
+  name: string;
+  type: CampaignType;
+  coverUrl: string | null;
+  settings: VideoSettings;
+}
+
+export interface CampaignPatch {
+  name?: string;
+  coverUrl?: string | null;
+  settings?: VideoSettings;
+  stage?: CampaignStage;
+}
+
+export interface CampaignQuery {
+  organiserId?: string;
+  stage?: CampaignStage;
+  /** Only PUBLISHED quests in the result (phone). */
+  publishedOnly?: boolean;
+}
+
+export type BrandKitPatch = Partial<Omit<BrandKit, "organiserId" | "assets">>;
+
+export interface NewCut {
+  questId: string;
+  campaignId?: string | null;
+  status?: CutStatus;
+  timeline?: Timeline | null;
 }
 
 export interface NewSubmission {
@@ -47,6 +105,7 @@ export interface SubmissionPatch {
 }
 
 export interface CutPatch {
+  approvedAt?: string | null;
   status?: CutStatus;
   timeline?: Timeline | null;
   videoUrl?: string | null;
@@ -62,6 +121,21 @@ export interface Store {
   getQuest(id: string): Promise<Quest | null>;
   createQuest(q: NewQuest): Promise<Quest>;
   setBrand(questId: string, brand: Brand): Promise<void>;
+  updateQuest(id: string, patch: QuestPatch): Promise<Quest>;
+  deleteQuest(id: string): Promise<void>;
+
+  createCampaign(c: NewCampaign): Promise<Campaign>;
+  getCampaign(id: string, opts?: { publishedOnly?: boolean }): Promise<Campaign | null>;
+  /** Newest first. */
+  listCampaigns(q?: CampaignQuery): Promise<Campaign[]>;
+  updateCampaign(id: string, patch: CampaignPatch): Promise<Campaign>;
+
+  /** null when the organiser never saved one. */
+  getBrandKit(organiserId: string): Promise<BrandKit | null>;
+  saveBrandKit(organiserId: string, patch: BrandKitPatch): Promise<BrandKit>;
+  addBrandAsset(organiserId: string, a: { kind: BrandAssetKind; name: string; url: string }): Promise<BrandAsset>;
+  getBrandAsset(id: string): Promise<BrandAsset | null>;
+  deleteBrandAsset(organiserId: string, id: string): Promise<void>;
 
   createSubmission(s: NewSubmission): Promise<Submission>;
   getSubmission(id: string): Promise<Submission | null>;
@@ -72,7 +146,10 @@ export interface Store {
   listSubmissionsByStatus(status: SubmissionStatus): Promise<Submission[]>;
   updateSubmission(id: string, patch: SubmissionPatch): Promise<Submission>;
 
-  createCut(questId: string): Promise<Cut>;
+  createCut(questId: string | NewCut): Promise<Cut>;
+  listCampaignCuts(campaignId: string): Promise<Cut[]>;
+  /** APPROVED campaign cuts, newest approval first. */
+  listApprovedCuts(): Promise<(Cut & { approvedAt: string })[]>;
   getCut(id: string): Promise<Cut | null>;
   listCuts(questId: string): Promise<Cut[]>;
   listCutsByStatus(status: CutStatus): Promise<Cut[]>;
@@ -90,6 +167,8 @@ export interface Files {
   playbackUrl(storagePath: string, expiresInSec: number): Promise<string>;
   /** Upload a rendered mp4, return its public url. */
   uploadRender(localPath: string, key: string): Promise<string>;
+  /** Signed upload url + public url in the brand bucket (logos, fonts, songs...). */
+  createBrandUploadUrl(key: string, contentType: string): Promise<{ uploadUrl: string; url: string }>;
 }
 
 /** The packages/ai surface (see docs/decisions.md for the signatures). */

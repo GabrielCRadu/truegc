@@ -17,6 +17,7 @@ import type { Ai, Files, Store } from "./ports.ts";
 import { DEFAULT_ORGANISER_ID } from "./ports.ts";
 import type { Pipeline } from "./pipeline.ts";
 import { ApiError, badRequest, conflict, notFound } from "./errors.ts";
+import { registerCampaignRoutes } from "./campaign-routes.ts";
 
 export interface AppDeps {
   store: Store;
@@ -46,6 +47,24 @@ function idParam(value: string, what: string): string {
   if (!isUuid(value)) throw notFound(what);
   return value;
 }
+
+const TYPES: Record<string, string> = {
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".wav": "audio/wav",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+};
+const contentTypeFor = (p: string) => TYPES[(/\.[a-z0-9]+$/i.exec(p)?.[0] ?? "").toLowerCase()] ?? "video/mp4";
 
 const VIDEO_EXT: Record<string, string> = {
   "video/mp4": ".mp4",
@@ -124,7 +143,8 @@ export function createApp(deps: AppDeps) {
 
   app.post("/submissions", async (c) => {
     const input = await parseBody(c.req.raw, CreateSubmissionInput);
-    await getQuestOr404(input.questId);
+    const target = await getQuestOr404(input.questId);
+    if (target.status === "DRAFT") throw conflict("quest is not published yet");
     const user = isUuid(input.attendeeId) ? await store.getUser(input.attendeeId) : null;
     if (!user) throw notFound("attendee");
 
@@ -200,7 +220,18 @@ export function createApp(deps: AppDeps) {
     const cut = await store.getCut(idParam(c.req.param("id"), "cut"));
     if (!cut) throw notFound("cut");
     if (cut.status !== "READY") throw conflict(`cut is ${cut.status}, expected READY`);
-    return c.json(await store.updateCut(cut.id, { status: "APPROVED" }));
+    const approved = await store.updateCut(cut.id, { status: "APPROVED", approvedAt: new Date().toISOString() });
+    if (cut.campaignId) await store.updateCampaign(cut.campaignId, { stage: "READY" });
+    return c.json(approved);
+  });
+
+  registerCampaignRoutes(app, {
+    store,
+    files,
+    pipeline,
+    parseBody: (req, schema) => parseBody(req, schema) as Promise<any>,
+    idParam,
+    isUuid,
   });
 
   // ---------- Local file storage (only without Supabase) ----------
@@ -223,7 +254,7 @@ export function createApp(deps: AppDeps) {
       const p = local.pathFor(bucket, keyOf(c.req.path, bucket));
       const info = await stat(p).catch(() => null);
       if (!info) throw notFound("file");
-      const type = p.endsWith(".mov") ? "video/quicktime" : p.endsWith(".webm") ? "video/webm" : "video/mp4";
+      const type = contentTypeFor(p);
 
       // Range support so video players and Remotion can seek.
       const range = /bytes=(\d*)-(\d*)/.exec(c.req.header("range") ?? "");

@@ -251,3 +251,106 @@ test("local files: bucket allowlist blocks traversal", async () => {
   const bad = await call("PUT", "/local-files/..%2F..%2Fevil/x.txt", new TextEncoder().encode("x"));
   assert.equal(bad.status, 404);
 });
+
+test("campaign: multi-cut draft -> swap -> render -> approve -> feed + profile", async () => {
+  const { call, pipeline, upload } = await setup();
+
+  // Brand kit + an uploaded song
+  const up = await call<{ uploadUrl: string; url: string }>("POST", "/uploads", {
+    kind: "song",
+    fileName: "Summer Anthem.mp3",
+    contentType: "audio/mpeg",
+  });
+  assert.equal(up.status, 200);
+  assert.equal((await call("PUT", up.body.uploadUrl, new TextEncoder().encode("mp3"))).status, 200);
+  const song = await call<{ id: string }>("POST", "/brand-kit/assets", { kind: "song", name: "Anthem", url: up.body.url });
+  assert.equal(song.status, 201);
+  const kit = await call("PUT", "/brand-kit", { primaryColor: "#112233", logoUrl: "http://x/logo.png" });
+  assert.equal(kit.body.primaryColor, "#112233");
+  assert.equal((await call("GET", "/brand-kit")).body.assets.length, 1);
+
+  const camp = await call<any>("POST", "/campaigns", { name: "Main stage", type: "multi" });
+  assert.equal(camp.status, 201);
+  assert.equal(camp.body.stage, "DRAFT");
+  assert.equal(camp.body.settings.primaryColor, "#112233");
+  const cid = camp.body.id;
+  assert.equal((await call("PATCH", `/campaigns/${cid}`, { settings: { songAssetId: song.body.id } })).status, 200);
+  assert.equal((await call("PATCH", `/campaigns/${cid}`, { settings: { songAssetId: cid } })).status, 400);
+
+  // Quests: role is required, one hook and one cta only
+  assert.equal((await call("POST", `/campaigns/${cid}/quests`, { title: "x" })).status, 400);
+  const hook = (await call<Quest>("POST", `/campaigns/${cid}/quests`, { title: "Scream", role: "hook", said: "Lets go" })).body;
+  assert.equal(hook.status, "DRAFT");
+  assert.ok(hook.criteria.some((c) => c.type === "phrase"));
+  assert.equal((await call("POST", `/campaigns/${cid}/quests`, { title: "Again", role: "hook" })).status, 409);
+  const content = (await call<Quest>("POST", `/campaigns/${cid}/quests`, { title: "Dance", role: "content", visible: "the stage" })).body;
+  const cta = (await call<Quest>("POST", `/campaigns/${cid}/quests`, { title: "Wave", role: "cta", vibe: "happy" })).body;
+  assert.equal((await call("PATCH", `/quests/${cta.id}`, { said: "See you" })).body.said, "See you");
+
+  // Draft quests take no uploads
+  const early = await call("POST", "/submissions", { questId: hook.id, attendeeId: ATTENDEE });
+  assert.equal(early.status, 409);
+
+  const pub = await call<any>("POST", `/campaigns/${cid}/publish`);
+  assert.equal(pub.status, 200, JSON.stringify(pub.body));
+  assert.equal(pub.body.stage, "FILMING");
+  assert.equal((await call("PATCH", `/quests/${cta.id}`, { said: "No" })).status, 409);
+  assert.equal((await call<any[]>("GET", "/campaigns?published=1")).body.length, 1);
+
+  const h1 = await upload(hook.id, "h1");
+  const c1 = await upload(content.id, "c1");
+  const c2 = await upload(content.id, "c2");
+  await upload(cta.id, "t1");
+  await pipeline.idle();
+
+  const draft = await call<Cut>("POST", `/campaigns/${cid}/cuts`);
+  assert.equal(draft.status, 201, JSON.stringify(draft.body));
+  assert.equal(draft.body.status, "DRAFT");
+  const clips = draft.body.timeline!.clips;
+  assert.deepEqual(clips.map((x) => x.role), ["hook", "content", "cta"]);
+  assert.equal(clips[0]!.submissionId, h1);
+  assert.ok(draft.body.timeline!.music?.url.endsWith(".mp3"));
+
+  // Swap the content clip; a clip from another quest is refused
+  const other = clips[1]!.submissionId === c1 ? c2 : c1;
+  assert.equal((await call("PUT", `/cuts/${draft.body.id}/parts/1`, { submissionId: h1 })).status, 409);
+  assert.equal((await call("PUT", `/cuts/${draft.body.id}/parts/9`, { submissionId: other })).status, 404);
+  const swapped = await call<Cut>("PUT", `/cuts/${draft.body.id}/parts/1`, { submissionId: other });
+  assert.equal(swapped.status, 200, JSON.stringify(swapped.body));
+  assert.equal(swapped.body.timeline!.clips[1]!.submissionId, other);
+
+  const rendering = await call<Cut>("POST", `/cuts/${draft.body.id}/render`);
+  assert.equal(rendering.status, 202);
+  await pipeline.idle();
+  const ready = (await call<Cut>("GET", `/cuts/${draft.body.id}`)).body;
+  assert.equal(ready.status, "READY", ready.error ?? "");
+  assert.ok(ready.videoUrl?.includes(`/renders/${cid}/`));
+
+  assert.equal((await call<Cut>("POST", `/cuts/${ready.id}/approve`)).body.status, "APPROVED");
+  assert.equal((await call<any>("GET", `/campaigns/${cid}`)).body.stage, "READY");
+
+  const feed = (await call<any[]>("GET", "/feed")).body;
+  assert.equal(feed.length, 1);
+  assert.equal(feed[0].cutId, ready.id);
+  assert.equal(feed[0].creators.length, 1);
+
+  const profile = (await call<any>("GET", `/users/${ATTENDEE}/profile`)).body;
+  assert.equal(profile.videos.length, 4);
+  assert.equal(profile.videos.filter((v: any) => v.state === "IN_FEED").length, 3);
+});
+
+test("campaign: single video has one quest and a single template", async () => {
+  const { call, pipeline, upload } = await setup();
+  const cid = (await call<any>("POST", "/campaigns", { name: "Solo", type: "single" })).body.id;
+  assert.equal((await call("POST", `/campaigns/${cid}/publish`)).status, 409);
+  const q = (await call<Quest>("POST", `/campaigns/${cid}/quests`, { title: "Selfie", role: "hook" })).body;
+  assert.equal(q.role, null);
+  assert.equal((await call("POST", `/campaigns/${cid}/quests`, { title: "Two" })).status, 409);
+  assert.equal((await call("POST", `/campaigns/${cid}/publish`)).status, 200);
+  await upload(q.id, "a");
+  await upload(q.id, "b");
+  await pipeline.idle();
+  const draft = (await call<Cut>("POST", `/campaigns/${cid}/cuts`)).body;
+  assert.equal(draft.timeline!.template, "single");
+  assert.equal(draft.timeline!.clips.length, 1);
+});

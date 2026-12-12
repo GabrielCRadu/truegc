@@ -9,7 +9,8 @@ import { ApiError, badRequest, notFound } from "./errors.ts";
 
 const UPLOADS = "uploads";
 const RENDERS = "renders";
-export const BUCKETS = [UPLOADS, RENDERS] as const;
+const BRAND = "brand";
+export const BUCKETS = [UPLOADS, RENDERS, BRAND] as const;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -70,6 +71,11 @@ export function createSupabaseFiles(db: SupabaseClient): Files {
       });
       return db.storage.from(RENDERS).getPublicUrl(key).data.publicUrl;
     },
+    async createBrandUploadUrl(key) {
+      const { data, error } = await db.storage.from(BRAND).createSignedUploadUrl(key, { upsert: true });
+      if (error || !data) throw new ApiError(500, `signed upload url: ${error?.message}`);
+      return { uploadUrl: data.signedUrl, url: db.storage.from(BRAND).getPublicUrl(key).data.publicUrl };
+    },
   };
 }
 
@@ -114,6 +120,10 @@ export function createLocalFiles(root: string, baseUrl: string): Files & {
       await mkdir(dirname(dest), { recursive: true });
       await copyFile(localPath, dest);
       return urlFor(RENDERS, key);
+    },
+    async createBrandUploadUrl(key) {
+      const url = urlFor(BRAND, key);
+      return { uploadUrl: url, url };
     },
   };
 }

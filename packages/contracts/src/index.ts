@@ -153,6 +153,7 @@ export const TimelineClip = z.object({
   startSec: z.number(),
   endSec: z.number(),
   role: ClipRole,
+  questId: z.string().optional(), // campaign cuts: the part quest this clip fills
 });
 export type TimelineClip = z.infer<typeof TimelineClip>;
 
