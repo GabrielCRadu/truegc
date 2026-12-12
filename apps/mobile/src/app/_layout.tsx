@@ -1,4 +1,3 @@
-import { Anton_400Regular } from "@expo-google-fonts/anton";
 import { BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold } from "@expo-google-fonts/bricolage-grotesque";
 import {
   InstrumentSans_400Regular,
@@ -16,7 +15,6 @@ import { colors } from "../theme";
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
-    Anton_400Regular,
     BricolageGrotesque_600SemiBold,
     BricolageGrotesque_700Bold,
     InstrumentSans_400Regular,

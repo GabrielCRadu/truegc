@@ -45,7 +45,7 @@ export function Poster({ seed, title, kicker, height = 220, children, style, tit
       <Shapes n={n} a={p.a} b={p.b} ink={p.ink} h={height} />
       <View style={s.text}>
         {!!kicker && <Text style={[s.kicker, { color: p.ink }]}>{kicker}</Text>}
-        <Text style={[s.title, { color: p.ink, fontSize: titleSize, lineHeight: titleSize * 1.08 }]} numberOfLines={3}>
+        <Text style={[s.title, { color: p.ink, fontSize: titleSize, lineHeight: titleSize * 0.95 }]} numberOfLines={3}>
           {title}
         </Text>
         {children}
@@ -132,7 +132,6 @@ const s = StyleSheet.create({
   poster: { borderRadius: 28, overflow: "hidden", justifyContent: "flex-end" },
   abs: { position: "absolute" },
   text: { padding: 22, gap: 6 },
-  kicker: { fontFamily: fonts.bodyBold, fontSize: 15 },
-  // Poster headline: condensed caps, the way festival posters set names.
-  title: { fontFamily: fonts.display, textTransform: "uppercase" },
+  kicker: { fontFamily: "InstrumentSans_600SemiBold", fontSize: 13, letterSpacing: 1.5, textTransform: "uppercase" },
+  title: { fontFamily: fonts.heading, letterSpacing: -1 },
 });

@@ -11,7 +11,6 @@ export const colors = {
 };
 
 export const fonts = {
-  display: "Anton_400Regular", // condensed festival-poster type, titles only
   heading: "BricolageGrotesque_700Bold",
   headingMedium: "BricolageGrotesque_600SemiBold",
   body: "InstrumentSans_400Regular",

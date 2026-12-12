@@ -50,6 +50,6 @@ const s = StyleSheet.create({
     borderLeftColor: colors.paper,
     marginLeft: 8,
   },
-  campaign: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: colors.text, textTransform: "uppercase", marginTop: 10 },
+  campaign: { fontFamily: "BricolageGrotesque_600SemiBold", fontSize: 20, color: colors.text },
   creators: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.grey },
 });
