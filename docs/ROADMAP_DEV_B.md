@@ -4,7 +4,7 @@ Owner: Dev B. Update the checkboxes and the Status line after every sprint.
 Source of truth for scope: CLAUDE.md, docs/P1_DEV_B_INTELLIGENCE.md,
 docs/P2_DEV_B_WEB.md. This file only adds sequencing and sprint breakdown.
 
-Status: Sprint 0 done on code side (see Log). Waiting on: real clips in fixtures/clips, GEMINI_API_KEY + ANTHROPIC_API_KEY in .env. Next: Sprint 1.2.
+Status: Sprint 0 done on code side (see Log). Waiting on: real clips in fixtures/clips, GEMINI_API_KEY + ANTHROPIC_API_KEY in .env. Next: Sprint 1.3.
 Clock: T+0:00 not yet set (write the real start time here: ____). Upstream docs now use numbered checkpoints instead of T+ times; the times below are only our own pacing.
 
 Environment checked: ffmpeg 8.1.2 with blackdetect, blurdetect, ebur128 and
@@ -105,3 +105,4 @@ Prep during phase 1 idle time (optional, only if ahead): scaffold Vite + Tailwin
 
 - Sprint 0 (code side): found Dev A already pushed scaffold + contracts + ai stubs + DB. Stubs: analyzeClip(file, quest, submissionId), buildTimeline(quest, analyses, brand, clipUrls) - signatures differ from our P1 doc, see docs/decisions.md. pnpm install/typecheck/test all green. Added fixtures/expected.json skeleton.
 - Sprint 1.1: run() (spawn + timeout) and probe() (ffprobe -> duration, displayed size, fps, rotation, hasAudio) in packages/ai/src/quality/. 8 tests on synthetic clips (src/quality/test-helpers.ts makes clips with ffmpeg lavfi, reuse for 1.2-1.4). Rotation comes from side_data displaymatrix; width/height are already swapped for 90/270.
+- Sprint 1.2: measureBlackRatio(file, durationSec) in quality/black.ts via blackdetect (d=0.1, pix_th=0.10). 5 tests: normal ~0, black ~1, dark-grey night shot ~0, half-black ~0.5, zero duration -> 0. Passes duration in from probe() to avoid probing twice.
