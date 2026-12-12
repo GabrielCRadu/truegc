@@ -14,26 +14,26 @@ Start every Claude Code session with:
 
 ## Step 0 - together
 
-- [ ] pnpm monorepo with the folders from CLAUDE.md, shared tsconfig
-- [ ] packages/contracts: Quest, Criterion, Submission, Analysis, Timeline (Zod)
-- [ ] Supabase project, .env.example (SUPABASE_*, GEMINI_API_KEY,
+- [x] pnpm monorepo with the folders from CLAUDE.md, shared tsconfig
+- [x] packages/contracts: Quest, Criterion, Submission, Analysis, Timeline (Zod)
+- [x] Supabase project, .env.example (SUPABASE_*, GEMINI_API_KEY,
       ANTHROPIC_API_KEY), both devs have working keys
 - [ ] fixtures/: film 8-10 short clips on your phones right now (good, dark,
       blurry, floor, off-topic, one that says the quest phrase)
-- [ ] packages/ai exports the 4 functions above as stubs
+- [x] packages/ai exports the 4 functions above as stubs
 
 ---
 
 ## Tasks
 
 1. **DB + storage**
-   - [ ] Supabase migrations in apps/api/supabase/migrations (deployed by
+   - [x] Supabase migrations in apps/api/supabase/migrations (deployed by
          the GitHub integration on push to main)
-   - [ ] Tables: quests, submissions (status, storage path, analysis jsonb,
+   - [x] Tables: quests, submissions (status, storage path, analysis jsonb,
          score), cuts (timeline jsonb, status, video url), brand (one row per
          quest: logo url, colors, font, cta text)
-   - [ ] Storage buckets: uploads, renders, brand
-   - [ ] Seed script: 1 organiser, 2 quests, fixture clips uploaded
+   - [x] Storage buckets: uploads, renders, brand
+   - [x] Seed script: 1 organiser, 2 quests, fixture clips uploaded
 
 2. **API**
    - [ ] `POST /quests` (calls questToCriteria, saves criteria),

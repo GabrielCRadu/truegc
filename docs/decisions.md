@@ -67,3 +67,15 @@ Format: what we decided - why - what it costs if wrong.
 - One render at a time (CPU heavy). Output uploaded to the `renders` bucket.
 - Remotion downloads Chrome Headless Shell (131 MB) on first render. On a
   slow network, point it at the installed Chrome instead.
+
+## Seed and migrations (Dev A)
+
+- Seed inserts fixture clips as PROCESSING, so the API scores them on its
+  next start. `seed -- --reset` sends seeded clips back to PROCESSING;
+  `seed -- --clips DIR` seeds from another folder.
+- Quest criteria in the seed are fixed (no AI call), so seeding needs only
+  Supabase keys.
+- `pnpm --filter @truegc/api db:test` runs all migrations against the live
+  DB in one transaction and rolls back. Run it before pushing a migration.
+- The Supabase integration only deployed once "Deploy to production" was on
+  and a later push touched `apps/api/supabase/`.
