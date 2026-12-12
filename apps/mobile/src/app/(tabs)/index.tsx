@@ -14,6 +14,7 @@ export default function Feed() {
   const [items, setItems] = useState<FeedItem[] | null>(null);
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -43,6 +44,9 @@ export default function Feed() {
     <SafeAreaView edges={["top"]} style={s.root}>
       <FlatList
         data={items}
+        extraData={activeId}
+        initialNumToRender={2}
+        windowSize={3}
         keyExtractor={(i) => i.cutId}
         contentContainerStyle={s.list}
         ItemSeparatorComponent={() => <View style={{ height: 28 }} />}
@@ -54,7 +58,9 @@ export default function Feed() {
           </View>
         }
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
-        renderItem={({ item }) => <FeedVideo item={item} width={width - 32} />}
+        renderItem={({ item }) => (
+          <FeedVideo item={item} width={width - 32} active={activeId === item.cutId} onPlay={() => setActiveId(item.cutId)} />
+        )}
       />
     </SafeAreaView>
   );

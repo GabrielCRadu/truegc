@@ -2,6 +2,8 @@ import * as FileSystem from "expo-file-system/legacy";
 import { api, fixUrl } from "./api";
 import { t } from "./i18n";
 
+const STALL_MS = 30_000;
+
 export type UploadHandle = { promise: Promise<string>; cancel: () => void };
 
 /**
@@ -15,6 +17,12 @@ export function sendClip(questId: string, attendeeId: string, fileUri: string, o
   const promise = (async () => {
     const { submission, uploadUrl } = await api.createSubmission(questId, attendeeId);
     if (cancelled) throw new Error(t.send.cancelled);
+    // Give up when no byte moves for a while.
+    let stall: ReturnType<typeof setTimeout> | undefined;
+    const watch = () => {
+      clearTimeout(stall);
+      stall = setTimeout(() => task?.cancelAsync().catch(() => {}), STALL_MS);
+    };
     task = FileSystem.createUploadTask(
       fixUrl(uploadUrl),
       fileUri,
@@ -24,10 +32,12 @@ export function sendClip(questId: string, attendeeId: string, fileUri: string, o
         headers: { "content-type": "video/mp4" },
       },
       (e) => {
+        watch();
         if (e.totalBytesExpectedToSend > 0) onProgress(e.totalBytesSent / e.totalBytesExpectedToSend);
       },
     );
-    const res = await task.uploadAsync();
+    watch();
+    const res = await task.uploadAsync().finally(() => clearTimeout(stall));
     if (cancelled) throw new Error(t.send.cancelled);
     if (!res || res.status < 200 || res.status >= 300) {
       throw new Error(`Upload failed (${res?.status ?? "no response"})`);

@@ -4,7 +4,7 @@ import { CameraView, useCameraPermissions, useMicrophonePermissions, type Camera
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getQuest } from "../api";
 import { setClip } from "../clip";
@@ -44,6 +44,20 @@ export default function Camera() {
     const id = setInterval(() => setElapsed(Math.min(MAX_SEC, (Date.now() - started) / 1000)), 100);
     return () => clearInterval(id);
   }, [recording]);
+
+  // Android back and app switching also end the recording; the camera then
+  // still hands back a file, which must not open the send screen.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "background") return;
+      discard.current = true;
+      cam.current?.stopRecording();
+    });
+    return () => {
+      sub.remove();
+      discard.current = true;
+    };
+  }, []);
 
   // Front camera has no torch: light the face with the screen instead.
   const screenFlash = torch && facing === "front";

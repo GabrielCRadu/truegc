@@ -402,7 +402,8 @@ export function registerCampaignRoutes(app: Hono, deps: CampaignDeps) {
     const campaigns = new Map(
       await Promise.all(campaignIds.map(async (cid) => [cid, await store.getCampaign(cid)] as const)),
     );
-    const videos: Profile["videos"] = subs.map((s) => {
+    // UPLOADED = the file never fully arrived (cancelled or failed send).
+    const videos: Profile["videos"] = subs.filter((s) => s.status !== "UPLOADED").map((s) => {
       const q = quests.get(s.questId);
       const cid = q?.campaignId ?? null;
       const state: ProfileVideoState =

@@ -17,12 +17,24 @@ export function fixUrl(url: string): string {
   return url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, API_URL);
 }
 
+// Festival networks are bad: never wait forever.
+const TIMEOUT_MS = 15_000;
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(API_URL + path, {
-    ...init,
-    headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
-  });
-  const text = await res.text();
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  let res: Response;
+  let text: string;
+  try {
+    res = await fetch(API_URL + path, {
+      ...init,
+      signal: abort.signal,
+      headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
+    });
+    text = await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
   const data = text ? JSON.parse(text) : null;
   if (!res.ok) throw new Error(data?.error ?? `Request failed (${res.status})`);
   return data as T;

@@ -1,23 +1,46 @@
 import Feather from "@expo/vector-icons/Feather";
 import { useEvent } from "expo";
+import { useFocusEffect } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
+import { useCallback, useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fixUrl } from "../api";
 import { t } from "../i18n";
 import { colors, type } from "../theme";
 import type { FeedItem } from "../types";
 
-/** One final video: tap to play / pause. */
-export function FeedVideo({ item, width }: { item: FeedItem; width: number }) {
+/** One final video: tap to play / pause. Only the active one plays. */
+export function FeedVideo({ item, width, active, onPlay }: { item: FeedItem; width: number; active: boolean; onPlay: () => void }) {
   const player = useVideoPlayer(fixUrl(item.videoUrl), (p) => {
     p.loop = true;
   });
   const { isPlaying } = useEvent(player, "playingChange", { isPlaying: player.playing });
 
+  const pause = useCallback(() => {
+    try {
+      player.pause();
+    } catch {
+      // Already released (the item was unmounted).
+    }
+  }, [player]);
+
+  useEffect(() => {
+    if (!active) pause();
+  }, [active, pause]);
+
+  // Tabs stay mounted: without this the sound keeps going behind the camera.
+  useFocusEffect(useCallback(() => pause, [pause]));
+
+  const toggle = () => {
+    if (isPlaying) return pause();
+    onPlay();
+    player.play();
+  };
+
   return (
     <View style={{ gap: 12 }}>
       <Pressable
-        onPress={() => (isPlaying ? player.pause() : player.play())}
+        onPress={toggle}
         accessibilityRole="button"
         accessibilityLabel={`${isPlaying ? t.feed.pause : t.feed.play}: ${item.campaignName}`}
       >

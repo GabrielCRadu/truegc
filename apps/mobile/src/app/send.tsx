@@ -41,6 +41,7 @@ export default function Send() {
     handle.current = h;
     try {
       await h.promise;
+      if (handle.current !== h) return; // cancelled while finishing
       setPhase("sent");
     } catch {
       if (handle.current !== h) return; // cancelled
@@ -113,7 +114,8 @@ export default function Send() {
           <View style={[s.fill, { width: `${pct}%` }]} />
         </View>
         <Text style={[type.display, { color: colors.text }]}>{pct}%</Text>
-        <Button label={t.common.cancel} kind="secondary" onPress={cancel} />
+        {/* Once the file is up it can no longer be taken back. */}
+        {progress < 1 && <Button label={t.common.cancel} kind="secondary" onPress={cancel} />}
           </>
         )}
       </Sheet>
