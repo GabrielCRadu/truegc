@@ -17,6 +17,7 @@ import type { Ai, Files, Store } from "./ports.ts";
 import { DEFAULT_ORGANISER_ID } from "./ports.ts";
 import type { Pipeline } from "./pipeline.ts";
 import { ApiError, badRequest, conflict, notFound } from "./errors.ts";
+import { registerExportRoutes } from "./export.ts";
 import { registerCampaignRoutes } from "./campaign-routes.ts";
 
 export interface AppDeps {
@@ -233,6 +234,7 @@ export function createApp(deps: AppDeps) {
     idParam,
     isUuid,
   });
+  registerExportRoutes(app, { store, files, idParam });
 
   // ---------- Local file storage (only without Supabase) ----------
 

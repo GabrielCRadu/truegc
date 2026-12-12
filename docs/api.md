@@ -140,3 +140,10 @@ for a download link.
 | GET | /feed | `FeedItem[]` approved videos, newest first |
 | GET | /users/:id/profile | `Profile`: quest count, own videos with state CHECKING / SCORED / IN_FEED / REJECTED |
 | GET | /campaigns?stage=FILMING&published=1 | quests grouped by campaign |
+
+### Exports (any cut with a timeline)
+
+- `GET /cuts/:id/export/raw.zip` - original clips (`clips/01-hook-<creator>.mp4` ...) + README with in/out points.
+- `GET /cuts/:id/export/resolve.zip` - `<name>.fcpxml` (FCPXML 1.10, 1080x1920 30 fps, media paths relative to the zip root), `clips/`, `music/` (if set), `captions.srt`, README. DaVinci Resolve: File > Import > Timeline.
+
+Both are streamed downloads (`content-disposition: attachment`). Use them as plain links in the web app.

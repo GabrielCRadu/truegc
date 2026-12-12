@@ -7,6 +7,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import * as ai from "@truegc/ai";
+import { unzipSync, strFromU8 } from "fflate";
 import type { Analysis, Cut, Quest, Submission } from "@truegc/contracts";
 import { createApp } from "../src/app.ts";
 import { createLocalFiles } from "../src/files.ts";
@@ -66,7 +67,7 @@ async function setup(aiOverride: Partial<Ai> = {}, o: SetupOpts = {}) {
     return r.body.submission.id;
   };
 
-  return { call, pipeline, createQuest, upload, root };
+  return { app, call, pipeline, createQuest, upload, root };
 }
 
 test("quest -> upload -> scored -> cut -> approve", async () => {
@@ -253,7 +254,7 @@ test("local files: bucket allowlist blocks traversal", async () => {
 });
 
 test("campaign: multi-cut draft -> swap -> render -> approve -> feed + profile", async () => {
-  const { call, pipeline, upload } = await setup();
+  const { app, call, pipeline, upload } = await setup();
 
   // Brand kit + an uploaded song
   const up = await call<{ uploadUrl: string; url: string }>("POST", "/uploads", {
@@ -325,6 +326,20 @@ test("campaign: multi-cut draft -> swap -> render -> approve -> feed + profile",
   const ready = (await call<Cut>("GET", `/cuts/${draft.body.id}`)).body;
   assert.equal(ready.status, "READY", ready.error ?? "");
   assert.ok(ready.videoUrl?.includes(`/renders/${cid}/`));
+
+  // Exports: raw clips and a Resolve project
+  const zipOf = async (kind: string) => {
+    const res = await app.request(`/cuts/${ready.id}/export/${kind}`);
+    assert.equal(res.status, 200);
+    return unzipSync(new Uint8Array(await res.arrayBuffer()));
+  };
+  const raw = await zipOf("raw.zip");
+  assert.equal(Object.keys(raw).filter((n) => n.startsWith("clips/")).length, 3);
+  const resolve = await zipOf("resolve.zip");
+  const fcp = Object.keys(resolve).find((n) => n.endsWith(".fcpxml"))!;
+  assert.equal(strFromU8(resolve[fcp]!).match(/<asset-clip ref="r\d/g)?.length, 3);
+  assert.ok(resolve["captions.srt"]);
+  assert.equal((await call("GET", `/cuts/${ready.id}/export/x.zip`)).status, 404);
 
   assert.equal((await call<Cut>("POST", `/cuts/${ready.id}/approve`)).body.status, "APPROVED");
   assert.equal((await call<any>("GET", `/campaigns/${cid}`)).body.stage, "READY");
