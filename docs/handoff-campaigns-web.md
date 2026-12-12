@@ -27,3 +27,16 @@ Notes:
 - Uploads (song, logo, font...) are PUT straight to the returned `uploadUrl`
   with the file's content-type; then register `url` as an asset.
 - The old quest flow (`POST /quests`, `POST /quests/:id/cuts`) still works.
+
+Final video settings, as the renderer applies them:
+- `musicVolume` 0..1 is the organiser's level; the renderer halves it under
+  clips with sound and brings it back up on the end card. Do not lower it.
+- Songs shorter than the video stop (no loop). 0.5 s fade in, 1 s fade out.
+- `transition`: cut, fade (default), slide, zoom. The transition sound plays
+  at each clip change, max 2 s.
+- `endCard` off: the video ends with the last clip (8-frame fade out).
+- `logoOverlay` off hides the corner logo only; the end card keeps its logo.
+- Brand font: upload the font file, set `fontUrl` and `font` (the family
+  name) in the brand kit.
+- Single video uses one clip only (the chosen one).
+- A broken song/sound/font url is skipped, the render still finishes.
