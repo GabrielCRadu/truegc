@@ -61,7 +61,7 @@ Start every Claude Code session with:
    - [ ] Fallback if stuck: ffmpeg concat + drawtext + logo overlay
 
 5. **MCP server**
-   - [ ] Tools wrapping the API: list_quests, create_quest, get_top_clips,
+   - [x] Tools wrapping the API: list_quests, create_quest, get_top_clips,
          build_cut, get_cut
    - [ ] Test from Claude: "create a quest", "show the top clips", "build a cut"
    - [ ] Fallback: skip if behind; finish it in phase 2
