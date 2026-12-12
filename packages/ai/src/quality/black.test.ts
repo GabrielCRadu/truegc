@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { after as afterAll, before as beforeAll, describe, it } from "node:test";
 import { measureBlackRatio } from "./black";
 import { probe } from "./probe";
 import { makeClip, makeTmpDir } from "./test-helpers";
@@ -28,25 +29,25 @@ async function ratio(name: string): Promise<number> {
 
 describe("measureBlackRatio", () => {
   it("is ~0 for a normal clip", async () => {
-    expect(await ratio("normal")).toBeLessThan(0.05);
+    assert.ok((await ratio("normal")) < 0.05);
   });
 
   it("is ~1 for an all-black clip", async () => {
-    expect(await ratio("black")).toBeGreaterThan(0.95);
+    assert.ok((await ratio("black")) > 0.95);
   });
 
   it("does not treat a dark-grey night shot as black", async () => {
-    expect(await ratio("night")).toBeLessThan(0.05);
+    assert.ok((await ratio("night")) < 0.05);
   });
 
   it("is ~0.5 when half of the clip is black", async () => {
     const r = await ratio("half");
-    expect(r).toBeGreaterThan(0.4);
-    expect(r).toBeLessThan(0.6);
+    assert.ok(r > 0.4);
+    assert.ok(r < 0.6);
   });
 
   it("stays within 0..1 and returns 0 for a zero duration", async () => {
-    expect(await measureBlackRatio(clips.black!, 0)).toBe(0);
-    expect(await measureBlackRatio(clips.black!, 0.5)).toBeLessThanOrEqual(1);
+    assert.equal(await measureBlackRatio(clips.black!, 0), 0);
+    assert.ok((await measureBlackRatio(clips.black!, 0.5)) <= 1);
   });
 });

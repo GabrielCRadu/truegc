@@ -5,7 +5,8 @@
   "main": "src/index.ts",
   "exports": { ".": "./src/index.ts" },
   "scripts": {
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "test": "tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": { "@truegc/contracts": "workspace:*", "zod": "^4.6.7" }
 }

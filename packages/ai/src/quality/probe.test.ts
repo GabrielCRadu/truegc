@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { after as afterAll, before as beforeAll, describe, it } from "node:test";
 import { run } from "./exec";
 import { probe } from "./probe";
 import { addRotation, makeClip, makeTmpDir } from "./test-helpers";
@@ -23,52 +24,52 @@ afterAll(() => tmp.cleanup());
 describe("run", () => {
   it("captures stdout and exit code", async () => {
     const r = await run("node", ["-e", "console.log('hi')"]);
-    expect(r.code).toBe(0);
-    expect(r.stdout.trim()).toBe("hi");
+    assert.equal(r.code, 0);
+    assert.equal(r.stdout.trim(), "hi");
   });
 
   it("captures stderr on a non-zero exit without throwing", async () => {
     const r = await run("node", ["-e", "console.error('bad'); process.exit(3)"]);
-    expect(r.code).toBe(3);
-    expect(r.stderr).toContain("bad");
+    assert.equal(r.code, 3);
+    assert.ok(r.stderr.includes("bad"));
   });
 
   it("rejects when the command does not exist", async () => {
-    await expect(run("definitely-not-a-binary", [])).rejects.toThrow();
+    await assert.rejects(run("definitely-not-a-binary", []));
   });
 
   it("kills the process and rejects on timeout", async () => {
-    await expect(run("node", ["-e", "setTimeout(()=>{}, 10000)"], { timeoutMs: 200 })).rejects.toThrow(/timed out/i);
+    await assert.rejects(run("node", ["-e", "setTimeout(()=>{}, 10000)"], { timeoutMs: 200 }), /timed out/i);
   });
 });
 
 describe("probe", () => {
   it("reads duration, size, fps and audio presence", async () => {
     const p = await probe(withAudio);
-    expect(p.durationSec).toBeGreaterThan(1.8);
-    expect(p.durationSec).toBeLessThan(2.3);
-    expect(p.width).toBe(320);
-    expect(p.height).toBe(240);
-    expect(p.fps).toBeCloseTo(25, 1);
-    expect(p.rotation).toBe(0);
-    expect(p.hasAudio).toBe(true);
+    assert.ok(p.durationSec > 1.8);
+    assert.ok(p.durationSec < 2.3);
+    assert.equal(p.width, 320);
+    assert.equal(p.height, 240);
+    assert.ok(Math.abs(p.fps - 25) < 0.1);
+    assert.equal(p.rotation, 0);
+    assert.equal(p.hasAudio, true);
   });
 
   it("reports no audio for a video-only file", async () => {
     const p = await probe(noAudio);
-    expect(p.hasAudio).toBe(false);
-    expect(p.fps).toBeCloseTo(30, 1);
-    expect(p.width).toBe(160);
+    assert.equal(p.hasAudio, false);
+    assert.ok(Math.abs(p.fps - 30) < 0.1);
+    assert.equal(p.width, 160);
   });
 
   it("reports rotation and swaps displayed width/height for portrait phone clips", async () => {
     const p = await probe(rotated);
-    expect(p.rotation).toBe(90);
-    expect(p.width).toBe(240);
-    expect(p.height).toBe(320);
+    assert.equal(p.rotation, 90);
+    assert.equal(p.width, 240);
+    assert.equal(p.height, 320);
   });
 
   it("throws a clear error for a file that is not a video", async () => {
-    await expect(probe("/definitely/missing.mp4")).rejects.toThrow(/probe/i);
+    await assert.rejects(probe("/definitely/missing.mp4"), /ffprobe failed/i);
   });
 });
