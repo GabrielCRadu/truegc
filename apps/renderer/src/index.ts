@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Timeline } from "@truegc/contracts";
 import { COMPOSITION_ID } from "./remotion/timing";
+import { withLocalMedia } from "./local-media";
 
 export { COMPOSITION_ID, totalFrames, FPS, WIDTH, HEIGHT, CTA_SEC } from "./remotion/timing";
 
@@ -15,6 +16,9 @@ export type RenderCutOptions = {
   outPath?: string;
   onProgress?: (progress: number) => void; // 0..1, Remotion render only
 };
+
+// Per delayRender (e.g. a video frame); generous for big phone clips.
+const RENDER_TIMEOUT_MS = 120_000;
 
 const entryPoint = fileURLToPath(new URL("./remotion/index.ts", import.meta.url));
 
@@ -116,25 +120,30 @@ export async function renderCut(timeline: Timeline, opts: RenderCutOptions = {})
   const { selectComposition, renderMedia } = await import("@remotion/renderer");
   const browser = browserOptions();
 
-  const composition = await selectComposition({
-    serveUrl,
-    id: COMPOSITION_ID,
-    inputProps,
-    ...browser,
-  });
+  // Clips are downloaded first and served from localhost (see local-media).
+  await withLocalMedia(inputProps, async (local) => {
+    const composition = await selectComposition({
+      serveUrl,
+      id: COMPOSITION_ID,
+      inputProps: local,
+      timeoutInMilliseconds: RENDER_TIMEOUT_MS,
+      ...browser,
+    });
 
-  await renderMedia({
-    composition,
-    serveUrl,
-    codec: "h264",
-    // Tagged limited-range BT.709 plays correctly on phones and QuickTime
-    // (the default gives full-range yuvj420p).
-    colorSpace: "bt709",
-    outputLocation: rawPath,
-    inputProps,
-    overwrite: true,
-    onProgress: opts.onProgress ? ({ progress }) => opts.onProgress?.(progress) : undefined,
-    ...browser,
+    await renderMedia({
+      composition,
+      serveUrl,
+      codec: "h264",
+      // Tagged limited-range BT.709 plays correctly on phones and QuickTime
+      // (the default gives full-range yuvj420p).
+      colorSpace: "bt709",
+      outputLocation: rawPath,
+      inputProps: local,
+      overwrite: true,
+      onProgress: opts.onProgress ? ({ progress }) => opts.onProgress?.(progress) : undefined,
+      timeoutInMilliseconds: RENDER_TIMEOUT_MS,
+      ...browser,
+    });
   });
 
   try {

@@ -12,6 +12,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import type { Criterion } from "@truegc/contracts";
+import { retryFetch } from "../src/retry-fetch.ts";
 
 export const SEED = {
   organiserId: "00000000-0000-0000-0000-000000000001",
@@ -38,7 +39,7 @@ const clipsDir =
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) throw new Error("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing");
-const db = createClient(url, key, { auth: { persistSession: false } });
+const db = createClient(url, key, { auth: { persistSession: false }, global: { fetch: retryFetch } });
 
 function must<T>(res: { data: T; error: unknown }, what: string): T {
   if (res.error) throw new Error(`${what}: ${JSON.stringify(res.error)}`);
@@ -129,16 +130,26 @@ async function main() {
     : [];
   if (files.length === 0) console.log(`no clips in ${clipsDir}, skipping submissions`);
 
+  // Skip clips already in storage with the same size (uploads are slow).
+  const existing = must(
+    await db.storage.from("uploads").list("seed", { limit: 1000 }),
+    "list seed clips",
+  ) as { name: string; metadata?: { size?: number } }[];
+  const storedSize = new Map(existing.map((o) => [o.name, o.metadata?.size]));
+
   for (const [i, file] of files.entries()) {
     const id = stableUuid(`seed:${file}`);
     const storagePath = `seed/${file}`;
-    must(
-      await db.storage.from("uploads").upload(storagePath, readFileSync(join(clipsDir, file)), {
-        contentType: file.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4",
-        upsert: true,
-      }),
-      `upload ${file}`,
-    );
+    const bytes = readFileSync(join(clipsDir, file));
+    if (storedSize.get(file) !== bytes.length) {
+      must(
+        await db.storage.from("uploads").upload(storagePath, bytes, {
+          contentType: file.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4",
+          upsert: true,
+        }),
+        `upload ${file}`,
+      );
+    }
     const row = {
       id,
       quest_id: SEED.questIds[0],

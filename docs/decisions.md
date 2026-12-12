@@ -96,6 +96,11 @@ Format: what we decided - why - what it costs if wrong.
 - Render speed on the dev laptop: about 5-6 s per second of output, so a
   30 s cut takes 2.5-3 min. Output is BT.709 tv-range H.264 so phones play
   it correctly.
+- The renderer downloads all clips first and serves them from localhost
+  during the render; Remotion reading clips straight from Supabase timed
+  out on the slow network. All Supabase calls retry network errors.
+- `pnpm e2e` (stubbed AI, 3 synthetic clips): about 3 min end to end, most
+  of it the render. Output 1080x1920, 30 fps, h264 + aac.
 
 ## Task 1 - quality gate (Dev B)
 

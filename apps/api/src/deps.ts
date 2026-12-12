@@ -9,6 +9,7 @@ import type { Ai, Files, Renderer, Store } from "./ports.ts";
 import { createMemoryStore } from "./store/memory.ts";
 import { createSupabaseStore } from "./store/supabase.ts";
 import { createLocalFiles, createSupabaseFiles } from "./files.ts";
+import { retryFetch } from "./retry-fetch.ts";
 
 export interface Deps {
   store: Store;
@@ -36,6 +37,7 @@ export function depsFromEnv(env = process.env): Deps {
   if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && env.STORE !== "memory") {
     const db = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false },
+      global: { fetch: retryFetch },
     });
     return { store: createSupabaseStore(db), files: createSupabaseFiles(db), ai, renderer };
   }

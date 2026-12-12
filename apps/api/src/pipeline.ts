@@ -149,10 +149,10 @@ export function createPipeline(deps: PipelineDeps, opts: PipelineOptions = {}) {
       return cuts.push(id, () => buildCut(id));
     },
     /** Re-queue work left unfinished by a previous run. */
-    async recover(): Promise<{ submissions: number; cuts: number }> {
+    async recover(opts: { cuts?: boolean } = {}): Promise<{ submissions: number; cuts: number }> {
       const subs = await store.listSubmissionsByStatus("PROCESSING");
       subs.forEach((s) => this.enqueueSubmission(s.id));
-      const rendering = await store.listCutsByStatus("RENDERING");
+      const rendering = opts.cuts === false ? [] : await store.listCutsByStatus("RENDERING");
       rendering.forEach((c) => this.enqueueCut(c.id));
       return { submissions: subs.length, cuts: rendering.length };
     },

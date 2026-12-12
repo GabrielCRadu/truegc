@@ -4,7 +4,9 @@
   "type": "module",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
-    "typecheck": "pnpm -r --parallel typecheck"
+    "typecheck": "pnpm -r --parallel typecheck",
+    "e2e": "pnpm --filter @truegc/api e2e",
+    "test": "pnpm -r test"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

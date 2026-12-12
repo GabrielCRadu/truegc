@@ -70,7 +70,7 @@ Start every Claude Code session with:
 
 ## Checkpoint 2 (end of phase 1)
 
-- [ ] `pnpm e2e`: seed -> process fixtures -> build cut -> mp4 in storage
+- [x] `pnpm e2e`: seed -> process fixtures -> build cut -> mp4 in storage
 - [ ] Same through MCP from Claude
 - [ ] API frozen: from now on only bugfixes and additive endpoints
 
