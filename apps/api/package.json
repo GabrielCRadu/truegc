@@ -1,0 +1,11 @@
+{
+  "name": "@truegc/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@truegc/contracts": "workspace:*"
+  }
+}

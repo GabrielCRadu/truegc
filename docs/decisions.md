@@ -1,0 +1,69 @@
+# Decisions
+
+Format: what we decided - why - what it costs if wrong.
+
+## Interfaces (packages/ai, packages/contracts)
+
+- `analyzeClip(filePath, quest, submissionId)` takes a third argument.
+  Analysis contains submissionId, so the function needs it to return a
+  complete object.
+- `buildTimeline(quest, analyses, brand, clipUrls)` takes a fourth argument,
+  a map submissionId -> playable url. Timeline clips need a url and Analysis
+  has none.
+- `CriterionResult.evidenceSec` is `number | null`: null when the criterion
+  did not pass. Passed criteria must give a number.
+- Cut status: RENDERING -> READY -> APPROVED, or FAILED.
+- Packages are consumed as TypeScript source (no build step); the API runs
+  with tsx.
+
+## Database and storage (Dev A)
+
+- Schema lives in Supabase migrations under `apps/api/supabase/migrations/`.
+  The Supabase GitHub integration (working directory `apps/api`, "Deploy to
+  production" on) applies new migrations on push to main. One path to
+  production keeps the migration history correct. Manual fallback:
+  `npx supabase db push --workdir apps/api --remote "<session pooler url>"`
+  (SUPABASE_DB_URL in .env, never committed).
+- Migrations use `if not exists` / `on conflict do nothing` so re-running
+  is safe.
+- Storage buckets are created in a migration, not in config: one source of
+  truth. The integration does not deploy config or seed files to
+  production; demo data comes from a seed script that also uploads clips.
+- A `users` table (organiser / attendee) holds seeded demo users instead of
+  Supabase Auth. Brand table is `brands`, one row per quest.
+- RLS on with no policies: only the API (service role) touches data. Web and
+  mobile never talk to Supabase directly. Cost if wrong: add policies later.
+- `uploads` bucket is private (signed urls); `renders` and `brand` are
+  public so the web app and the renderer can use plain urls.
+- Supabase free plan caps one upload at 50 MB. A 30s 1080p phone clip can
+  exceed that: the mobile app records at a lower bitrate, or the project
+  needs a paid plan.
+- Seed ids are fixed so re-running the seed is safe and clients can use the
+  demo users.
+
+## API (Dev A)
+
+- Routes depend on small interfaces (store, files, ai, jobs, renderer):
+  Supabase in production, in-memory for tests and for running without keys.
+- `x-organiser-id` header is optional and defaults to the seeded organiser.
+- `POST /quests/:id/cuts` answers 202 at once; rank + timeline + render run
+  in the background. Clients poll `GET /cuts/:id`.
+- Upload flow: `POST /submissions` returns a signed upload url -> client PUTs
+  the file -> `POST /submissions/:id/done` -> poll until SCORED / REJECTED.
+
+## Job runner (Dev A)
+
+- In-memory queue, 2 jobs in parallel, timeout per clip.
+- Quality not ok -> REJECTED (quality reason); safety rejected -> REJECTED
+  (safety reason); otherwise SCORED. The analysis is saved in both cases so
+  the web app can show why. brandSafe false stays SCORED.
+- Any error or timeout -> REJECTED "processing error".
+- On API start, submissions left in PROCESSING are processed again.
+
+## Renderer (Dev A)
+
+- Remotion renders 1080x1920 30 fps H.264; ffmpeg then normalizes loudness
+  to -14 LUFS (single-pass loudnorm, video stream copied).
+- One render at a time (CPU heavy). Output uploaded to the `renders` bucket.
+- Remotion downloads Chrome Headless Shell (131 MB) on first render. On a
+  slow network, point it at the installed Chrome instead.

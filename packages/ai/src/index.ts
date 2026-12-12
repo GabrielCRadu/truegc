@@ -1,0 +1,111 @@
+// Public API of packages/ai. Owned by Dev B.
+// These are STUBS (deterministic, no network) so the API, renderer and MCP
+// can be built before the real pipeline exists. Signatures are the contract.
+
+import { createHash } from "node:crypto";
+import type {
+  Analysis,
+  Brand,
+  Criterion,
+  Quest,
+  Timeline,
+  TimelineClip,
+} from "@truegc/contracts";
+
+/** Organiser free text -> criteria. Real version: one Claude call. */
+export async function questToCriteria(text: string): Promise<Criterion[]> {
+  const short = text.trim().slice(0, 80) || "the quest";
+  return [
+    { id: "c1", type: "visual", description: `Shows ${short}` },
+    { id: "c2", type: "action", description: "Attendee is visibly having fun" },
+  ];
+}
+
+/** Score one clip. Real version: ffmpeg quality gate + Gemini. */
+export async function analyzeClip(
+  filePath: string,
+  quest: Quest,
+  submissionId: string,
+): Promise<Analysis> {
+  // Stable pseudo-random value per file so scores differ between clips.
+  const h = createHash("sha1").update(filePath).digest();
+  const r = (i: number) => (h[i] ?? 0) / 255;
+  const score = Math.round(40 + r(0) * 60);
+
+  return {
+    submissionId,
+    quality: {
+      blackRatio: 0.02,
+      blurScore: 0.1,
+      loudnessLufs: -16,
+      durationSec: 10,
+      ok: true,
+    },
+    safety: { rejected: false, brandSafe: true },
+    criteria: quest.criteria.map((c, i) => {
+      const passed = r(i + 1) > 0.3;
+      return {
+        id: c.id,
+        passed,
+        confidence: Number((0.5 + r(i + 1) / 2).toFixed(2)),
+        evidenceSec: passed ? 1 + i : null,
+        reason: passed ? `stub: ${c.description}` : "stub: not seen",
+      };
+    }),
+    roles: {
+      hook: Number(r(10).toFixed(2)),
+      content: Number(r(11).toFixed(2)),
+      cta: Number(r(12).toFixed(2)),
+    },
+    bestSegment: { startSec: 0, endSec: 5 },
+    summary: `Stub analysis of ${filePath.split(/[\\/]/).pop()}`,
+    score,
+  };
+}
+
+/** Submission ids, best first. Drops rejected and not brand-safe clips. */
+export async function rankClips(
+  analyses: Analysis[],
+  _quest: Quest,
+): Promise<string[]> {
+  return analyses
+    .filter((a) => a.quality.ok && !a.safety.rejected && a.safety.brandSafe)
+    .sort((a, b) => b.score - a.score)
+    .map((a) => a.submissionId);
+}
+
+/**
+ * Build the renderer input. `analyses` are already ranked (best first).
+ * `clipUrls` maps submissionId -> playable url.
+ * Stub: top = hook, next 2 = content, last = cta.
+ */
+export async function buildTimeline(
+  quest: Quest,
+  analyses: Analysis[],
+  brand: Brand,
+  clipUrls: Record<string, string>,
+): Promise<Timeline> {
+  const picked = analyses.filter((a) => clipUrls[a.submissionId]).slice(0, 4);
+  const roles: TimelineClip["role"][] =
+    picked.length === 1
+      ? ["hook"]
+      : picked.map((_, i) =>
+          i === 0 ? "hook" : i === picked.length - 1 ? "cta" : "content",
+        );
+
+  const clips: TimelineClip[] = picked.map((a, i) => ({
+    submissionId: a.submissionId,
+    url: clipUrls[a.submissionId]!,
+    startSec: a.bestSegment.startSec,
+    endSec: a.bestSegment.endSec,
+    role: roles[i]!,
+  }));
+
+  return {
+    questId: quest.id,
+    template: "hook-content-cta",
+    clips,
+    captions: [{ text: quest.title, startSec: 0, endSec: 3 }],
+    brand,
+  };
+}

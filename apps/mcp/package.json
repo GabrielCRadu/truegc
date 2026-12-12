@@ -1,0 +1,11 @@
+{
+  "name": "@truegc/mcp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@truegc/contracts": "workspace:*"
+  }
+}
