@@ -179,7 +179,7 @@ const LAYOUTS: Record<number, (QuestRole | null)[]> = {
   3: ["hook", "content", "cta"],
   4: ["hook", "content", "content", "cta"],
 };
-const EMPTY = { title: "", visible: "", said: "", vibe: "", avoid: "" };
+const EMPTY = { title: "", visible: "", said: "", avoid: "" };
 
 function NewCampaign({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
@@ -213,7 +213,6 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
             role,
             visible: q.visible.trim() || null,
             said: q.said.trim() || null,
-            vibe: q.vibe.trim() || null,
             avoid: q.avoid.trim() || null,
           });
         }
@@ -292,12 +291,12 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
             </legend>
             <label className="label sm:col-span-2">
               Title
-              <input className="field" value={quests[i]!.title} onChange={(e) => set(i, { title: e.target.value })} required />
+              <input className="field" placeholder="Sala e plină" value={quests[i]!.title} onChange={(e) => set(i, { title: e.target.value })} required />
             </label>
-            {QUEST_FIELDS.map(([key, label]) => (
+            {QUEST_FIELDS.map(([key, label, example]) => (
               <label key={key} className="label">
                 {label}
-                <input className="field" value={quests[i]![key]} onChange={(e) => set(i, { [key]: e.target.value })} />
+                <input className="field" placeholder={example} value={quests[i]![key]} onChange={(e) => set(i, { [key]: e.target.value })} />
               </label>
             ))}
           </fieldset>

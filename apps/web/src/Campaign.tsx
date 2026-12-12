@@ -138,11 +138,11 @@ function QuestCard({ quest, onEdit }: { quest: Quest; onEdit: () => void }) {
   );
 }
 
+// The phone app shows these as typed and is in Romanian, hence the examples.
 export const QUEST_FIELDS = [
-  ["visible", "Must be visible"],
-  ["said", "Must be said"],
-  ["vibe", "Vibe"],
-  ["avoid", "Avoid"],
+  ["visible", "What to film and where", "sala plină, filmată de aproape"],
+  ["said", "Must be said", "Hai la Hackstage!"],
+  ["avoid", "Avoid", "băuturi alcoolice"],
 ] as const;
 
 function QuestEditor({ campaign, quest, role, onClose, onSaved }: Editing & { campaign: Campaign; onClose: () => void; onSaved: () => void }) {
@@ -151,7 +151,6 @@ function QuestEditor({ campaign, quest, role, onClose, onSaved }: Editing & { ca
     title: quest?.title ?? "",
     visible: quest?.visible ?? "",
     said: quest?.said ?? "",
-    vibe: quest?.vibe ?? "",
     avoid: quest?.avoid ?? "",
     referenceVideoUrl: quest?.referenceVideoUrl ?? "",
   });
@@ -164,7 +163,6 @@ function QuestEditor({ campaign, quest, role, onClose, onSaved }: Editing & { ca
       title: form.title.trim(),
       visible: form.visible.trim() || null,
       said: form.said.trim() || null,
-      vibe: form.vibe.trim() || null,
       avoid: form.avoid.trim() || null,
       referenceVideoUrl: form.referenceVideoUrl || null,
     };
@@ -181,12 +179,12 @@ function QuestEditor({ campaign, quest, role, onClose, onSaved }: Editing & { ca
         <fieldset disabled={locked} className="space-y-3">
           <label className="label">
             Title
-            <input className="field" value={form.title} onChange={(e) => set({ title: e.target.value })} required />
+            <input className="field" placeholder="Sala e plină" value={form.title} onChange={(e) => set({ title: e.target.value })} required />
           </label>
-          {QUEST_FIELDS.map(([key, label]) => (
+          {QUEST_FIELDS.map(([key, label, example]) => (
             <label key={key} className="label">
               {label}
-              <input className="field" value={form[key]} onChange={(e) => set({ [key]: e.target.value })} />
+              <input className="field" placeholder={example} value={form[key]} onChange={(e) => set({ [key]: e.target.value })} />
             </label>
           ))}
         </fieldset>
