@@ -1,4 +1,8 @@
 // Job runner: clip processing and cut building, run in-process.
+//
+// Only one machine should run the worker against the shared database
+// (WORKER=off on the others). The worker polls the DB for PROCESSING clips
+// and RENDERING cuts, so work created by any API instance gets picked up.
 
 import { rm } from "node:fs/promises";
 import { extname, join } from "node:path";
@@ -21,19 +25,23 @@ export interface PipelineOptions {
   renderTimeoutMs?: number;
   /** Max clips handed to buildTimeline. */
   maxCutClips?: number;
+  /** false (WORKER=off): never process here; another machine's worker does. */
+  enabled?: boolean;
 }
 
 const CLIP_URL_TTL_SEC = 7 * 24 * 3600;
 
 export function createPipeline(deps: PipelineDeps, opts: PipelineOptions = {}) {
   const { store, files, ai, renderer } = deps;
-  const workDir = join(process.env.TRUEGC_TMP ?? join(tmpdir(), "truegc"), "clips");
+  const workDir = join(process.env.TRUEGC_TMP || join(tmpdir(), "truegc"), "clips");
 
   const clips = new JobQueue(
     "clips",
     opts.clipConcurrency ?? 2,
-    opts.clipTimeoutMs ?? 180_000,
+    opts.clipTimeoutMs ?? 600_000,
     async (id) => {
+      const s = await store.getSubmission(id);
+      if (s?.status !== "PROCESSING") return;
       await store.updateSubmission(id, {
         status: "REJECTED",
         rejectReason: "processing error",
@@ -44,25 +52,29 @@ export function createPipeline(deps: PipelineDeps, opts: PipelineOptions = {}) {
   );
 
   // Rendering is CPU heavy: one at a time.
-  const cuts = new JobQueue("cuts", 1, opts.renderTimeoutMs ?? 600_000, async (id, err) => {
+  const cuts = new JobQueue("cuts", 1, opts.renderTimeoutMs ?? 1_200_000, async (id, err) => {
+    const c = await store.getCut(id);
+    if (c?.status !== "RENDERING") return;
     await store.updateCut(id, {
       status: "FAILED",
       error: err instanceof Error ? err.message : String(err),
     });
   });
 
-  async function processSubmission(id: string): Promise<void> {
+  async function processSubmission(id: string, signal: AbortSignal): Promise<void> {
     const sub = await store.getSubmission(id);
-    if (!sub) return;
+    if (sub?.status !== "PROCESSING") return;
     const quest = await store.getQuest(sub.questId);
     if (!quest) throw new Error(`quest ${sub.questId} not found`);
 
     const local = join(workDir, `${id}${extname(sub.storagePath) || ".mp4"}`);
     try {
-      await files.downloadUpload(sub.storagePath, local);
-      const analysis = Analysis.parse(await ai.analyzeClip(local, quest, id));
+      await files.downloadUpload(sub.storagePath, local, signal);
+      signal.throwIfAborted();
+      const analysis = Analysis.parse(await ai.analyzeClip(local, quest, id, { signal }));
 
       // A timed-out job may finish late: never overwrite its REJECTED state.
+      if (signal.aborted) return;
       const current = await store.getSubmission(id);
       if (current?.status !== "PROCESSING") return;
 
@@ -96,9 +108,9 @@ export function createPipeline(deps: PipelineDeps, opts: PipelineOptions = {}) {
     }
   }
 
-  async function buildCut(cutId: string): Promise<void> {
+  async function buildCut(cutId: string, signal: AbortSignal): Promise<void> {
     const cut = await store.getCut(cutId);
-    if (!cut) return;
+    if (cut?.status !== "RENDERING") return;
     const quest = await store.getQuest(cut.questId);
     if (!quest) throw new Error("quest not found");
     const brand = quest.brand ?? DEFAULT_BRAND;
@@ -130,31 +142,67 @@ export function createPipeline(deps: PipelineDeps, opts: PipelineOptions = {}) {
         clipUrls,
       ),
     );
+    if (timeline.clips.length === 0) throw new Error("timeline has no clips");
+    signal.throwIfAborted();
     await store.updateCut(cutId, { timeline });
 
-    const mp4 = await renderer.renderCut(timeline);
-    try {
-      const videoUrl = await files.uploadRender(mp4, `${quest.id}/${cutId}.mp4`);
-      await store.updateCut(cutId, { status: "READY", videoUrl, error: null });
-    } finally {
+    const mp4 = await renderer.renderCut(timeline, { signal });
+    // Timed out or cancelled while rendering: do not resurrect a FAILED cut.
+    if (signal.aborted || (await store.getCut(cutId))?.status !== "RENDERING") {
       await rm(mp4, { force: true });
+      return;
     }
+    let videoUrl: string;
+    try {
+      videoUrl = await files.uploadRender(mp4, `${quest.id}/${cutId}.mp4`);
+    } catch (err) {
+      // Keep the mp4 so a 3 minute render is not lost; say where it is.
+      throw new Error(`${err instanceof Error ? err.message : err} (render kept at ${mp4})`);
+    }
+    await rm(mp4, { force: true });
+    await store.updateCut(cutId, { status: "READY", videoUrl, error: null });
   }
 
+  let pollTimer: NodeJS.Timeout | undefined;
+  const enabled = opts.enabled !== false;
+
   return {
+    enabled,
     enqueueSubmission(id: string): boolean {
-      return clips.push(id, () => processSubmission(id));
+      if (!enabled) return false;
+      return clips.push(id, (signal) => processSubmission(id, signal));
     },
     enqueueCut(id: string): boolean {
-      return cuts.push(id, () => buildCut(id));
+      if (!enabled) return false;
+      return cuts.push(id, (signal) => buildCut(id, signal));
     },
-    /** Re-queue work left unfinished by a previous run. */
-    async recover(opts: { cuts?: boolean } = {}): Promise<{ submissions: number; cuts: number }> {
+    /** Queue every PROCESSING clip and (optionally) RENDERING cut in the DB. */
+    async recover(o: { cuts?: boolean } = {}): Promise<{ submissions: number; cuts: number }> {
       const subs = await store.listSubmissionsByStatus("PROCESSING");
-      subs.forEach((s) => this.enqueueSubmission(s.id));
-      const rendering = opts.cuts === false ? [] : await store.listCutsByStatus("RENDERING");
-      rendering.forEach((c) => this.enqueueCut(c.id));
-      return { submissions: subs.length, cuts: rendering.length };
+      const added = subs.filter((s) => this.enqueueSubmission(s.id)).length;
+      const rendering = o.cuts === false ? [] : await store.listCutsByStatus("RENDERING");
+      const addedCuts = rendering.filter((c) => this.enqueueCut(c.id)).length;
+      return { submissions: added, cuts: addedCuts };
+    },
+    /** Poll the DB so work created by other API instances is picked up. */
+    startWorker(intervalMs = 5000): void {
+      if (!enabled) return;
+      const tick = async () => {
+        try {
+          const r = await this.recover();
+          if (r.submissions || r.cuts) console.log(`[worker] queued ${r.submissions} clips, ${r.cuts} cuts`);
+        } catch (e) {
+          console.error("[worker] poll failed:", e instanceof Error ? e.message : e);
+        }
+        pollTimer = setTimeout(tick, intervalMs);
+      };
+      void tick();
+    },
+    stopWorker(): void {
+      clearTimeout(pollTimer);
+    },
+    isCutQueued(id: string): boolean {
+      return cuts.has(id);
     },
     async idle(): Promise<void> {
       await clips.idle();

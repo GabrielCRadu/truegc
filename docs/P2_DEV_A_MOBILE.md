@@ -21,7 +21,8 @@ Start every Claude Code session with:
    - [ ] Quest list -> quest detail (title, description, what to show/say)
 
 2. **Record + upload**
-   - [ ] expo-camera video recording, vertical, max 30s, 1080p
+   - [ ] expo-camera video recording, vertical, max 30s, 1080p 30 fps,
+         bitrate capped at ~8 Mbps (30 s = ~30 MB, under the 50 MB cap)
    - [ ] Preview with retake / submit
    - [ ] Upload to the signed URL with progress bar, then `POST .../done`
    - [ ] Plain retry button on failure

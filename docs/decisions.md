@@ -118,3 +118,33 @@ Format: what we decided - why - what it costs if wrong.
 - Tests generate their own clips with ffmpeg (no fixtures needed):
   `pnpm --filter @truegc/ai test`. To see numbers on real clips:
   `pnpm --filter @truegc/ai quality ../../fixtures/clips/*.mp4`.
+
+## Review fixes 2026-12-12 (Dev A)
+
+See docs/review-2026-12-12.md for the full review (Dev B items there).
+- One worker against the shared DB: the API polls for PROCESSING clips and
+  RENDERING cuts every WORKER_POLL_SEC (default 5). Other machines run
+  `WORKER=off`; their `/done` and `POST /cuts` only write status and the
+  worker machine picks the work up. Cost if wrong: two workers double AI
+  calls and renders.
+- Timeouts abort the job (AbortSignal to download, analyzeClip, renderCut)
+  and hold the queue slot until it stops (max 30 s grace). Results are
+  only written while the item is still PROCESSING / RENDERING, so a late
+  job never overwrites FAILED or REJECTED. Defaults raised for the slow
+  network: CLIP_TIMEOUT_SEC 600, RENDER_TIMEOUT_SEC 1200.
+- `analyzeClip` gets an optional 4th argument `{ signal }` (additive).
+- `/done` answers 409 when the file is not in storage yet (client retries
+  the PUT), instead of a permanent "processing error".
+- Non-uuid ids are 404; `x-organiser-id` must be a seeded organiser (400).
+  Note: zod 4 `z.uuid()` is strict RFC and rejects our seed ids
+  (`00000000-...-0001`); use `z.guid()`.
+- `POST /quests/:id/cuts` returns the running cut instead of queueing a
+  second render.
+- Supabase fetch: per-request timeout (30 s db, 10 min storage); network
+  errors retried except db inserts. Render upload retried 3 times; on
+  failure the mp4 is kept and its path is in the cut error.
+- MCP: `build_cut` no longer waits by default (clients time out at 60 s);
+  it returns the cut id and Claude polls `get_cut`. New `approve_cut` tool.
+  PUBLIC_API_BASE_URL sets the base of links shown to users.
+- Clips are 1080p 30 fps (decided). Mobile caps bitrate at ~8 Mbps so 30 s
+  stays under the 50 MB free-plan upload cap.

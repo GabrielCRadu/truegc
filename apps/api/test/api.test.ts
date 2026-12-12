@@ -17,11 +17,16 @@ import type { Ai, Renderer } from "../src/ports.ts";
 const BASE = "http://test.local";
 const ATTENDEE = "00000000-0000-0000-0000-000000000101";
 
-async function setup(aiOverride: Partial<Ai> = {}) {
+interface SetupOpts {
+  renderer?: Renderer;
+  pipeline?: Parameters<typeof createPipeline>[1];
+}
+
+async function setup(aiOverride: Partial<Ai> = {}, o: SetupOpts = {}) {
   const root = await mkdtemp(join(tmpdir(), "truegc-test-"));
   const store = createMemoryStore();
   const files = createLocalFiles(root, BASE);
-  const renderer: Renderer = {
+  const renderer: Renderer = o.renderer ?? {
     async renderCut(timeline) {
       const out = join(root, `render-${Date.now()}.mp4`);
       await writeFile(out, JSON.stringify(timeline));
@@ -29,7 +34,7 @@ async function setup(aiOverride: Partial<Ai> = {}) {
     },
   };
   const deps = { store, files, ai: { ...ai, ...aiOverride }, renderer };
-  const pipeline = createPipeline(deps, { clipTimeoutMs: 2000 });
+  const pipeline = createPipeline(deps, { clipTimeoutMs: 2000, ...o.pipeline });
   const app = createApp({ ...deps, pipeline, localFiles: files });
 
   const call = async <T = any>(method: string, path: string, body?: unknown) => {
@@ -61,7 +66,7 @@ async function setup(aiOverride: Partial<Ai> = {}) {
     return r.body.submission.id;
   };
 
-  return { call, pipeline, createQuest, upload };
+  return { call, pipeline, createQuest, upload, root };
 }
 
 test("quest -> upload -> scored -> cut -> approve", async () => {
@@ -172,4 +177,77 @@ test("bad input -> 400, unknown ids -> 404", async () => {
   assert.equal((await call("GET", "/quests/nope")).status, 404);
   assert.equal((await call("GET", "/cuts/nope")).status, 404);
   assert.equal((await call("GET", "/nope")).status, 404);
+});
+
+test("done before upload -> 409, stays UPLOADED", async () => {
+  const { call, createQuest } = await setup();
+  const quest = await createQuest();
+  const r = await call("POST", "/submissions", { questId: quest.id, attendeeId: ATTENDEE });
+  const id = r.body.submission.id;
+  const done = await call("POST", `/submissions/${id}/done`);
+  assert.equal(done.status, 409);
+  assert.match(done.body.error, /not uploaded/);
+  assert.equal((await call("GET", `/submissions/${id}`)).body.status, "UPLOADED");
+});
+
+test("bad ids and organiser header", async () => {
+  const { call } = await setup();
+  assert.equal((await call("GET", "/submissions/undefined")).status, 404);
+  assert.equal((await call("GET", "/quests/123")).status, 404);
+  assert.deepEqual((await call("GET", "/submissions?attendeeId=x")).body, []);
+  assert.equal((await call("POST", "/quests", { title: "t", description: "d" })).status, 201);
+});
+
+test("double build cut returns the running cut", async () => {
+  const { call, pipeline, createQuest, upload } = await setup();
+  const quest = await createQuest();
+  await upload(quest.id, "a");
+  await pipeline.idle();
+  const a = (await call<Cut>("POST", `/quests/${quest.id}/cuts`)).body;
+  const b = (await call<Cut>("POST", `/quests/${quest.id}/cuts`)).body;
+  assert.equal(a.id, b.id);
+  await pipeline.idle();
+  assert.equal((await call<Cut[]>("GET", `/quests/${quest.id}/cuts`)).body.length, 1);
+});
+
+test("timed-out render stays FAILED even if it finishes later", async () => {
+  let root = "";
+  const s = await setup(
+    {},
+    {
+      pipeline: { renderTimeoutMs: 300 },
+      renderer: {
+        async renderCut() {
+          await new Promise((r) => setTimeout(r, 800)); // ignores the abort signal
+          const out = join(root, "late.mp4");
+          await writeFile(out, "x");
+          return out;
+        },
+      },
+    },
+  );
+  root = s.root;
+  const quest = await s.createQuest();
+  await s.upload(quest.id, "a");
+  await s.pipeline.idle();
+  const cut = (await s.call<Cut>("POST", `/quests/${quest.id}/cuts`)).body;
+  await s.pipeline.idle();
+  await new Promise((r) => setTimeout(r, 1000));
+  const after = (await s.call<Cut>("GET", `/cuts/${cut.id}`)).body;
+  assert.equal(after.status, "FAILED");
+  assert.match(after.error ?? "", /timed out/);
+});
+
+test("WORKER=off: done only marks PROCESSING", async () => {
+  const { call, pipeline, createQuest, upload } = await setup({}, { pipeline: { enabled: false } });
+  const quest = await createQuest();
+  const id = await upload(quest.id, "a");
+  await pipeline.idle();
+  assert.equal((await call<Submission>("GET", `/submissions/${id}`)).body.status, "PROCESSING");
+});
+
+test("local files: bucket allowlist blocks traversal", async () => {
+  const { call } = await setup();
+  const bad = await call("PUT", "/local-files/..%2F..%2Fevil/x.txt", new TextEncoder().encode("x"));
+  assert.equal(bad.status, 404);
 });

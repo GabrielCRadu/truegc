@@ -3,8 +3,9 @@
 Owns: apps/api, apps/renderer, apps/mcp.
 Partner: Dev B builds packages/ai (scoring, ranking, timeline).
 Contract with Dev B: you call functions exported from packages/ai:
-`analyzeClip(file, quest) -> Analysis`, `questToCriteria(text) -> Criterion[]`,
-`rankClips(analyses, quest) -> ranked ids`, `buildTimeline(...) -> Timeline`.
+`analyzeClip(file, quest, submissionId, opts?) -> Analysis`,
+`questToCriteria(text) -> Criterion[]`, `rankClips(analyses, quest) -> ranked ids`,
+`buildTimeline(quest, analyses, brand, clipUrls) -> Timeline` (see decisions.md).
 Until they are real, use stubs that return fixture JSON.
 
 Start every Claude Code session with:

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { pathToFileURL } from "node:url";
@@ -10,12 +11,12 @@ import {
 } from "@truegc/contracts";
 
 // Tiny in-memory stand-in for apps/api, just the endpoints the MCP tools use
-// (see docs/api.md). Run standalone: tsx test/mock-api.ts [port]
+// (see docs/api.md). Ids are uuids like the real API. Run standalone: tsx test/mock-api.ts [port]
 
 const ORGANISER = "00000000-0000-0000-0000-000000000001";
+export const DEMO_QUEST_ID = "11111111-1111-4111-8111-111111111111";
 const now = () => new Date().toISOString();
-let seq = 0;
-const newId = (p: string) => `${p}-${++seq}`;
+const newId = () => randomUUID();
 
 function analysis(submissionId: string, score: number, brandSafe: boolean): Analysis {
   return {
@@ -45,7 +46,7 @@ export function startMockApi(port = 0, renderMs = 2000) {
   const cuts = new Map<string, Cut>();
 
   const q: Quest = Quest.parse({
-    id: "quest-demo",
+    id: DEMO_QUEST_ID,
     organiserId: ORGANISER,
     title: "Main stage jump",
     description: "Film the crowd jumping at the main stage and shout the slogan",
@@ -59,7 +60,7 @@ export function startMockApi(port = 0, renderMs = 2000) {
   quests.set(q.id, q);
 
   const addSub = (status: Submission["status"], score: number | null, brandSafe: boolean | null, rejectReason: string | null = null) => {
-    const id = newId("sub");
+    const id = newId();
     const s = Submission.parse({
       id,
       questId: q.id,
@@ -80,6 +81,11 @@ export function startMockApi(port = 0, renderMs = 2000) {
   addSub("PROCESSING", null, null);
   addSub("REJECTED", null, null, "Video is mostly black");
 
+  // Test controls: make the next n GET /cuts/:id answer 500, or delay the next request.
+  let failCutGets = 0;
+  let delayNextMs = 0;
+  let requestCount = 0;
+
   const send = (res: http.ServerResponse, status: number, body: unknown) => {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(body));
@@ -94,6 +100,12 @@ export function startMockApi(port = 0, renderMs = 2000) {
     const path = (req.url ?? "/").split("?")[0] ?? "/";
     const parts = path.split("/").filter(Boolean);
     const m = req.method;
+    requestCount++;
+    if (delayNextMs > 0) {
+      const ms = delayNextMs;
+      delayNextMs = 0;
+      await new Promise((r) => setTimeout(r, ms));
+    }
     try {
       if (m === "GET" && path === "/health") return send(res, 200, { ok: true, store: "memory" });
 
@@ -105,7 +117,7 @@ export function startMockApi(port = 0, renderMs = 2000) {
           const parsed = CreateQuestInput.safeParse(await readBody(req));
           if (!parsed.success) return send(res, 400, { error: "invalid quest", details: parsed.error.issues });
           const quest: Quest = {
-            id: newId("quest"),
+            id: newId(),
             organiserId: ORGANISER,
             title: parsed.data.title,
             description: parsed.data.description,
@@ -129,7 +141,7 @@ export function startMockApi(port = 0, renderMs = 2000) {
           if (!quest.brand) return send(res, 409, { error: "quest has no brand kit" });
           const brand = quest.brand;
           const cut: Cut = {
-            id: newId("cut"),
+            id: newId(),
             questId: quest.id,
             status: "RENDERING",
             timeline: null,
@@ -170,8 +182,21 @@ export function startMockApi(port = 0, renderMs = 2000) {
       }
 
       if (parts[0] === "cuts" && parts.length === 2 && m === "GET") {
+        if (failCutGets > 0) {
+          failCutGets--;
+          return send(res, 500, { error: "transient database error" });
+        }
         const cut = cuts.get(parts[1] ?? "");
         return cut ? send(res, 200, cut) : send(res, 404, { error: "cut not found" });
+      }
+
+      if (parts[0] === "cuts" && parts.length === 3 && parts[2] === "approve" && m === "POST") {
+        const cut = cuts.get(parts[1] ?? "");
+        if (!cut) return send(res, 404, { error: "cut not found" });
+        if (cut.status !== "READY") return send(res, 409, { error: `cut is ${cut.status}, not READY` });
+        const approved: Cut = { ...cut, status: "APPROVED" };
+        cuts.set(cut.id, approved);
+        return send(res, 200, approved);
       }
 
       return send(res, 404, { error: "not found" });
@@ -180,10 +205,30 @@ export function startMockApi(port = 0, renderMs = 2000) {
     }
   });
 
-  return new Promise<{ url: string; close: () => void }>((resolve) => {
+  type MockApi = {
+    url: string;
+    close: () => void;
+    failCutGets: (n: number) => void;
+    delayNext: (ms: number) => void;
+    requests: () => number;
+  };
+  return new Promise<MockApi>((resolve) => {
     server.listen(port, () => {
       const p = (server.address() as AddressInfo).port;
-      resolve({ url: `http://localhost:${p}`, close: () => server.close() });
+      resolve({
+        url: `http://localhost:${p}`,
+        close: () => {
+          server.close();
+          server.closeAllConnections();
+        },
+        failCutGets: (n) => {
+          failCutGets = n;
+        },
+        delayNext: (ms) => {
+          delayNextMs = ms;
+        },
+        requests: () => requestCount,
+      });
     });
   });
 }

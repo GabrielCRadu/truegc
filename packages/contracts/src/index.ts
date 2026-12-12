@@ -197,3 +197,7 @@ export const ApiError = z.object({
   details: z.unknown().optional(),
 });
 export type ApiError = z.infer<typeof ApiError>;
+
+// Request body types as clients send them (defaults still optional).
+export type CreateQuestBody = z.input<typeof CreateQuestInput>;
+export type CreateSubmissionBody = z.input<typeof CreateSubmissionInput>;

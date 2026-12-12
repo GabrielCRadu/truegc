@@ -9,9 +9,15 @@ import { createApi, type Api, type Cut, type Quest } from "./api.ts";
 
 export type McpOptions = {
   apiBaseUrl: string;
+  publicApiBaseUrl?: string; // base for links shown to the user; defaults to apiBaseUrl
+  apiTimeoutMs?: number; // per API request timeout (default 20 s)
   pollMs?: number; // build_cut poll interval
-  maxWaitMs?: number; // build_cut max wait when wait=true
+  maxWaitMs?: number; // build_cut max wait when wait=true (capped at MAX_WAIT_CAP_MS)
 };
+
+// MCP clients time out a tool call after 60 s (SDK DEFAULT_REQUEST_TIMEOUT_MSEC),
+// so build_cut never blocks longer than this. A render takes about 3 minutes.
+const MAX_WAIT_CAP_MS = 45_000;
 
 // ---------- result helpers ----------
 
@@ -35,6 +41,26 @@ async function safe(fn: () => Promise<CallToolResult>): Promise<CallToolResult> 
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function invalidQuestId(questId: string): CallToolResult | null {
+  return UUID_RE.test(questId)
+    ? null
+    : fail(new Error("questId must be a quest id (uuid); call list_quests to find it"));
+}
+
+function invalidCutId(cutId: string): CallToolResult | null {
+  return UUID_RE.test(cutId)
+    ? null
+    : fail(new Error("cutId must be a cut id (uuid) as returned by build_cut"));
+}
+
+const errMsg = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+const checkLater = (cutId: string) =>
+  `Renders take about 3 minutes. Call get_cut with cutId ${cutId} to check progress ` +
+  "(do not call build_cut again, that starts a second render).";
 
 // ---------- shaping ----------
 
@@ -99,9 +125,12 @@ function cutSummary(cut: Cut, note?: string) {
 // ---------- MCP server ----------
 
 export function createMcpServer(opts: McpOptions): McpServer {
-  const api: Api = createApi(opts.apiBaseUrl);
+  const api: Api = createApi(opts.apiBaseUrl, {
+    publicBaseUrl: opts.publicApiBaseUrl,
+    timeoutMs: opts.apiTimeoutMs,
+  });
   const pollMs = opts.pollMs ?? 3000;
-  const maxWaitMs = opts.maxWaitMs ?? 150_000;
+  const maxWaitMs = Math.min(opts.maxWaitMs ?? MAX_WAIT_CAP_MS, MAX_WAIT_CAP_MS);
 
   const server = new McpServer({ name: "truegc", version: "0.1.0" });
 
@@ -162,13 +191,15 @@ export function createMcpServer(opts: McpOptions): McpServer {
         "the best segment, and a watch url. Also reports how many clips are still processing and which " +
         "were rejected and why.",
       inputSchema: {
-        questId: z.string().min(1).describe("Quest id (from list_quests or create_quest)"),
+        questId: z.string().min(1).describe("Quest id, a uuid (from list_quests or create_quest)"),
         limit: z.number().int().min(1).max(50).default(5).describe("How many top clips to return"),
       },
       annotations: { readOnlyHint: true },
     },
     ({ questId, limit }) =>
       safe(async () => {
+        const bad = invalidQuestId(questId);
+        if (bad) return bad;
         const [quest, subs] = await Promise.all([
           api.getQuest(questId),
           api.listQuestSubmissions(questId),
@@ -239,30 +270,41 @@ export function createMcpServer(opts: McpOptions): McpServer {
     {
       title: "Build branded cut",
       description:
-        "Build a branded vertical video (1080x1920, hook / content / CTA) from the best brand-safe clips of " +
-        "a quest. The AI ranks clips, builds a timeline with captions and renders it. With wait=true (default) " +
-        "this waits up to about 2.5 minutes for the render and returns the video url; with wait=false it " +
-        "returns at once and you can check progress with get_cut.",
+        "Start rendering a branded vertical video (1080x1920, hook / content / CTA) from the best brand-safe " +
+        "clips of a quest. The AI ranks clips, builds a timeline with captions and renders it; this takes " +
+        "about 3 minutes. Returns at once with the cut id (status RENDERING). Then call get_cut with that " +
+        "cut id to check progress until READY (video url set) or FAILED. Do not call build_cut again to " +
+        "check progress: every call starts a new render. wait=true waits at most 45 s before returning.",
       inputSchema: {
-        questId: z.string().min(1).describe("Quest id to build the cut for"),
+        questId: z.string().min(1).describe("Quest id (uuid) to build the cut for"),
         wait: z
           .boolean()
-          .default(true)
-          .describe("Wait for the render to finish (READY or FAILED) before returning"),
+          .default(false)
+          .describe("Wait up to 45 s for the render before returning (default false)"),
       },
     },
     ({ questId, wait }, extra) =>
       safe(async () => {
+        const bad = invalidQuestId(questId);
+        if (bad) return bad;
         let cut = await api.createCut(questId);
-        if (!wait) {
-          return ok(cutSummary(cut, "Rendering started. Call get_cut with this cut id to check progress."), cutView(cut));
+        if (!wait || cut.status !== "RENDERING") {
+          const note = cut.status === "RENDERING" ? `Rendering started. ${checkLater(cut.id)}` : undefined;
+          return ok(cutSummary(cut, note), cutView(cut));
         }
         const progressToken = extra._meta?.progressToken;
         const started = Date.now();
+        let lastError: string | undefined;
         while (cut.status === "RENDERING" && Date.now() - started < maxWaitMs) {
           if (extra.signal.aborted) break;
-          await sleep(pollMs);
-          cut = await api.getCut(cut.id);
+          await sleep(Math.min(pollMs, Math.max(0, maxWaitMs - (Date.now() - started))));
+          try {
+            cut = await api.getCut(cut.id);
+            lastError = undefined;
+          } catch (err) {
+            // Keep polling; never lose the cut id because of one failed request.
+            lastError = errMsg(err);
+          }
           if (progressToken !== undefined) {
             await extra
               .sendNotification({
@@ -277,11 +319,12 @@ export function createMcpServer(opts: McpOptions): McpServer {
               .catch(() => {});
           }
         }
-        const note =
-          cut.status === "RENDERING"
-            ? `Still rendering after ${Math.round((Date.now() - started) / 1000)}s. Call get_cut with this cut id later.`
-            : undefined;
-        return ok(cutSummary(cut, note), cutView(cut));
+        const notes: string[] = [];
+        if (cut.status === "RENDERING") {
+          notes.push(`Still rendering after ${Math.round((Date.now() - started) / 1000)}s. ${checkLater(cut.id)}`);
+        }
+        if (lastError) notes.push(`Last status check failed (status shown is the last known one): ${lastError}`);
+        return ok(cutSummary(cut, notes.join("\n") || undefined), cutView(cut));
       }),
   );
 
@@ -291,16 +334,41 @@ export function createMcpServer(opts: McpOptions): McpServer {
       title: "Get cut",
       description:
         "Get the status of a branded cut (RENDERING, READY, APPROVED or FAILED), its video url when ready, " +
-        "and the timeline: which clips are used as hook / content / CTA, their segments, and the captions.",
+        "and the timeline: which clips are used as hook / content / CTA, their segments, and the captions. " +
+        "Use this to follow a render started by build_cut (renders take about 3 minutes).",
       inputSchema: {
-        cutId: z.string().min(1).describe("Cut id returned by build_cut"),
+        cutId: z.string().min(1).describe("Cut id (uuid) returned by build_cut"),
       },
       annotations: { readOnlyHint: true },
     },
     ({ cutId }) =>
       safe(async () => {
+        const bad = invalidCutId(cutId);
+        if (bad) return bad;
         const cut = await api.getCut(cutId);
-        return ok(cutSummary(cut), cutView(cut));
+        const note = cut.status === "RENDERING" ? checkLater(cut.id) : undefined;
+        return ok(cutSummary(cut, note), cutView(cut));
+      }),
+  );
+
+  server.registerTool(
+    "approve_cut",
+    {
+      title: "Approve cut",
+      description:
+        "Approve a finished branded cut so it can be published. Only works when the cut is READY " +
+        "(check with get_cut); otherwise the API refuses with the reason.",
+      inputSchema: {
+        cutId: z.string().min(1).describe("Cut id (uuid) returned by build_cut"),
+      },
+      annotations: { destructiveHint: false },
+    },
+    ({ cutId }) =>
+      safe(async () => {
+        const bad = invalidCutId(cutId);
+        if (bad) return bad;
+        const cut = await api.approveCut(cutId);
+        return ok(cutSummary(cut, "Cut approved."), cutView(cut));
       }),
   );
 
@@ -332,7 +400,11 @@ export function createHttpServer(opts: McpOptions): http.Server {
       return;
     }
     if (path === "/health" && req.method === "GET") {
-      sendJson(res, 200, { ok: true, apiBaseUrl: opts.apiBaseUrl });
+      sendJson(res, 200, {
+        ok: true,
+        apiBaseUrl: opts.apiBaseUrl,
+        publicApiBaseUrl: opts.publicApiBaseUrl || opts.apiBaseUrl,
+      });
       return;
     }
     if (path !== "/mcp") {

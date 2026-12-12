@@ -82,8 +82,10 @@ export interface Store {
 export interface Files {
   /** Url the client PUTs the raw file to. */
   createUploadUrl(storagePath: string, contentType: string): Promise<string>;
+  /** True when the client finished uploading the file. */
+  exists(storagePath: string): Promise<boolean>;
   /** Copy an uploaded clip to a local path (for ffmpeg / Gemini). */
-  downloadUpload(storagePath: string, destPath: string): Promise<void>;
+  downloadUpload(storagePath: string, destPath: string, signal?: AbortSignal): Promise<void>;
   /** Playable url for an uploaded clip (signed if the bucket is private). */
   playbackUrl(storagePath: string, expiresInSec: number): Promise<string>;
   /** Upload a rendered mp4, return its public url. */
@@ -93,7 +95,13 @@ export interface Files {
 /** The packages/ai surface (see docs/decisions.md for the signatures). */
 export interface Ai {
   questToCriteria(text: string): Promise<Criterion[]>;
-  analyzeClip(filePath: string, quest: Quest, submissionId: string): Promise<Analysis>;
+  /** opts.signal aborts when the job times out (packages/ai may ignore it). */
+  analyzeClip(
+    filePath: string,
+    quest: Quest,
+    submissionId: string,
+    opts?: { signal?: AbortSignal },
+  ): Promise<Analysis>;
   rankClips(analyses: Analysis[], quest: Quest): Promise<string[]>;
   buildTimeline(
     quest: Quest,
@@ -105,5 +113,5 @@ export interface Ai {
 
 export interface Renderer {
   /** Render a timeline, return the local path of the final mp4. */
-  renderCut(timeline: Timeline): Promise<string>;
+  renderCut(timeline: Timeline, opts?: { signal?: AbortSignal }): Promise<string>;
 }

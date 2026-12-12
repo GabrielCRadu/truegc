@@ -22,15 +22,15 @@ export interface Deps {
 /** Lazy so the API starts fast and works even if the renderer fails to load. */
 export function createRealRenderer(): Renderer {
   return {
-    async renderCut(timeline) {
+    async renderCut(timeline, opts) {
       const mod = await import("@truegc/renderer");
-      return mod.renderCut(timeline);
+      return mod.renderCut(timeline, { signal: opts?.signal });
     },
   };
 }
 
 export function depsFromEnv(env = process.env): Deps {
-  const baseUrl = env.API_BASE_URL ?? `http://localhost:${env.API_PORT ?? 8787}`;
+  const baseUrl = env.API_BASE_URL || `http://localhost:${env.API_PORT || 8787}`;
   const ai: Ai = realAi;
   const renderer = createRealRenderer();
 

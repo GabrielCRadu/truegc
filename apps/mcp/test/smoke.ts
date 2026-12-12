@@ -1,8 +1,9 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { createApi } from "../src/api.ts";
 import { createHttpServer, listen } from "../src/server.ts";
-import { startMockApi } from "./mock-api.ts";
+import { DEMO_QUEST_ID, startMockApi } from "./mock-api.ts";
 
 // Smoke test: mock API -> MCP server -> SDK client. Exits non-zero on failure.
 
@@ -19,8 +20,16 @@ function jsonOf(r: CallToolResult): any {
   return JSON.parse(t.slice(t.indexOf("JSON:\n") + 6));
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PUBLIC = "https://api.public.test";
+
 const mock = await startMockApi(0, 2000);
-const http = createHttpServer({ apiBaseUrl: mock.url, pollMs: 1000, maxWaitMs: 20_000 });
+const http = createHttpServer({
+  apiBaseUrl: mock.url,
+  publicApiBaseUrl: PUBLIC,
+  pollMs: 500,
+  maxWaitMs: 5000,
+});
 const port = await listen(http, 0);
 const client = new Client({ name: "truegc-smoke", version: "0.0.0" });
 
@@ -43,7 +52,7 @@ try {
   console.log("tools:", names.join(", "));
   check(
     JSON.stringify(names) ===
-      JSON.stringify(["build_cut", "create_quest", "get_cut", "get_top_clips", "list_quests"]),
+      JSON.stringify(["approve_cut", "build_cut", "create_quest", "get_cut", "get_top_clips", "list_quests"]),
     "tool list",
   );
 
@@ -59,24 +68,83 @@ try {
   );
   check(created.id && created.criteria.length > 0, "created quest has criteria");
 
-  const top = jsonOf(await call("get_top_clips", { questId: "quest-demo", limit: 2 }));
+  const top = jsonOf(await call("get_top_clips", { questId: DEMO_QUEST_ID, limit: 2 }));
   check(top.topClips.length === 2 && top.topClips[0].score === 91, "best first");
-  check(top.topClips[0].watchUrl.endsWith(`/submissions/${top.topClips[0].submissionId}/video`), "watch url");
+  check(
+    top.topClips[0].watchUrl === `${PUBLIC}/submissions/${top.topClips[0].submissionId}/video`,
+    "watch url uses PUBLIC_API_BASE_URL",
+  );
   check(top.counts.processing === 1 && top.rejected.length === 1, "counts");
 
-  const cut = jsonOf(await call("build_cut", { questId: "quest-demo" }));
-  check(cut.status === "READY" && cut.videoUrl && cut.timeline.clips.length > 0, "cut ready");
+  // build_cut default: no wait, returns the cut id and points to get_cut.
+  let t0 = Date.now();
+  const startedR = await call("build_cut", { questId: created.id });
+  const started = jsonOf(startedR);
+  check(started.status === "RENDERING" && UUID_RE.test(started.id), "default build_cut returns cut id");
+  check(textOf(startedR).includes(`get_cut with cutId ${started.id}`), "text tells Claude to call get_cut");
+  check(Date.now() - t0 < 1500, "default build_cut does not wait");
 
-  const pending = jsonOf(await call("build_cut", { questId: created.id, wait: false }));
-  check(pending.status === "RENDERING", "cut rendering");
+  // approve_cut before READY is refused with the API text.
+  const early = await call("approve_cut", { cutId: started.id }, true);
+  check(textOf(early).includes("409") && textOf(early).includes("not READY"), "approve 409 surfaced");
 
-  const got = jsonOf(await call("get_cut", { cutId: cut.id }));
+  // build_cut wait=true finishes within the capped wait.
+  const ready = jsonOf(await call("build_cut", { questId: DEMO_QUEST_ID, wait: true }));
+  check(ready.status === "READY" && ready.videoUrl && ready.timeline.clips.length > 0, "cut ready");
+
+  // One transient getCut failure while polling does not lose the cut.
+  mock.failCutGets(1);
+  const flaky = jsonOf(await call("build_cut", { questId: DEMO_QUEST_ID, wait: true }));
+  check(flaky.status === "READY" && UUID_RE.test(flaky.id), "transient getCut failure tolerated");
+
+  // Every poll fails: still returns the cut id with the last known status.
+  mock.failCutGets(1000);
+  t0 = Date.now();
+  const brokenR = await call("build_cut", { questId: DEMO_QUEST_ID, wait: true });
+  mock.failCutGets(0);
+  const broken = jsonOf(brokenR);
+  check(broken.status === "RENDERING" && UUID_RE.test(broken.id), "cut id kept when polling fails");
+  check(textOf(brokenR).includes("Last status check failed"), "last error reported");
+  check(textOf(brokenR).includes(`get_cut with cutId ${broken.id}`), "points to get_cut after failed wait");
+  check(Date.now() - t0 < 8000, "wait capped");
+
+  const got = jsonOf(await call("get_cut", { cutId: ready.id }));
   check(got.status === "READY", "get_cut ready");
 
-  const missing = await call("get_cut", { cutId: "nope" }, true);
+  const approved = jsonOf(await call("approve_cut", { cutId: ready.id }));
+  check(approved.status === "APPROVED", "approve_cut on READY");
+  await call("approve_cut", { cutId: ready.id }, true);
+
+  const missing = await call("get_cut", { cutId: "00000000-0000-4000-8000-000000000000" }, true);
   check(textOf(missing).includes("cut not found"), "api error message passed through");
 
-  await call("get_top_clips", { questId: "nope" }, true);
+  // Non-uuid ids are rejected locally without calling the API.
+  const before = mock.requests();
+  for (const [name, args] of [
+    ["get_top_clips", { questId: "quest-demo" }],
+    ["build_cut", { questId: "Main stage jump" }],
+  ] as const) {
+    const r = await call(name, args, true);
+    check(
+      textOf(r).includes("questId must be a quest id (uuid); call list_quests to find it"),
+      `${name} rejects non-uuid questId`,
+    );
+  }
+  for (const name of ["get_cut", "approve_cut"]) {
+    const r = await call(name, { cutId: "nope" }, true);
+    check(textOf(r).includes("cutId must be a cut id (uuid)"), `${name} rejects non-uuid cutId`);
+  }
+  check(mock.requests() === before, "no API call for non-uuid ids");
+
+  // Request timeout gives a clear message.
+  const slowApi = createApi(mock.url, { timeoutMs: 1000 });
+  mock.delayNext(2500);
+  let timeoutMsg = "";
+  await slowApi.listQuests().catch((err: Error) => {
+    timeoutMsg = err.message;
+  });
+  console.log(`\n=== timeout\n${timeoutMsg}`);
+  check(timeoutMsg.startsWith("API did not answer within 1s"), "timeout message");
 
   console.log("\nSMOKE OK");
 } catch (err) {

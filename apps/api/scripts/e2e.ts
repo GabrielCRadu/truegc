@@ -2,7 +2,8 @@
 // Runs the API in-process on a free port (stop any other API first, or both
 // will process the same clips) and drives it over HTTP.
 //
-// Usage: pnpm e2e            (from the repo root)
+// Usage: pnpm e2e                  (from the repo root)
+//        pnpm e2e -- --skip-upload  (skip the phone-style upload step)
 //        pnpm e2e -- --clips DIR
 
 import { spawnSync } from "node:child_process";
@@ -53,6 +54,32 @@ try {
     log(`  ${s.status.padEnd(8)} score=${s.score ?? "-"} brandSafe=${s.brandSafe ?? "-"} ${s.storagePath} ${s.rejectReason ?? ""}`);
   }
   if (!subs.some((s) => s.status === "SCORED")) throw new Error("no clip got SCORED");
+
+  // 3b. Phone upload path: signed url PUT -> /done -> scored
+  if (!process.argv.includes("--skip-upload")) {
+    const clip = subs.find((s) => s.status === "SCORED")!;
+    log("phone-style upload of one clip (signed url PUT)");
+    const bytes = await (await fetch(await deps.files.playbackUrl(clip.storagePath, 600))).arrayBuffer();
+    const created = await fetch(base + "/submissions", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ questId: QUEST_ID, attendeeId: "00000000-0000-0000-0000-000000000103" }),
+    }).then((r) => r.json() as Promise<{ submission: Submission; uploadUrl: string }>);
+    const put = await fetch(created.uploadUrl, {
+      method: "PUT",
+      headers: { "content-type": "video/mp4" },
+      body: bytes,
+    });
+    if (!put.ok) throw new Error(`signed url PUT -> ${put.status} ${await put.text()}`);
+    await api("POST", `/submissions/${created.submission.id}/done`);
+    let s = created.submission;
+    while (s.status === "UPLOADED" || s.status === "PROCESSING") {
+      await sleep(3000);
+      s = await api<Submission>("GET", `/submissions/${s.id}`);
+    }
+    log(`  uploaded clip ${s.id} -> ${s.status} score=${s.score ?? "-"} ${s.rejectReason ?? ""}`);
+    if (s.status !== "SCORED") throw new Error("uploaded clip was not SCORED");
+  }
 
   // 4. Build cut
   log("building cut");

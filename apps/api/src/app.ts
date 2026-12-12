@@ -5,7 +5,7 @@ import { dirname } from "node:path";
 import { Readable } from "node:stream";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import type { z } from "zod";
+import { z } from "zod";
 import {
   Brand,
   CreateQuestInput,
@@ -39,6 +39,14 @@ async function parseBody<T extends z.ZodType>(req: Request, schema: T): Promise<
   return r.data;
 }
 
+const isUuid = (s: string | undefined): s is string => !!s && z.guid().safeParse(s).success;
+
+/** Route ids are uuids; anything else is simply not found (not a db error). */
+function idParam(value: string, what: string): string {
+  if (!isUuid(value)) throw notFound(what);
+  return value;
+}
+
 const VIDEO_EXT: Record<string, string> = {
   "video/mp4": ".mp4",
   "video/quicktime": ".mov",
@@ -61,7 +69,7 @@ export function createApp(deps: AppDeps) {
   app.notFound((c) => c.json({ error: "route not found" }, 404));
 
   const getQuestOr404 = async (id: string) => {
-    const q = await store.getQuest(id);
+    const q = await store.getQuest(idParam(id, "quest"));
     if (!q) throw notFound("quest");
     return q;
   };
@@ -81,6 +89,9 @@ export function createApp(deps: AppDeps) {
   app.post("/quests", async (c) => {
     const input = await parseBody(c.req.raw, CreateQuestInput);
     const organiserId = c.req.header("x-organiser-id") || DEFAULT_ORGANISER_ID;
+    if (!isUuid(organiserId)) throw badRequest("x-organiser-id must be a user id (uuid)");
+    const organiser = await store.getUser(organiserId);
+    if (organiser?.role !== "organiser") throw badRequest("unknown organiser");
     const criteria = await ai.questToCriteria(`${input.title}\n\n${input.description}`);
     const quest = await store.createQuest({
       organiserId,
@@ -114,7 +125,7 @@ export function createApp(deps: AppDeps) {
   app.post("/submissions", async (c) => {
     const input = await parseBody(c.req.raw, CreateSubmissionInput);
     await getQuestOr404(input.questId);
-    const user = await store.getUser(input.attendeeId);
+    const user = isUuid(input.attendeeId) ? await store.getUser(input.attendeeId) : null;
     if (!user) throw notFound("attendee");
 
     const id = randomUUID();
@@ -133,25 +144,29 @@ export function createApp(deps: AppDeps) {
   app.get("/submissions", async (c) => {
     const attendeeId = c.req.query("attendeeId");
     if (!attendeeId) throw badRequest("attendeeId query param required");
+    if (!isUuid(attendeeId)) return c.json([]);
     return c.json(await store.listAttendeeSubmissions(attendeeId));
   });
 
   app.get("/submissions/:id", async (c) => {
-    const s = await store.getSubmission(c.req.param("id"));
+    const s = await store.getSubmission(idParam(c.req.param("id"), "submission"));
     if (!s) throw notFound("submission");
     return c.json(s);
   });
 
   app.get("/submissions/:id/video", async (c) => {
-    const s = await store.getSubmission(c.req.param("id"));
+    const s = await store.getSubmission(idParam(c.req.param("id"), "submission"));
     if (!s) throw notFound("submission");
     return c.redirect(await files.playbackUrl(s.storagePath, 3600), 302);
   });
 
   app.post("/submissions/:id/done", async (c) => {
-    const s = await store.getSubmission(c.req.param("id"));
+    const s = await store.getSubmission(idParam(c.req.param("id"), "submission"));
     if (!s) throw notFound("submission");
     if (s.status !== "UPLOADED") throw conflict(`submission is ${s.status}, expected UPLOADED`);
+    if (!(await files.exists(s.storagePath))) {
+      throw conflict("file not uploaded yet: PUT it to the uploadUrl first");
+    }
     const updated = await store.updateSubmission(s.id, { status: "PROCESSING" });
     pipeline.enqueueSubmission(s.id);
     return c.json(updated, 202);
@@ -161,6 +176,9 @@ export function createApp(deps: AppDeps) {
 
   app.post("/quests/:id/cuts", async (c) => {
     const quest = await getQuestOr404(c.req.param("id"));
+    // A double click must not queue a second 3 minute render.
+    const running = (await store.listCuts(quest.id)).find((x) => x.status === "RENDERING");
+    if (running) return c.json(running, 202);
     const cut = await store.createCut(quest.id);
     pipeline.enqueueCut(cut.id);
     return c.json(cut, 202);
@@ -173,13 +191,13 @@ export function createApp(deps: AppDeps) {
   });
 
   app.get("/cuts/:id", async (c) => {
-    const cut = await store.getCut(c.req.param("id"));
+    const cut = await store.getCut(idParam(c.req.param("id"), "cut"));
     if (!cut) throw notFound("cut");
     return c.json(cut);
   });
 
   app.post("/cuts/:id/approve", async (c) => {
-    const cut = await store.getCut(c.req.param("id"));
+    const cut = await store.getCut(idParam(c.req.param("id"), "cut"));
     if (!cut) throw notFound("cut");
     if (cut.status !== "READY") throw conflict(`cut is ${cut.status}, expected READY`);
     return c.json(await store.updateCut(cut.id, { status: "APPROVED" }));
@@ -209,9 +227,14 @@ export function createApp(deps: AppDeps) {
 
       // Range support so video players and Remotion can seek.
       const range = /bytes=(\d*)-(\d*)/.exec(c.req.header("range") ?? "");
-      if (range) {
-        const start = range[1] ? Number(range[1]) : 0;
-        const end = range[2] ? Math.min(Number(range[2]), info.size - 1) : info.size - 1;
+      if (range && (range[1] || range[2])) {
+        const size = info.size;
+        // "bytes=-N" means the last N bytes.
+        const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+        const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+        if (start >= size || start > end) {
+          return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+        }
         const stream = Readable.toWeb(createReadStream(p, { start, end })) as ReadableStream;
         return new Response(stream, {
           status: 206,
