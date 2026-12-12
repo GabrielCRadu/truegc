@@ -2,7 +2,8 @@ import { useEvent } from "expo";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fixUrl } from "../api";
-import { colors, fonts } from "../theme";
+import { colors, fonts, type } from "../theme";
+import { t } from "../i18n";
 import type { FeedItem } from "../types";
 
 /** One approved video: tap to play / pause. */
@@ -14,7 +15,11 @@ export function FeedVideo({ item, width }: { item: FeedItem; width: number }) {
 
   return (
     <View style={{ gap: 10 }}>
-      <Pressable onPress={() => (isPlaying ? player.pause() : player.play())}>
+      <Pressable
+        onPress={() => (isPlaying ? player.pause() : player.play())}
+        accessibilityRole="button"
+        accessibilityLabel={`${isPlaying ? t.profile.pause : t.profile.play}: ${item.campaignName}`}
+      >
         <VideoView
           player={player}
           style={[s.video, { width, height: (width * 16) / 9 }]}
@@ -50,6 +55,6 @@ const s = StyleSheet.create({
     borderLeftColor: colors.paper,
     marginLeft: 8,
   },
-  campaign: { fontFamily: "BricolageGrotesque_600SemiBold", fontSize: 20, color: colors.text },
-  creators: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.grey },
+  campaign: { ...type.headline, color: colors.text },
+  creators: { ...type.caption, color: colors.grey },
 });

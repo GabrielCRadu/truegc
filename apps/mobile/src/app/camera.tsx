@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getQuest } from "../api";
 import { Body, Button, Chip } from "../components/ui";
-import { colors, fonts } from "../theme";
+import { colors, fonts, TOUCH } from "../theme";
 import type { Quest } from "../types";
 import { t } from "../i18n";
 import { useAccent } from "../accent";
@@ -91,12 +91,13 @@ export default function Camera() {
       />
       <SafeAreaView style={s.overlay} pointerEvents="box-none">
         <View style={s.top}>
-          <IconButton name="x" onPress={() => (recording ? cam.current?.stopRecording() : router.back())} />
+          <IconButton name="x" label={t.camera.close} onPress={() => (recording ? cam.current?.stopRecording() : router.back())} />
           <Text style={[s.timer, recording && { color: colors.paper }]}>{mm}</Text>
           <View style={{ flexDirection: "row", gap: 12 }}>
-            <IconButton name={torch ? "zap" : "zap-off"} onPress={() => setTorch((t) => !t)} />
+            <IconButton name={torch ? "zap" : "zap-off"} label={torch ? t.camera.torchOff : t.camera.torchOn} onPress={() => setTorch((t) => !t)} />
             <IconButton
               name="refresh-cw"
+              label={t.camera.flip}
               disabled={recording}
               onPress={() => setFacing((f) => (f === "back" ? "front" : "back"))}
             />
@@ -115,6 +116,8 @@ export default function Camera() {
             <Pressable
               disabled={!ready}
               onPress={() => (recording ? cam.current?.stopRecording() : record())}
+              accessibilityRole="button"
+              accessibilityLabel={recording ? t.camera.stop : t.camera.record}
               style={[s.recOuter, !ready && { opacity: 0.4 }]}
             >
               <View style={[recording ? s.recStop : s.recDot, { backgroundColor: A.accent }]} />
@@ -126,9 +129,9 @@ export default function Camera() {
   );
 }
 
-function IconButton({ name, onPress, disabled }: { name: keyof typeof Feather.glyphMap; onPress: () => void; disabled?: boolean }) {
+function IconButton({ name, label, onPress, disabled }: { name: keyof typeof Feather.glyphMap; label: string; onPress: () => void; disabled?: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} hitSlop={10} style={[s.icon, disabled && { opacity: 0.4 }]}>
+    <Pressable onPress={onPress} disabled={disabled} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} style={[s.icon, disabled && { opacity: 0.4 }]}>
       <Feather name={name} size={22} color={colors.text} />
     </Pressable>
   );
@@ -140,7 +143,7 @@ const s = StyleSheet.create({
   overlay: { flex: 1, justifyContent: "space-between" },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 },
   timer: { fontFamily: fonts.bodyBold, fontSize: 18, color: colors.text },
-  icon: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(9,9,11,0.6)", alignItems: "center", justifyContent: "center" },
+  icon: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, backgroundColor: "rgba(9,9,11,0.6)", alignItems: "center", justifyContent: "center" },
   chips: { gap: 8, paddingHorizontal: 16 },
   bottom: { alignItems: "center", paddingBottom: 24 },
   recOuter: { width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: colors.text, alignItems: "center", justifyContent: "center" },

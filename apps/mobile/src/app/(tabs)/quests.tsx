@@ -6,7 +6,7 @@ import { api, cacheQuests } from "../../api";
 import { Poster } from "../../components/Poster";
 import { QuestDetails } from "../../components/QuestDetails";
 import { Body, ErrorView, Loading, Title } from "../../components/ui";
-import { colors, fonts } from "../../theme";
+import { colors, fonts, type } from "../../theme";
 import type { Campaign, Quest } from "../../types";
 import { describeQuest, t } from "../../i18n";
 import { useAccent } from "../../accent";
@@ -59,8 +59,8 @@ export default function Quests() {
         sections={sections}
         keyExtractor={(q) => q.id}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={{ padding: 20, gap: 10 }}
-        ListHeaderComponent={<Title style={{ fontSize: 40 }}>{t.quests.title}</Title>}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 32 }}
+        ListHeaderComponent={<Text style={s.page} accessibilityRole="header">{t.quests.title}</Text>}
         ListEmptyComponent={<Body muted>{t.quests.empty}</Body>}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
         renderSectionHeader={({ section }) => (
@@ -68,12 +68,19 @@ export default function Quests() {
             seed={section.id}
             title={section.title}
             kicker={t.quests.count(section.data.length)}
-            style={{ marginTop: 18, marginBottom: 4 }}
+            height={176}
+            titleSize={34}
+            style={s.poster}
           />
         )}
-        renderItem={({ item, index }) => (
-          <Pressable onPress={() => setOpen(item)} style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
-            <Text style={[s.num, { color: A.accent }]}>{String(index + 1).padStart(2, "0")}</Text>
+        renderItem={({ item }) => (
+          <Pressable
+            onPress={() => setOpen(item)}
+            accessibilityRole="button"
+            accessibilityLabel={`${item.title}. ${describeQuest(item)}`}
+            accessibilityHint={t.common.join}
+            style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}
+          >
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={s.quest}>{item.title}</Text>
               {!!describeQuest(item) && (
@@ -82,8 +89,8 @@ export default function Quests() {
                 </Text>
               )}
             </View>
-            <View style={s.join}>
-              <Text style={s.joinText}>{t.common.join}</Text>
+            <View style={[s.join, { backgroundColor: A.accent }]} importantForAccessibility="no-hide-descendants">
+              <Text style={[s.joinText, { color: A.onAccent }]}>{t.common.join}</Text>
             </View>
           </Pressable>
         )}
@@ -94,10 +101,11 @@ export default function Quests() {
 }
 
 const s = StyleSheet.create({
-  card: { flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: colors.card, borderRadius: 22, padding: 18 },
-  num: { fontFamily: fonts.heading, fontSize: 28, width: 40 },
-  quest: { fontFamily: fonts.headingMedium, fontSize: 19, color: colors.text },
-  hint: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
-  join: { backgroundColor: colors.text, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  joinText: { fontFamily: fonts.bodyBold, fontSize: 14, color: "#000" },
+  page: { ...type.display, color: colors.text, marginBottom: 4 },
+  poster: { marginTop: 24, marginBottom: 10 },
+  card: { flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: colors.card, borderRadius: 20, padding: 16, marginBottom: 8, minHeight: 72 },
+  quest: { ...type.headline, color: colors.text },
+  hint: { ...type.caption, fontFamily: fonts.body, color: colors.muted },
+  join: { borderRadius: 999, paddingHorizontal: 16, minHeight: 36, justifyContent: "center" },
+  joinText: { ...type.label },
 });

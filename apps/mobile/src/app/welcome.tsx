@@ -1,3 +1,4 @@
+import Feather from "@expo/vector-icons/Feather";
 // Entry screen. Real sign-in / sign-up goes here later; it must keep the
 // terms step (no account without agreeing to the image-use terms).
 // Demo: Continue signs in as the current demo person, or the first attendee.
@@ -10,7 +11,7 @@ import { Poster } from "../components/Poster";
 import { Body, Button, Title } from "../components/ui";
 import { usePerson } from "../person";
 import { TERMS_POINTS, TERMS_TITLE } from "../terms";
-import { colors, fonts } from "../theme";
+import { colors, fonts, TOUCH, type } from "../theme";
 import { t } from "../i18n";
 import { useAccent } from "../accent";
 
@@ -45,8 +46,8 @@ export default function Welcome() {
   return (
     <SafeAreaView style={s.root}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}>
-        <Poster seed="who-is-filming" title={t.welcome.poster} kicker="trueGC" height={260} titleSize={52} />
-        <Title style={{ fontSize: 26 }}>{TERMS_TITLE}</Title>
+        <Poster seed="who-is-filming" title={t.welcome.poster} height={260} titleSize={52} />
+        <Title style={{ marginTop: 8 }}>{TERMS_TITLE}</Title>
         <View style={{ gap: 10 }}>
           {TERMS_POINTS.map((t, i) => (
             <View key={i} style={s.point}>
@@ -61,9 +62,10 @@ export default function Welcome() {
           onPress={() => setAgreed((a) => !a)}
           style={s.check}
           accessibilityRole="checkbox"
+          accessibilityLabel={t.welcome.agree}
           accessibilityState={{ checked: agreed }}
         >
-          <View style={[s.box, agreed && { backgroundColor: A.accent, borderColor: A.accent }]}>{agreed && <Text style={[s.tick, { color: A.onAccent }]}>✓</Text>}</View>
+          <View style={[s.box, agreed && { backgroundColor: A.accent, borderColor: A.accent }]}>{agreed && <Feather name="check" size={18} color={A.onAccent} />}</View>
           <Text style={s.checkText}>{t.welcome.agree}</Text>
         </Pressable>
         {!!error && <Body style={{ color: colors.paper }}>{error}</Body>}
@@ -76,11 +78,10 @@ export default function Welcome() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   point: { flexDirection: "row", gap: 12 },
-  pointNum: { fontFamily: fonts.heading, fontSize: 18, width: 18 },
-  pointText: { flex: 1, fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: colors.text },
-  footer: { padding: 20, paddingTop: 12, gap: 14, borderTopWidth: 1, borderTopColor: colors.line },
-  check: { flexDirection: "row", gap: 12, alignItems: "center" },
+  pointNum: { ...type.label, fontFamily: fonts.heading, fontSize: 16, width: 18 },
+  pointText: { ...type.body, flex: 1, fontSize: 15, lineHeight: 22, color: colors.text },
+  footer: { padding: 20, paddingTop: 14, gap: 14, borderTopWidth: 1, borderTopColor: colors.line },
+  check: { flexDirection: "row", gap: 12, alignItems: "center", minHeight: TOUCH },
   box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: colors.text, alignItems: "center", justifyContent: "center" },
-  tick: { fontSize: 16, fontFamily: fonts.bodyBold },
-  checkText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 19, color: colors.text },
+  checkText: { ...type.label, fontFamily: fonts.bodyMedium, flex: 1, color: colors.text },
 });

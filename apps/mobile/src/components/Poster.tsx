@@ -3,7 +3,7 @@
 // own poster. Plain Views only (no svg dependency).
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { colors, fonts } from "../theme";
+import { colors, fonts, type } from "../theme";
 import { useAccent } from "../accent";
 
 export function posterPalettes(accent: string, onAccent: string) {
@@ -30,6 +30,7 @@ function usePalette(seed: string) {
 type Props = {
   seed: string;
   title: string;
+  /** Supporting line under the title (no eyebrow labels above titles). */
   kicker?: string;
   height?: number;
   children?: ReactNode;
@@ -44,10 +45,14 @@ export function Poster({ seed, title, kicker, height = 220, children, style, tit
     <View style={[s.poster, { backgroundColor: p.bg, height }, style]}>
       <Shapes n={n} a={p.a} b={p.b} ink={p.ink} h={height} />
       <View style={s.text}>
-        {!!kicker && <Text style={[s.kicker, { color: p.ink }]}>{kicker}</Text>}
-        <Text style={[s.title, { color: p.ink, fontSize: titleSize, lineHeight: titleSize * 0.95 }]} numberOfLines={3}>
+        <Text
+          style={[s.title, { color: p.ink, fontSize: titleSize, lineHeight: Math.round(titleSize * 1.02) }]}
+          numberOfLines={3}
+          accessibilityRole="header"
+        >
           {title}
         </Text>
+        {!!kicker && <Text style={[s.kicker, { color: p.ink }]}>{kicker}</Text>}
         {children}
       </View>
     </View>
@@ -132,6 +137,6 @@ const s = StyleSheet.create({
   poster: { borderRadius: 28, overflow: "hidden", justifyContent: "flex-end" },
   abs: { position: "absolute" },
   text: { padding: 22, gap: 6 },
-  kicker: { fontFamily: "InstrumentSans_600SemiBold", fontSize: 13, letterSpacing: 1.5, textTransform: "uppercase" },
+  kicker: { ...type.label, opacity: 0.85 },
   title: { fontFamily: fonts.heading, letterSpacing: -1 },
 });

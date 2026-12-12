@@ -6,17 +6,17 @@ import { THEMES, useThemeChoice } from "../accent";
 import { Poster } from "../components/Poster";
 import { Title } from "../components/ui";
 import { LANG, t } from "../i18n";
-import { colors, fonts } from "../theme";
+import { colors, fonts, TOUCH, type } from "../theme";
 
 export default function Settings() {
   const { theme, setTheme } = useThemeChoice();
   return (
     <SafeAreaView style={s.root}>
       <View style={s.top}>
-        <Pressable onPress={() => router.back()} hitSlop={12} style={s.back}>
+        <Pressable onPress={() => router.back()} hitSlop={8} style={s.back} accessibilityRole="button" accessibilityLabel={t.profile.back}>
           <Feather name="arrow-left" size={22} color={colors.text} />
         </Pressable>
-        <Title style={{ fontSize: 30 }}>{t.settings.title}</Title>
+        <Title>{t.settings.title}</Title>
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
         <Poster seed="settings-preview" title={theme.name[LANG]} kicker={t.settings.theme} height={150} titleSize={36} />
@@ -26,6 +26,9 @@ export default function Settings() {
             <Pressable
               key={th.id}
               onPress={() => setTheme(th.id)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={th.name[LANG]}
               style={({ pressed }) => [s.row, on && { borderColor: th.accent }, pressed && { opacity: 0.8 }]}
             >
               <View style={[s.swatch, { backgroundColor: th.accent }]} />
@@ -42,7 +45,7 @@ export default function Settings() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 20, paddingTop: 12 },
-  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
+  back: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -54,5 +57,5 @@ const s = StyleSheet.create({
     borderColor: "transparent",
   },
   swatch: { width: 36, height: 36, borderRadius: 18 },
-  name: { flex: 1, fontFamily: fonts.headingMedium, fontSize: 19, color: colors.text },
+  name: { ...type.headline, flex: 1, color: colors.text },
 });

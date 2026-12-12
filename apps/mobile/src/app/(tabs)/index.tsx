@@ -46,7 +46,7 @@ export default function Feed() {
         data={items}
         keyExtractor={(i) => i.cutId}
         contentContainerStyle={{ padding: 20, gap: 32 }}
-        ListHeaderComponent={<Title style={{ fontSize: 40 }}>{t.feed.title}</Title>}
+        ListHeaderComponent={<Title style={{ fontSize: 40, lineHeight: 44 }}>{t.feed.title}</Title>}
         ListEmptyComponent={<Poster seed="feed-empty" title={t.feed.emptyTitle} kicker={t.feed.emptyKicker} height={300} />}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
         renderItem={({ item }) => <FeedVideo item={item} width={width - 40} />}

@@ -31,7 +31,7 @@ const ro = {
     count: (n: number) => (n === 1 ? "1 provocare" : `${n} provocări`),
     duration: "30 de secunde",
   },
-  camera: { permission: "Cameră și microfon", allow: "Permite", say: "Spune" },
+  camera: { permission: "Cameră și microfon", allow: "Permite", say: "Spune", close: "Închide camera", torchOn: "Pornește lanterna", torchOff: "Oprește lanterna", flip: "Schimbă camera", record: "Începe filmarea", stop: "Oprește filmarea" },
   send: {
     retake: "Refă",
     send: "Trimite",
@@ -43,7 +43,11 @@ const ro = {
     cancelled: "Anulat",
   },
   profile: {
-    empty: "Niciun clip încă",
+    empty: "Niciun clip încă. Alege o provocare și filmează primul clip.",
+    toQuests: "Vezi provocările",
+    back: "Înapoi",
+    play: "Redă",
+    pause: "Pauză",
     state: { checking: "Se verifică", inFeed: "În feed", rejected: "Respins" },
     rejectedTitle: "Respins",
     rejectedFallback: "Clipul nu a putut fi folosit.",
@@ -81,7 +85,7 @@ const en: Strings = {
     count: (n: number) => (n === 1 ? "1 quest" : `${n} quests`),
     duration: "30 seconds",
   },
-  camera: { permission: "Camera and microphone", allow: "Allow", say: "Say" },
+  camera: { permission: "Camera and microphone", allow: "Allow", say: "Say", close: "Close camera", torchOn: "Turn torch on", torchOff: "Turn torch off", flip: "Switch camera", record: "Start recording", stop: "Stop recording" },
   send: {
     retake: "Retake",
     send: "Send",
@@ -93,7 +97,11 @@ const en: Strings = {
     cancelled: "Cancelled",
   },
   profile: {
-    empty: "No videos yet",
+    empty: "No clips yet. Pick a quest and film your first clip.",
+    toQuests: "See quests",
+    back: "Back",
+    play: "Play",
+    pause: "Pause",
     state: { checking: "Checking", inFeed: "In feed", rejected: "Rejected" },
     rejectedTitle: "Rejected",
     rejectedFallback: "This clip could not be used.",

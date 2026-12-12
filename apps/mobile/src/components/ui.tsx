@@ -10,7 +10,8 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
-import { colors, fonts } from "../theme";
+import { colors, fonts, type } from "../theme";
+import { useReducedMotion } from "../motion";
 import { t } from "../i18n";
 
 export function Title({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
@@ -35,6 +36,9 @@ export function Button({ label, onPress, kind = "main", disabled, style }: Butto
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         s.btn,
         { backgroundColor: main ? colors.text : colors.card, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
@@ -56,9 +60,10 @@ export function Chip({ label, color = colors.card, textColor = colors.text }: { 
 
 /** Bottom popup used for Quest details, Uploading and Rejected. */
 export function Popup({ visible, onClose, children }: { visible: boolean; onClose?: () => void; children: ReactNode }) {
+  const reduced = useReducedMotion();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={s.backdrop} onPress={onClose} />
+    <Modal visible={visible} transparent animationType={reduced ? "none" : "slide"} onRequestClose={onClose}>
+      <Pressable style={s.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={t.common.close} />
       <View style={s.sheet}>{children}</View>
     </Modal>
   );
@@ -82,12 +87,12 @@ export function ErrorView({ message, onRetry }: { message: string; onRetry: () =
 }
 
 const s = StyleSheet.create({
-  title: { fontFamily: fonts.heading, fontSize: 30, color: colors.text, letterSpacing: -0.5 },
-  body: { fontFamily: fonts.body, fontSize: 16, color: colors.text, lineHeight: 22 },
+  title: { ...type.title, color: colors.text },
+  body: { ...type.body, color: colors.text },
   btn: { height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 },
-  btnText: { fontFamily: fonts.bodyBold, fontSize: 16 },
+  btnText: { ...type.label, fontSize: 16 },
   chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, alignSelf: "flex-start" },
-  chipText: { fontFamily: fonts.bodyMedium, fontSize: 13 },
+  chipText: { ...type.caption },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)" },
   sheet: {
     backgroundColor: colors.card,

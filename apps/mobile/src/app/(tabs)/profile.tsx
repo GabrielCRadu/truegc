@@ -7,7 +7,7 @@ import { api } from "../../api";
 import { Mark, Poster } from "../../components/Poster";
 import { Body, Button, Chip, ErrorView, Loading, Popup, Title } from "../../components/ui";
 import { usePerson } from "../../person";
-import { colors, fonts } from "../../theme";
+import { colors, fonts, TOUCH, type } from "../../theme";
 import type { Profile as ProfileData, ProfileVideoState } from "../../types";
 import { t } from "../../i18n";
 import { useAccent } from "../../accent";
@@ -79,7 +79,7 @@ export default function Profile() {
       <FlatList
         data={data.videos}
         keyExtractor={(v) => v.submission.id}
-        contentContainerStyle={{ padding: 20, gap: 10 }}
+        contentContainerStyle={{ padding: 20, gap: 8 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
         ListHeaderComponent={
           <View style={{ marginBottom: 14 }}>
@@ -89,13 +89,20 @@ export default function Profile() {
             </Pressable>
           </View>
         }
-        ListEmptyComponent={<Body muted style={{ textAlign: "center", marginTop: 24 }}>{t.profile.empty}</Body>}
+        ListEmptyComponent={
+          <View style={s.empty}>
+            <Body muted>{t.profile.empty}</Body>
+            <Button label={t.profile.toQuests} onPress={() => router.navigate("/quests")} />
+          </View>
+        }
         renderItem={({ item }) => {
           const st = item.state === "IN_FEED" ? { ...STATE.IN_FEED, bg: A.accent, text: A.onAccent } : STATE[item.state];
           return (
             <Pressable
               disabled={item.state !== "REJECTED"}
               onPress={() => setRejected(item)}
+              accessibilityRole={item.state === "REJECTED" ? "button" : "text"}
+              accessibilityLabel={`${item.questTitle}, ${st.label}`}
               style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}
             >
               <Mark seed={item.submission.questId} size={40} />
@@ -118,7 +125,8 @@ export default function Profile() {
 }
 
 const s = StyleSheet.create({
-  gear: { position: "absolute", top: 14, right: 14, width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(9,9,11,0.75)", alignItems: "center", justifyContent: "center" },
-  card: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.card, borderRadius: 20, padding: 18 },
-  quest: { fontFamily: fonts.headingMedium, fontSize: 18, color: colors.text },
+  gear: { position: "absolute", top: 12, right: 12, width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, backgroundColor: "rgba(9,9,11,0.75)", alignItems: "center", justifyContent: "center" },
+  card: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.card, borderRadius: 20, padding: 16, minHeight: 72 },
+  quest: { ...type.headline, fontSize: 18, color: colors.text },
+  empty: { gap: 16, marginTop: 8 },
 });

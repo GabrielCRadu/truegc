@@ -79,7 +79,7 @@ export default function Send() {
         </View>
       </View>
       <Popup visible={phase === "uploading"}>
-        <Title style={{ fontSize: 26 }}>{t.send.uploading}</Title>
+        <Title>{t.send.uploading}</Title>
         <View style={s.bar}>
           <View style={[s.fill, { backgroundColor: A.accent, width: `${Math.round(progress * 100)}%` }]} />
         </View>
