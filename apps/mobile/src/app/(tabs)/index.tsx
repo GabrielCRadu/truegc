@@ -54,13 +54,13 @@ export default function Feed() {
         }
         ListEmptyComponent={
           <View style={s.empty}>
-            <Badge name="film" color={colors.raised} fg={colors.pink} size={72} />
+            <Badge name="film" color={colors.raised} fg={colors.accent} size={72} />
             <H level="title" style={{ textAlign: "center" }}>{t.feed.emptyTitle}</H>
             <P muted style={{ textAlign: "center" }}>{t.feed.emptyBody}</P>
             <Button label={t.feed.toQuests} icon="target" onPress={() => router.navigate("/quests")} style={{ alignSelf: "stretch" }} />
           </View>
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.pink} colors={[colors.pink]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
         renderItem={({ item }) => <FeedVideo item={item} width={width - 32} />}
       />
     </SafeAreaView>

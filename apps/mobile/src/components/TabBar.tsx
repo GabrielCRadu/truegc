@@ -64,7 +64,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
               width: PILL_W,
               height: PILL_H,
               borderRadius: PILL_H / 2,
-              backgroundColor: colors.pink,
+              backgroundColor: colors.accent,
               transform: [{ translateX: x }, { scaleX: stretch }],
             }}
           />
@@ -87,7 +87,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
               style={{ flex: 1, alignItems: "center", minHeight: 56 }}
             >
               <View style={{ height: PILL_H, justifyContent: "center" }}>
-                <Feather name={ICONS[route.name] ?? "circle"} size={22} color={focused ? colors.onPink : colors.muted} />
+                <Feather name={ICONS[route.name] ?? "circle"} size={22} color={focused ? colors.onAccent : colors.muted} />
               </View>
               <Text
                 style={{

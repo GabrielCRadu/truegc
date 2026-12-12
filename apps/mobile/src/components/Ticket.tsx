@@ -25,7 +25,7 @@ export function Ticket({ quest, onPress }: { quest: Quest; onPress: () => void }
       accessibilityRole="button"
       accessibilityLabel={`${quest.title}. ${t.quests.duration}. ${questSummary(quest)}`}
       accessibilityHint={t.quests.open}
-      style={({ pressed }) => [s.ticket, { backgroundColor: c.bg }, pressed && { transform: [{ scale: 0.98 }] }]}
+      style={({ pressed }) => [s.ticket, { backgroundColor: c.bg }, pressed && { backgroundColor: colors.raised }, pressed && { transform: [{ scale: 0.98 }] }]}
     >
       <View style={s.stub}>
         <Feather name={questIcon(quest)} size={26} color={c.fg} />

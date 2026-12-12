@@ -41,7 +41,7 @@ type ButtonProps = {
 
 export function Button({ label, onPress, kind = "primary", icon, disabled, style }: ButtonProps) {
   const primary = kind === "primary";
-  const fg = primary ? colors.onPink : colors.text;
+  const fg = primary ? colors.onAccent : colors.text;
   return (
     <Pressable
       onPress={onPress}
@@ -51,7 +51,8 @@ export function Button({ label, onPress, kind = "primary", icon, disabled, style
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         s.btn,
-        { backgroundColor: primary ? colors.pink : colors.raised, opacity: disabled ? 0.4 : 1 },
+        primary ? { backgroundColor: colors.accent } : { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.border },
+        { opacity: disabled ? 0.4 : 1 },
         pressed && { transform: [{ scale: 0.98 }] },
         style,
       ]}
@@ -63,7 +64,7 @@ export function Button({ label, onPress, kind = "primary", icon, disabled, style
 }
 
 /** Icon in a filled circle. Decorative: the text next to it carries the meaning. */
-export function Badge({ name, color, fg = "#000", size = 40 }: { name: IconName; color: string; fg?: string; size?: number }) {
+export function Badge({ name, color, fg = colors.text, size = 40 }: { name: IconName; color: string; fg?: string; size?: number }) {
   return (
     <View
       accessibilityElementsHidden
@@ -95,7 +96,7 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
 export function Loading() {
   return (
     <View style={s.center}>
-      <ActivityIndicator color={colors.pink} size="large" />
+      <ActivityIndicator color={colors.accent} size="large" />
     </View>
   );
 }
@@ -120,7 +121,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
     gap: 10,
   },
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)" },
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.35)" },
   sheet: {
     backgroundColor: colors.surface,
     borderTopLeftRadius: 28,
@@ -130,6 +131,6 @@ const s = StyleSheet.create({
     gap: 20,
     maxHeight: "88%",
   },
-  grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: colors.raised },
+  grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border },
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, minHeight: TOUCH },
 });

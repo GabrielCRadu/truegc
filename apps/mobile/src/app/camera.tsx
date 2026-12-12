@@ -10,6 +10,9 @@ import { questSteps, t } from "../i18n";
 import { colors, TOUCH, type } from "../theme";
 import type { Quest } from "../types";
 
+// On the live camera image everything is white on dark glass.
+const W = "#FFFFFF";
+
 const MAX_SEC = 30;
 const MIN_SEC = 3;
 
@@ -43,8 +46,8 @@ export default function Camera() {
   if (!camPerm.granted || !micPerm.granted) {
     const blocked = (!camPerm.granted && !camPerm.canAskAgain) || (!micPerm.granted && !micPerm.canAskAgain);
     return (
-      <SafeAreaView style={[s.root, s.center]}>
-        <Badge name="camera" color={colors.pink} size={72} />
+      <SafeAreaView style={[s.root, s.center, { backgroundColor: colors.bg }]}>
+        <Badge name="camera" color={colors.accent} fg={colors.onAccent} size={72} />
         <H level="title" style={{ textAlign: "center" }}>{t.camera.permissionTitle}</H>
         <P muted style={{ textAlign: "center" }}>{t.camera.permissionBody}</P>
         <Button
@@ -110,12 +113,12 @@ export default function Camera() {
           <View style={s.top}>
             <IconButton name="x" label={t.camera.close} onPress={close} />
             <View
-              style={[s.timer, recording && { backgroundColor: colors.pink }]}
+              style={[s.timer, recording && { backgroundColor: W }]}
               accessibilityLiveRegion="polite"
               accessibilityLabel={recording ? `${left} s` : t.quests.duration}
             >
               {recording && <View style={s.recDot} />}
-              <Text style={[type.label, { color: recording ? colors.onPink : colors.text }]}>
+              <Text style={[type.label, { color: recording ? "#000" : W }]}>
                 {recording ? `0:${String(left).padStart(2, "0")}` : "0:30"}
               </Text>
             </View>
@@ -129,11 +132,11 @@ export default function Camera() {
         <View style={{ gap: 18, paddingHorizontal: 16, paddingBottom: 20 }}>
           {quest && !recording && (
             <View style={s.panel}>
-              <Text style={[type.headline, { color: colors.text }]} numberOfLines={1}>{quest.title}</Text>
+              <Text style={[type.headline, { color: W }]} numberOfLines={1}>{quest.title}</Text>
               {steps.length > 0 ? (
                 steps.map((st) => (
                   <View key={st.kind} style={s.step}>
-                    <Feather name={STEP_ICON[st.kind]} size={16} color={st.kind === "avoid" ? colors.muted : colors.pink} style={{ marginTop: 2 }} />
+                    <Feather name={STEP_ICON[st.kind]} size={16} color={st.kind === "avoid" ? "#C8C8CC" : W} style={{ marginTop: 2 }} />
                     <Text style={s.stepText} numberOfLines={2}>
                       <Text style={{ fontFamily: "InstrumentSans_600SemiBold" }}>{st.label} </Text>
                       {st.text}
@@ -155,7 +158,7 @@ export default function Camera() {
             >
               <View style={recording ? s.recStop : s.recInner} />
             </Pressable>
-            {recording && !canStop && <Text style={[type.caption, { color: colors.text }]}>{t.camera.minimum}</Text>}
+            {recording && !canStop && <Text style={[type.caption, { color: W }]}>{t.camera.minimum}</Text>}
           </View>
         </View>
       </SafeAreaView>
@@ -174,7 +177,7 @@ function IconButton({ name, label, onPress, disabled }: { name: IconName; label:
       accessibilityState={{ disabled: !!disabled }}
       style={[s.icon, disabled && { opacity: 0.4 }]}
     >
-      <Feather name={name} size={22} color={colors.text} />
+      <Feather name={name} size={22} color={W} />
     </Pressable>
   );
 }
@@ -184,15 +187,15 @@ const s = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center", gap: 16, padding: 24 },
   overlay: { flex: 1, justifyContent: "space-between" },
   track: { height: 4, marginHorizontal: 16, marginTop: 8, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.25)", overflow: "hidden" },
-  fill: { height: "100%", backgroundColor: colors.pink },
+  fill: { height: "100%", backgroundColor: W },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 },
   timer: { flexDirection: "row", alignItems: "center", gap: 8, height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: "rgba(0,0,0,0.6)" },
-  recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.onPink },
+  recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#000" },
   icon: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" },
   panel: { backgroundColor: "rgba(0,0,0,0.72)", borderRadius: 18, padding: 14, gap: 8 },
   step: { flexDirection: "row", gap: 10 },
-  stepText: { ...type.body, fontSize: 15, lineHeight: 21, color: colors.text, flex: 1 },
-  recOuter: { width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: colors.text, alignItems: "center", justifyContent: "center" },
-  recInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: colors.pink },
-  recStop: { width: 30, height: 30, borderRadius: 6, backgroundColor: colors.pink },
+  stepText: { ...type.body, fontSize: 15, lineHeight: 21, color: W, flex: 1 },
+  recOuter: { width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: W, alignItems: "center", justifyContent: "center" },
+  recInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: W },
+  recStop: { width: 30, height: 30, borderRadius: 6, backgroundColor: W },
 });

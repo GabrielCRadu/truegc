@@ -6,8 +6,8 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "truegc",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#09090B",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#EDEDEF",
     "ios": {
       "supportsTablet": false
     },
@@ -35,7 +35,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#09090B",
+          "backgroundColor": "#EDEDEF",
           "image": "./assets/splash-icon.png",
           "imageWidth": 76
         }

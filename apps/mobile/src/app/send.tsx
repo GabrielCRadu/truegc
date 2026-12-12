@@ -50,7 +50,7 @@ export default function Send() {
     return (
       <SafeAreaView style={[s.root, { padding: 20 }]}>
         <View style={s.sent}>
-          <Badge name="check" color={colors.pink} size={96} />
+          <Badge name="check" color={colors.accent} fg={colors.onAccent} size={96} />
           <H level="hero" style={{ textAlign: "center" }}>{t.send.sent}</H>
           <P muted style={{ textAlign: "center", maxWidth: 300 }}>{t.send.sentBody}</P>
         </View>
@@ -70,7 +70,7 @@ export default function Send() {
       <View style={s.actions}>
         {phase === "failed" && (
           <View style={s.error} accessibilityLiveRegion="polite">
-            <Badge name="alert-circle" color={colors.rejected} size={32} />
+            <Badge name="alert-circle" color={colors.raised} size={32} />
             <Text style={[type.body, { color: colors.text, flex: 1 }]}>{t.send.failed}</Text>
           </View>
         )}
@@ -95,6 +95,6 @@ const s = StyleSheet.create({
   actions: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },
   error: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surface, borderRadius: 16, padding: 12 },
   bar: { height: 12, borderRadius: 6, backgroundColor: colors.raised, overflow: "hidden" },
-  fill: { height: "100%", backgroundColor: colors.pink },
+  fill: { height: "100%", backgroundColor: colors.accent },
   sent: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
 });

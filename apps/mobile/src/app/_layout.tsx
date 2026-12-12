@@ -26,7 +26,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <PersonProvider>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="welcome" options={{ animation: "fade" }} />

@@ -50,7 +50,7 @@ export default function Welcome() {
         <View style={{ gap: 14 }}>
           {t.welcome.steps.map((step, i) => (
             <View key={step} style={s.step}>
-              <Badge name={STEP_ICONS[i]} color={i === 0 ? colors.pink : colors.raised} fg={i === 0 ? colors.onPink : colors.text} size={48} />
+              <Badge name={STEP_ICONS[i]} color={i === 0 ? colors.accent : colors.raised} fg={i === 0 ? colors.onAccent : colors.text} size={48} />
               <Text style={s.stepText}>{step}</Text>
             </View>
           ))}
@@ -75,14 +75,14 @@ export default function Welcome() {
           accessibilityLabel={t.welcome.agree}
           accessibilityState={{ checked: agreed }}
         >
-          <View style={[s.box, agreed && { backgroundColor: colors.pink, borderColor: colors.pink }]}>
-            {agreed && <Feather name="check" size={18} color={colors.onPink} />}
+          <View style={[s.box, agreed && { backgroundColor: colors.accent, borderColor: colors.accent }]}>
+            {agreed && <Feather name="check" size={18} color={colors.onAccent} />}
           </View>
           <Text style={s.checkText}>{t.welcome.agree}</Text>
         </Pressable>
         {!!error && (
           <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }} accessibilityLiveRegion="polite">
-            <Feather name="alert-circle" size={18} color={colors.rejected} />
+            <Feather name="alert-circle" size={18} color={colors.text} />
             <Text style={[type.caption, { color: colors.text, flex: 1 }]}>{error}</Text>
           </View>
         )}
@@ -94,11 +94,11 @@ export default function Welcome() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  logo: { ...type.hero, fontSize: 56, lineHeight: 60, color: colors.pink, marginTop: 24 },
+  logo: { ...type.hero, fontSize: 56, lineHeight: 60, color: colors.accent, marginTop: 24 },
   step: { flexDirection: "row", alignItems: "center", gap: 14 },
   stepText: { ...type.title, fontSize: 22, color: colors.text, flex: 1 },
   terms: { backgroundColor: colors.surface, borderRadius: 20, padding: 18, gap: 12 },
-  bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.pink, marginTop: 9 },
+  bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent, marginTop: 9 },
   point: { ...type.body, fontSize: 15, lineHeight: 22, color: colors.text, flex: 1 },
   footer: { padding: 20, paddingTop: 12, gap: 14, backgroundColor: colors.bg },
   check: { flexDirection: "row", gap: 12, alignItems: "center", minHeight: TOUCH },

@@ -66,7 +66,7 @@ export default function Quests() {
           </View>
         }
         ListEmptyComponent={<P muted>{t.quests.empty}</P>}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.pink} colors={[colors.pink]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
         renderSectionHeader={({ section }) => (
           <View style={s.campaign}>
             <H level="title" style={{ flex: 1 }}>{section.title}</H>

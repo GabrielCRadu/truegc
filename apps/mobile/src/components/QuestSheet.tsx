@@ -20,7 +20,7 @@ function Body({ quest, onFilm }: { quest: Quest; onFilm: () => void }) {
   return (
     <>
       <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
-        <Badge name={questIcon(quest)} color={c.bg} fg={c.fg} size={52} />
+        <Badge name={questIcon(quest)} color={colors.accent} fg={colors.onAccent} size={52} />
         <View style={{ flex: 1 }}>
           <H level="title">{quest.title}</H>
           <Text style={[type.caption, { color: colors.muted }]}>{t.quests.duration}</Text>
@@ -33,7 +33,7 @@ function Body({ quest, onFilm }: { quest: Quest; onFilm: () => void }) {
           {steps.length > 0 ? (
             steps.map((st) => (
               <View key={st.kind} style={s.step}>
-                <Badge name={STEP_ICON[st.kind]} color={st.kind === "avoid" ? colors.raised : colors.pink} fg={st.kind === "avoid" ? colors.text : colors.onPink} size={36} />
+                <Badge name={STEP_ICON[st.kind]} color={st.kind === "avoid" ? colors.raised : colors.accent} fg={st.kind === "avoid" ? colors.text : colors.onAccent} size={36} />
                 <View style={{ flex: 1 }}>
                   <Text style={[type.caption, { color: colors.muted }]}>{st.label}</Text>
                   <Text style={[type.bodyStrong, { color: colors.text }]}>{st.text}</Text>

@@ -25,7 +25,7 @@ export function FeedVideo({ item, width }: { item: FeedItem; width: number }) {
         {!isPlaying && (
           <View style={s.playWrap} pointerEvents="none">
             <View style={s.play}>
-              <Feather name="play" size={30} color={colors.onPink} style={{ marginLeft: 4 }} />
+              <Feather name="play" size={30} color={colors.onAccent} style={{ marginLeft: 4 }} />
             </View>
           </View>
         )}
@@ -44,5 +44,5 @@ const handle = (name: string) =>
 const s = StyleSheet.create({
   video: { borderRadius: 20, backgroundColor: colors.surface, overflow: "hidden" },
   playWrap: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
-  play: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.pink, alignItems: "center", justifyContent: "center" },
+  play: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
 });

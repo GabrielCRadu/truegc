@@ -13,10 +13,10 @@ import type { Profile as ProfileData, ProfileVideoState } from "../../types";
 type Video = ProfileData["videos"][number];
 
 const STATE: Record<ProfileVideoState, { label: string; hint: string; icon: IconName; color: string; fg: string }> = {
-  CHECKING: { label: t.profile.state.checking, hint: t.profile.stateHint.checking, icon: "clock", color: colors.checking, fg: "#000" },
-  SCORED: { label: t.profile.state.accepted, hint: t.profile.stateHint.accepted, icon: "check", color: colors.text, fg: "#000" },
-  IN_FEED: { label: t.profile.state.inFeed, hint: t.profile.stateHint.inFeed, icon: "star", color: colors.inFeed, fg: "#000" },
-  REJECTED: { label: t.profile.state.rejected, hint: t.profile.stateHint.rejected, icon: "x", color: colors.rejected, fg: "#000" },
+  CHECKING: { label: t.profile.state.checking, hint: t.profile.stateHint.checking, icon: "clock", color: colors.raised, fg: colors.text },
+  SCORED: { label: t.profile.state.accepted, hint: t.profile.stateHint.accepted, icon: "check", color: colors.surface, fg: colors.text },
+  IN_FEED: { label: t.profile.state.inFeed, hint: t.profile.stateHint.inFeed, icon: "star", color: colors.accent, fg: colors.onAccent },
+  REJECTED: { label: t.profile.state.rejected, hint: t.profile.stateHint.rejected, icon: "x", color: colors.raised, fg: colors.text },
 };
 
 export default function Profile() {
@@ -83,7 +83,7 @@ export default function Profile() {
         keyExtractor={(v) => v.submission.id}
         contentContainerStyle={s.list}
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.pink} colors={[colors.pink]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
         ListHeaderComponent={
           <View style={{ gap: 20, marginBottom: 28 }}>
             <View style={s.who}>
@@ -105,7 +105,7 @@ export default function Profile() {
         }
         ListEmptyComponent={
           <View style={s.empty}>
-            <Badge name="video" color={colors.raised} fg={colors.pink} size={72} />
+            <Badge name="video" color={colors.raised} fg={colors.accent} size={72} />
             <P muted style={{ textAlign: "center" }}>{t.profile.empty}</P>
             <Button label={t.profile.toQuests} icon="target" onPress={() => router.navigate("/quests")} style={{ alignSelf: "stretch" }} />
           </View>
@@ -121,10 +121,12 @@ export default function Profile() {
               accessibilityLabel={`${item.questTitle}. ${st.label}. ${st.hint}`}
               style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.raised }]}
             >
-              <Badge name={st.icon} color={st.color} fg={st.fg} size={44} />
+              <View style={st.color === colors.surface ? s.outline : undefined}>
+                <Badge name={st.icon} color={st.color} fg={st.fg} size={44} />
+              </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[type.headline, { fontSize: 18, color: colors.text }]} numberOfLines={1}>{item.questTitle}</Text>
-                <Text style={[type.label, { color: st.color }]}>{st.label}</Text>
+                <Text style={[type.label, { color: colors.text }]}>{st.label}</Text>
                 <Text style={[type.caption, { color: colors.muted }]} numberOfLines={1}>
                   {item.campaignName ? `${item.campaignName} · ${st.hint}` : st.hint}
                 </Text>
@@ -136,7 +138,7 @@ export default function Profile() {
       />
       <Sheet visible={!!rejected} onClose={() => setRejected(null)}>
         <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
-          <Badge name="x" color={colors.rejected} size={52} />
+          <Badge name="x" color={colors.raised} size={52} />
           <H level="title" style={{ flex: 1 }}>{t.profile.rejectedTitle}</H>
         </View>
         <P>{rejectText(rejected?.submission.rejectReason)}</P>
@@ -150,12 +152,13 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
   who: { flexDirection: "row", alignItems: "center", gap: 14 },
-  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.pink, alignItems: "center", justifyContent: "center" },
-  initial: { ...type.title, color: colors.onPink },
+  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
+  initial: { ...type.title, color: colors.onAccent },
   stats: { flexDirection: "row", gap: 10 },
   stat: { flex: 1, backgroundColor: colors.surface, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 14 },
   statValue: { ...type.display, color: colors.text },
   statLabel: { ...type.caption, color: colors.muted },
   row: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: colors.surface, borderRadius: 18, padding: 14, minHeight: 80 },
+  outline: { borderRadius: 22, borderWidth: 1.5, borderColor: colors.text, margin: -1.5 },
   empty: { alignItems: "center", gap: 14, backgroundColor: colors.surface, borderRadius: 20, padding: 24 },
 });
