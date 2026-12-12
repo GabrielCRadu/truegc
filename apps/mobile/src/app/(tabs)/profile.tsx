@@ -12,11 +12,11 @@ import type { Profile as ProfileData, ProfileVideoState } from "../../types";
 
 type Video = ProfileData["videos"][number];
 
-const STATE: Record<ProfileVideoState, { label: string; hint: string; icon: IconName; color: string; fg: string }> = {
-  CHECKING: { label: t.profile.state.checking, hint: t.profile.stateHint.checking, icon: "clock", color: colors.raised, fg: colors.text },
-  SCORED: { label: t.profile.state.accepted, hint: t.profile.stateHint.accepted, icon: "check", color: colors.surface, fg: colors.text },
-  IN_FEED: { label: t.profile.state.inFeed, hint: t.profile.stateHint.inFeed, icon: "star", color: colors.accent, fg: colors.onAccent },
-  REJECTED: { label: t.profile.state.rejected, hint: t.profile.stateHint.rejected, icon: "x", color: colors.raised, fg: colors.text },
+const STATE: Record<ProfileVideoState, { label: string; icon: IconName; color: string; fg: string }> = {
+  CHECKING: { label: t.profile.state.checking, icon: "clock", color: colors.raised, fg: colors.text },
+  SCORED: { label: t.profile.state.accepted, icon: "check", color: colors.surface, fg: colors.text },
+  IN_FEED: { label: t.profile.state.inFeed, icon: "star", color: colors.accent, fg: colors.onAccent },
+  REJECTED: { label: t.profile.state.rejected, icon: "x", color: colors.raised, fg: colors.text },
 };
 
 export default function Profile() {
@@ -118,7 +118,7 @@ export default function Profile() {
               disabled={!tappable}
               onPress={() => setRejected(item)}
               accessibilityRole={tappable ? "button" : "text"}
-              accessibilityLabel={`${item.questTitle}. ${st.label}. ${st.hint}`}
+              accessibilityLabel={`${item.questTitle}. ${st.label}`}
               style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.raised }]}
             >
               <View style={st.color === colors.surface ? s.outline : undefined}>
@@ -127,9 +127,9 @@ export default function Profile() {
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[type.headline, { fontSize: 18, color: colors.text }]} numberOfLines={1}>{item.questTitle}</Text>
                 <Text style={[type.label, { color: colors.text }]}>{st.label}</Text>
-                <Text style={[type.caption, { color: colors.muted }]} numberOfLines={1}>
-                  {item.campaignName ? `${item.campaignName} · ${st.hint}` : st.hint}
-                </Text>
+                {!!item.campaignName && (
+                  <Text style={[type.caption, { color: colors.muted }]} numberOfLines={1}>{item.campaignName}</Text>
+                )}
               </View>
               {tappable && <Feather name="chevron-right" size={22} color={colors.muted} />}
             </Pressable>

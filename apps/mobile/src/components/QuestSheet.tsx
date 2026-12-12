@@ -1,4 +1,4 @@
-// Quest details: what to do, line by line, what happens after, then Film.
+// Quest details: what to do, line by line, then Film.
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { questSteps, t } from "../i18n";
 import { colors, ticketColors, type } from "../theme";
@@ -45,19 +45,6 @@ function Body({ quest, onFilm }: { quest: Quest; onFilm: () => void }) {
           )}
         </View>
 
-        <View>
-          <Text style={s.blockTitle}>{t.quests.next}</Text>
-          <View style={s.flow}>
-            {t.quests.flow.map((label, i) => (
-              <View key={label} style={s.flowItem}>
-                <View style={s.flowNum}>
-                  <Text style={[type.label, { color: colors.text }]}>{i + 1}</Text>
-                </View>
-                <Text style={[type.caption, { color: colors.text }]}>{label}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
       </ScrollView>
 
       <Button label={t.quests.film} icon="video" onPress={onFilm} />
@@ -69,7 +56,4 @@ const s = StyleSheet.create({
   block: { backgroundColor: colors.raised, borderRadius: 20, padding: 16, gap: 14 },
   blockTitle: { ...type.label, color: colors.muted, marginBottom: 2 },
   step: { flexDirection: "row", gap: 12, alignItems: "center" },
-  flow: { flexDirection: "row", gap: 8, marginTop: 10 },
-  flowItem: { flex: 1, alignItems: "center", gap: 6 },
-  flowNum: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: colors.raised, alignItems: "center", justifyContent: "center" },
 });

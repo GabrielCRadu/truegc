@@ -59,12 +59,6 @@ export default function Quests() {
         stickySectionHeadersEnabled={false}
         contentContainerStyle={s.list}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-        ListHeaderComponent={
-          <View style={s.head}>
-            <H level="display">{t.quests.title}</H>
-            <P muted>{t.quests.sub}</P>
-          </View>
-        }
         ListEmptyComponent={<P muted>{t.quests.empty}</P>}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
         renderSectionHeader={({ section }) => (
@@ -83,7 +77,6 @@ export default function Quests() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
-  head: { gap: 6, paddingHorizontal: 4 },
-  campaign: { flexDirection: "row", alignItems: "baseline", gap: 12, marginTop: 32, marginBottom: 14, paddingHorizontal: 4 },
+  campaign: { flexDirection: "row", alignItems: "baseline", gap: 12, marginTop: 20, marginBottom: 14, paddingHorizontal: 4 },
   count: { ...type.caption, color: colors.muted },
 });

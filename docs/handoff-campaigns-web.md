@@ -40,3 +40,10 @@ Final video settings, as the renderer applies them:
   name) in the brand kit.
 - Single video uses one clip only (the chosen one).
 - A broken song/sound/font url is skipped, the render still finishes.
+
+## Quest text language
+
+The phone app is in Romanian and shows the quest fields (`title`, `visible`,
+`said`, `vibe`, `avoid`) exactly as typed. Please ask the organiser to write
+them in Romanian (hint or placeholder in the quest form), otherwise the screen
+mixes two languages.

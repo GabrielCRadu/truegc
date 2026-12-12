@@ -47,7 +47,7 @@ export function Ticket({ quest, onPress }: { quest: Quest; onPress: () => void }
         {steps.length > 0 ? (
           steps.slice(0, 2).map((st) => (
             <Text key={st.kind} style={[s.line, { color: c.fg }]} numberOfLines={1}>
-              <Text style={s.lineLabel}>{st.label} </Text>
+              <Text style={s.lineLabel}>{st.label}{st.kind === "vibe" ? ":" : ""} </Text>
               {st.text}
             </Text>
           ))

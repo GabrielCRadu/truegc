@@ -49,6 +49,8 @@ Then together: e2e rehearsal on real phones, backup demo video, pitch.
 
 ## Later (full scope)
 
+- [ ] Custom native camera APIs for Samsung and iPhone, to use their advanced
+      on-device processing (needs a dev build, not Expo Go)
 - [ ] VisionCamera frame processors (needs a dev build, not Expo Go)
 - [ ] On-device checks using docs/metrics.md: exposure, sharpness, black
       frames, gyro shake, audio clipping, person present (MediaPipe)

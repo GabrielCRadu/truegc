@@ -4,7 +4,7 @@ import { FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../api";
 import { FeedVideo } from "../../components/FeedVideo";
-import { Badge, Button, ErrorView, H, Loading, P } from "../../components/ui";
+import { Badge, Button, ErrorView, H, Loading } from "../../components/ui";
 import { t } from "../../i18n";
 import { colors } from "../../theme";
 import type { FeedItem } from "../../types";
@@ -46,17 +46,10 @@ export default function Feed() {
         keyExtractor={(i) => i.cutId}
         contentContainerStyle={s.list}
         ItemSeparatorComponent={() => <View style={{ height: 28 }} />}
-        ListHeaderComponent={
-          <View style={s.head}>
-            <H level="display">{t.feed.title}</H>
-            <P muted>{t.feed.sub}</P>
-          </View>
-        }
         ListEmptyComponent={
           <View style={s.empty}>
             <Badge name="film" color={colors.raised} fg={colors.accent} size={72} />
             <H level="title" style={{ textAlign: "center" }}>{t.feed.emptyTitle}</H>
-            <P muted style={{ textAlign: "center" }}>{t.feed.emptyBody}</P>
             <Button label={t.feed.toQuests} icon="target" onPress={() => router.navigate("/quests")} style={{ alignSelf: "stretch" }} />
           </View>
         }
@@ -70,6 +63,5 @@ export default function Feed() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
-  head: { gap: 6, paddingHorizontal: 4, marginBottom: 24 },
   empty: { alignItems: "center", gap: 14, backgroundColor: colors.surface, borderRadius: 20, padding: 24 },
 });

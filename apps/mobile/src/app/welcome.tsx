@@ -7,13 +7,11 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../api";
-import { Badge, Button, H, type IconName } from "../components/ui";
+import { Button, H } from "../components/ui";
 import { t } from "../i18n";
 import { usePerson } from "../person";
 import { TERMS_POINTS, TERMS_TITLE } from "../terms";
 import { colors, TOUCH, type } from "../theme";
-
-const STEP_ICONS: IconName[] = ["target", "video", "film"];
 
 export default function Welcome() {
   const { person, choose, giveConsent } = usePerson();
@@ -46,15 +44,6 @@ export default function Welcome() {
     <SafeAreaView style={s.root}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 28 }}>
         <Text style={s.logo} accessibilityRole="header">trueGC</Text>
-
-        <View style={{ gap: 14 }}>
-          {t.welcome.steps.map((step, i) => (
-            <View key={step} style={s.step}>
-              <Badge name={STEP_ICONS[i]} color={i === 0 ? colors.accent : colors.raised} fg={i === 0 ? colors.onAccent : colors.text} size={48} />
-              <Text style={s.stepText}>{step}</Text>
-            </View>
-          ))}
-        </View>
 
         <View style={s.terms}>
           <H level="headline">{TERMS_TITLE}</H>
@@ -95,8 +84,6 @@ export default function Welcome() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   logo: { ...type.hero, fontSize: 56, lineHeight: 60, color: colors.accent, marginTop: 24 },
-  step: { flexDirection: "row", alignItems: "center", gap: 14 },
-  stepText: { ...type.title, fontSize: 22, color: colors.text, flex: 1 },
   terms: { backgroundColor: colors.surface, borderRadius: 20, padding: 18, gap: 12 },
   bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent, marginTop: 9 },
   point: { ...type.body, fontSize: 15, lineHeight: 22, color: colors.text, flex: 1 },

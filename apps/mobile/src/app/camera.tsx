@@ -1,10 +1,13 @@
 import Feather from "@expo/vector-icons/Feather";
+import * as Brightness from "expo-brightness";
 import { CameraView, useCameraPermissions, useMicrophonePermissions, type CameraType } from "expo-camera";
 import { router, useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getQuest } from "../api";
+import { setClip } from "../clip";
 import { Badge, Button, H, P, STEP_ICON, type IconName } from "../components/ui";
 import { questSteps, t } from "../i18n";
 import { colors, TOUCH, type } from "../theme";
@@ -42,6 +45,28 @@ export default function Camera() {
     return () => clearInterval(id);
   }, [recording]);
 
+  // Front camera has no torch: light the face with the screen instead.
+  const screenFlash = torch && facing === "front";
+  useEffect(() => {
+    if (!screenFlash) return;
+    let previous: number | null = null;
+    let off = false;
+    (async () => {
+      previous = await Brightness.getBrightnessAsync();
+      if (!off) await Brightness.setBrightnessAsync(1);
+    })().catch(() => {});
+    return () => {
+      off = true;
+      const restore =
+        Platform.OS === "android"
+          ? Brightness.restoreSystemBrightnessAsync()
+          : previous === null
+            ? Promise.resolve()
+            : Brightness.setBrightnessAsync(previous);
+      restore.catch(() => {});
+    };
+  }, [screenFlash]);
+
   if (!camPerm || !micPerm) return <View style={s.root} />;
   if (!camPerm.granted || !micPerm.granted) {
     const blocked = (!camPerm.granted && !camPerm.canAskAgain) || (!micPerm.granted && !micPerm.canAskAgain);
@@ -49,7 +74,6 @@ export default function Camera() {
       <SafeAreaView style={[s.root, s.center, { backgroundColor: colors.bg }]}>
         <Badge name="camera" color={colors.accent} fg={colors.onAccent} size={72} />
         <H level="title" style={{ textAlign: "center" }}>{t.camera.permissionTitle}</H>
-        <P muted style={{ textAlign: "center" }}>{t.camera.permissionBody}</P>
         <Button
           label={t.camera.allow}
           style={{ alignSelf: "stretch" }}
@@ -71,7 +95,10 @@ export default function Camera() {
     try {
       const res = await cam.current.recordAsync({ maxDuration: MAX_SEC });
       if (discard.current) return;
-      if (res?.uri) router.replace({ pathname: "/send", params: { questId, uri: res.uri } });
+      if (res?.uri) {
+        setClip(res.uri);
+        router.replace({ pathname: "/send", params: { questId } });
+      }
     } catch {
       // Recording failed or was interrupted; stay on the camera.
     } finally {
@@ -99,12 +126,14 @@ export default function Camera() {
         style={StyleSheet.absoluteFill}
         mode="video"
         facing={facing}
-        enableTorch={torch}
+        enableTorch={torch && facing === "back"}
         // Best-effort: the device may pick a lower quality or ignore the bitrate.
         videoQuality="1080p"
         videoBitrate={8_000_000}
         onCameraReady={() => setReady(true)}
       />
+      <StatusBar style={screenFlash ? "dark" : "light"} />
+      {screenFlash && <View pointerEvents="none" style={s.flash} />}
       <SafeAreaView style={s.overlay} pointerEvents="box-none">
         <View>
           <View style={s.track}>
@@ -138,7 +167,7 @@ export default function Camera() {
                   <View key={st.kind} style={s.step}>
                     <Feather name={STEP_ICON[st.kind]} size={16} color={st.kind === "avoid" ? "#C8C8CC" : W} style={{ marginTop: 2 }} />
                     <Text style={s.stepText} numberOfLines={2}>
-                      <Text style={{ fontFamily: "InstrumentSans_600SemiBold" }}>{st.label} </Text>
+                      <Text style={{ fontFamily: "InstrumentSans_600SemiBold" }}>{st.label}{st.kind === "vibe" ? ":" : ""} </Text>
                       {st.text}
                     </Text>
                   </View>
@@ -158,7 +187,7 @@ export default function Camera() {
             >
               <View style={recording ? s.recStop : s.recInner} />
             </Pressable>
-            {recording && !canStop && <Text style={[type.caption, { color: W }]}>{t.camera.minimum}</Text>}
+            {recording && !canStop && <Text style={[type.caption, s.minimum]}>{t.camera.minimum}</Text>}
           </View>
         </View>
       </SafeAreaView>
@@ -184,6 +213,9 @@ function IconButton({ name, label, onPress, disabled }: { name: IconName; label:
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#000" },
+  // Warm white frame plus a wash, so the preview stays visible through it.
+  flash: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(255,244,230,0.45)", borderWidth: 36, borderColor: "#FFF4E6" },
+  minimum: { color: W, backgroundColor: "rgba(0,0,0,0.6)", borderRadius: 10, overflow: "hidden", paddingHorizontal: 10, paddingVertical: 4 },
   center: { alignItems: "center", justifyContent: "center", gap: 16, padding: 24 },
   overlay: { flex: 1, justifyContent: "space-between" },
   track: { height: 4, marginHorizontal: 16, marginTop: 8, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.25)", overflow: "hidden" },
@@ -195,7 +227,7 @@ const s = StyleSheet.create({
   panel: { backgroundColor: "rgba(0,0,0,0.72)", borderRadius: 18, padding: 14, gap: 8 },
   step: { flexDirection: "row", gap: 10 },
   stepText: { ...type.body, fontSize: 15, lineHeight: 21, color: W, flex: 1 },
-  recOuter: { width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: W, alignItems: "center", justifyContent: "center" },
+  recOuter: { width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: W, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" },
   recInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: W },
   recStop: { width: 30, height: 30, borderRadius: 6, backgroundColor: W },
 });

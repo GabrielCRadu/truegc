@@ -84,7 +84,7 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent statusBarTranslucent animationType={reduced ? "fade" : "slide"} onRequestClose={onClose}>
-      <Pressable style={s.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={t.common.close} />
+      <Pressable style={s.backdrop} onPress={onClose} accessible={!!onClose} accessibilityRole="button" accessibilityLabel={t.common.close} />
       <View style={[s.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}>
         <View style={s.grabber} />
         {children}
