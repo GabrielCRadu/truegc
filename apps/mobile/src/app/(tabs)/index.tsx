@@ -1,26 +1,26 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { FlatList, RefreshControl, useWindowDimensions, View } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../api";
 import { FeedVideo } from "../../components/FeedVideo";
-import { Body, Button, ErrorView, Loading, Title } from "../../components/ui";
+import { Badge, Button, ErrorView, H, Loading, P } from "../../components/ui";
+import { t } from "../../i18n";
 import { colors } from "../../theme";
 import type { FeedItem } from "../../types";
-import { t } from "../../i18n";
 
 export default function Feed() {
   const { width } = useWindowDimensions();
   const [items, setItems] = useState<FeedItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setItems(await api.feed());
-      setError(null);
-    } catch (e) {
-      setError((e as Error).message);
+      setError(false);
+    } catch {
+      setError(true);
     }
   }, []);
 
@@ -36,26 +36,40 @@ export default function Feed() {
     setRefreshing(false);
   };
 
-  if (error && !items) return <ErrorView message={error} onRetry={load} />;
+  if (error && !items) return <ErrorView message={t.common.network} onRetry={load} />;
   if (!items) return <Loading />;
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top"]} style={s.root}>
       <FlatList
         data={items}
         keyExtractor={(i) => i.cutId}
-        contentContainerStyle={{ padding: 20, gap: 32 }}
-        ListHeaderComponent={<Title style={{ fontSize: 40, lineHeight: 44 }}>{t.feed.title}</Title>}
-        ListEmptyComponent={
-          <View style={{ gap: 16, marginTop: 8 }}>
-            <Title>{t.feed.emptyTitle}</Title>
-            <Body muted>{t.feed.emptyKicker}</Body>
-            <Button label={t.profile.toQuests} onPress={() => router.navigate("/quests")} />
+        contentContainerStyle={s.list}
+        ItemSeparatorComponent={() => <View style={{ height: 28 }} />}
+        ListHeaderComponent={
+          <View style={s.head}>
+            <H level="display">{t.feed.title}</H>
+            <P muted>{t.feed.sub}</P>
           </View>
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
-        renderItem={({ item }) => <FeedVideo item={item} width={width - 40} />}
+        ListEmptyComponent={
+          <View style={s.empty}>
+            <Badge name="film" color={colors.raised} fg={colors.pink} size={72} />
+            <H level="title" style={{ textAlign: "center" }}>{t.feed.emptyTitle}</H>
+            <P muted style={{ textAlign: "center" }}>{t.feed.emptyBody}</P>
+            <Button label={t.feed.toQuests} icon="target" onPress={() => router.navigate("/quests")} style={{ alignSelf: "stretch" }} />
+          </View>
+        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.pink} colors={[colors.pink]} />}
+        renderItem={({ item }) => <FeedVideo item={item} width={width - 32} />}
       />
     </SafeAreaView>
   );
 }
+
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg },
+  list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
+  head: { gap: 6, paddingHorizontal: 4, marginBottom: 24 },
+  empty: { alignItems: "center", gap: 14, backgroundColor: colors.surface, borderRadius: 20, padding: 24 },
+});

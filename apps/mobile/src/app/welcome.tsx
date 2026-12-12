@@ -1,21 +1,21 @@
-import Feather from "@expo/vector-icons/Feather";
 // Entry screen. Real sign-in / sign-up goes here later; it must keep the
 // terms step (no account without agreeing to the image-use terms).
-// Demo: Continue signs in as the current demo person, or the first attendee.
+// Demo: the button signs in as the current demo person, or the first attendee.
+import Feather from "@expo/vector-icons/Feather";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../api";
-import { Body, Button, Title } from "../components/ui";
+import { Badge, Button, H, type IconName } from "../components/ui";
+import { t } from "../i18n";
 import { usePerson } from "../person";
 import { TERMS_POINTS, TERMS_TITLE } from "../terms";
-import { colors, fonts, TOUCH, type } from "../theme";
-import { t } from "../i18n";
-import { useAccent } from "../accent";
+import { colors, TOUCH, type } from "../theme";
+
+const STEP_ICONS: IconName[] = ["target", "video", "film"];
 
 export default function Welcome() {
-  const A = useAccent();
   const { person, choose, giveConsent } = usePerson();
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -34,9 +34,9 @@ export default function Welcome() {
         await choose(u);
       }
       await giveConsent(u.id);
-      router.replace("/");
-    } catch (e) {
-      setError((e as Error).message);
+      router.replace("/quests");
+    } catch {
+      setError(t.common.network);
     } finally {
       setBusy(false);
     }
@@ -44,18 +44,29 @@ export default function Welcome() {
 
   return (
     <SafeAreaView style={s.root}>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}>
-        <Title style={{ fontSize: 56, lineHeight: 58, marginTop: 24, marginBottom: 12 }}>{t.welcome.poster}</Title>
-        <Title style={{ marginTop: 8 }}>{TERMS_TITLE}</Title>
-        <View style={{ gap: 10 }}>
-          {TERMS_POINTS.map((t, i) => (
-            <View key={i} style={s.point}>
-              <Text style={[s.pointNum, { color: A.accent }]}>{i + 1}</Text>
-              <Text style={s.pointText}>{t}</Text>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 28 }}>
+        <Text style={s.logo} accessibilityRole="header">trueGC</Text>
+
+        <View style={{ gap: 14 }}>
+          {t.welcome.steps.map((step, i) => (
+            <View key={step} style={s.step}>
+              <Badge name={STEP_ICONS[i]} color={i === 0 ? colors.pink : colors.raised} fg={i === 0 ? colors.onPink : colors.text} size={48} />
+              <Text style={s.stepText}>{step}</Text>
+            </View>
+          ))}
+        </View>
+
+        <View style={s.terms}>
+          <H level="headline">{TERMS_TITLE}</H>
+          {TERMS_POINTS.map((p, i) => (
+            <View key={i} style={{ flexDirection: "row", gap: 10 }}>
+              <View style={s.bullet} />
+              <Text style={s.point}>{p}</Text>
             </View>
           ))}
         </View>
       </ScrollView>
+
       <View style={s.footer}>
         <Pressable
           onPress={() => setAgreed((a) => !a)}
@@ -64,11 +75,18 @@ export default function Welcome() {
           accessibilityLabel={t.welcome.agree}
           accessibilityState={{ checked: agreed }}
         >
-          <View style={[s.box, agreed && { backgroundColor: A.accent, borderColor: A.accent }]}>{agreed && <Feather name="check" size={18} color={A.onAccent} />}</View>
+          <View style={[s.box, agreed && { backgroundColor: colors.pink, borderColor: colors.pink }]}>
+            {agreed && <Feather name="check" size={18} color={colors.onPink} />}
+          </View>
           <Text style={s.checkText}>{t.welcome.agree}</Text>
         </Pressable>
-        {!!error && <Body style={{ color: colors.paper }}>{error}</Body>}
-        <Button label={busy ? t.welcome.busy : t.welcome.continue} onPress={start} disabled={!agreed || busy} />
+        {!!error && (
+          <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }} accessibilityLiveRegion="polite">
+            <Feather name="alert-circle" size={18} color={colors.rejected} />
+            <Text style={[type.caption, { color: colors.text, flex: 1 }]}>{error}</Text>
+          </View>
+        )}
+        <Button label={busy ? t.welcome.busy : t.welcome.continue} icon="arrow-right" onPress={start} disabled={!agreed || busy} />
       </View>
     </SafeAreaView>
   );
@@ -76,11 +94,14 @@ export default function Welcome() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  point: { flexDirection: "row", gap: 12 },
-  pointNum: { ...type.label, fontFamily: fonts.heading, fontSize: 16, width: 18 },
-  pointText: { ...type.body, flex: 1, fontSize: 15, lineHeight: 22, color: colors.text },
-  footer: { padding: 20, paddingTop: 8, gap: 14 },
+  logo: { ...type.hero, fontSize: 56, lineHeight: 60, color: colors.pink, marginTop: 24 },
+  step: { flexDirection: "row", alignItems: "center", gap: 14 },
+  stepText: { ...type.title, fontSize: 22, color: colors.text, flex: 1 },
+  terms: { backgroundColor: colors.surface, borderRadius: 20, padding: 18, gap: 12 },
+  bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.pink, marginTop: 9 },
+  point: { ...type.body, fontSize: 15, lineHeight: 22, color: colors.text, flex: 1 },
+  footer: { padding: 20, paddingTop: 12, gap: 14, backgroundColor: colors.bg },
   check: { flexDirection: "row", gap: 12, alignItems: "center", minHeight: TOUCH },
   box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: colors.text, alignItems: "center", justifyContent: "center" },
-  checkText: { ...type.label, fontFamily: fonts.bodyMedium, flex: 1, color: colors.text },
+  checkText: { ...type.caption, fontSize: 14, lineHeight: 19, color: colors.text, flex: 1 },
 });

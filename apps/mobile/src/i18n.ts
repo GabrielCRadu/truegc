@@ -3,53 +3,95 @@
 type Lang = "ro" | "en";
 export const LANG: Lang = "ro";
 
+/** Romanian plural: 1 provocare, 5 provocări, 20 de provocări. */
+function roCount(n: number, one: string, many: string): string {
+  if (n === 1) return `1 ${one}`;
+  const r = n % 100;
+  return (r === 0 && n > 0) || r >= 20 ? `${n} de ${many}` : `${n} ${many}`;
+}
+
 const ro = {
   tabs: { feed: "Feed", quests: "Provocări", profile: "Profil" },
-  common: { retry: "Reîncearcă", cancel: "Anulează", close: "Închide", join: "Intră" },
+  common: { retry: "Încearcă din nou", cancel: "Anulează", close: "Închide", network: "Nu ne putem conecta. Verifică internetul și încearcă din nou." },
   welcome: {
-    poster: "Filmează\nfestivalul.",
-    agree: "Sunt de acord ca clipurile mele, inclusiv imaginea și vocea mea, să fie folosite ca material de marketing",
-    continue: "Continuă",
-    busy: "Un moment",
-    noAttendees: "Niciun participant pe server",
+    steps: ["Alegi o provocare", "Filmezi 30 de secunde", "Ajungi în clipul festivalului"],
+    termsTitle: "Clipurile tale, imaginea ta",
+    agree: "Sunt de acord ca filmările mele, inclusiv imaginea și vocea mea, să fie folosite ca material de marketing.",
+    continue: "Intră în aplicație",
+    busy: "Un moment…",
+    noAttendees: "Nu ne putem conecta. Încearcă din nou.",
   },
   terms: {
-    title: "Clipurile tale, imaginea ta",
     points: [
-      "Clipurile trimise pot fi folosite de festival, artiști și sponsori ca material de marketing: editate, montate cu alte clipuri și publicate online, în reclame și pe ecrane.",
-      "Asta include imaginea și vocea ta, și pe oricine apare în clipul tău.",
-      "Filmează doar oameni care sunt de acord să fie filmați. Nu filma copii fără acordul părinților.",
-      "Nu ești plătit pentru clipurile folosite. Clipurile pot fi scoase sau respinse oricând.",
-      "Ne poți cere să nu mai folosim un clip trimis de tine.",
+      "Festivalul, artiștii și sponsorii pot folosi clipurile trimise ca material de marketing: editate, montate cu alte clipuri și publicate online, în reclame și pe ecrane.",
+      "Asta include imaginea și vocea ta, precum și a oricui apare în clip.",
+      "Filmează doar oameni care sunt de acord. Nu filma copii fără acordul părinților.",
+      "Nu primești bani pentru clipurile folosite. Un clip poate fi respins sau scos oricând.",
+      "Ne poți cere oricând să nu mai folosim un clip trimis de tine.",
     ],
   },
-  settings: { title: "Setări", theme: "Temă" },
-  feed: { title: "Feed", emptyTitle: "Încă nimic aici", emptyKicker: "Cele mai bune clipuri de la festival apar aici după ce organizatorii le aleg." },
+  feed: {
+    title: "Feed",
+    sub: "Clipurile finale, montate din filmările voastre.",
+    emptyTitle: "Încă nu e niciun clip",
+    emptyBody: "Clipurile apar aici după ce organizatorii le montează din filmările trimise.",
+    toQuests: "Vezi provocările",
+    play: "Pornește clipul",
+    pause: "Oprește clipul",
+  },
   quests: {
     title: "Provocări",
-    empty: "Nicio provocare încă",
-    count: (n: number) => (n === 1 ? "1 provocare" : `${n} provocări`),
+    sub: "Alege o provocare, filmează 30 de secunde și trimite.",
+    empty: "Nu e nicio provocare acum. Revino mai târziu.",
+    count: (n: number) => roCount(n, "provocare", "provocări"),
+    seconds: "30 s",
     duration: "30 de secunde",
+    open: "Deschide provocarea",
+    whatToDo: "Ce ai de făcut",
+    next: "Ce urmează",
+    flow: ["Filmezi", "Trimiți", "Verificăm"],
+    film: "Filmează",
+    step: { show: "Filmează", say: "Spune", vibe: "Vibe", avoid: "Evită" },
   },
-  camera: { permission: "Cameră și microfon", allow: "Permite", say: "Spune", close: "Închide camera", torchOn: "Pornește lanterna", torchOff: "Oprește lanterna", flip: "Schimbă camera", record: "Începe filmarea", stop: "Oprește filmarea" },
+  camera: {
+    permissionTitle: "Ai nevoie de cameră și microfon",
+    permissionBody: "Clipul se filmează cu sunet, așa că aplicația cere acces la ambele.",
+    allow: "Permite accesul",
+    close: "Închide camera",
+    torchOn: "Pornește lanterna",
+    torchOff: "Oprește lanterna",
+    flip: "Întoarce camera",
+    record: "Începe filmarea",
+    stop: "Oprește filmarea",
+    minimum: "Minimum 3 secunde",
+  },
   send: {
-    retake: "Refă",
-    send: "Trimite",
-    uploading: "Se încarcă",
-    sent: "Trimis.",
-    checking: "Verificăm clipul tău",
-    seeProfile: "Vezi profilul",
-    moreQuests: "Alte provocări",
-    cancelled: "Anulat",
+    retake: "Filmează din nou",
+    send: "Trimite clipul",
+    uploading: "Se trimite clipul",
+    sent: "Trimis!",
+    sentBody: "Îl verificăm acum. Starea apare în profilul tău.",
+    seeProfile: "Vezi în profil",
+    moreQuests: "Altă provocare",
+    cancelled: "Trimiterea a fost anulată.",
+    failed: "Clipul nu s-a trimis. Verifică internetul și încearcă din nou.",
   },
   profile: {
-    empty: "Niciun clip încă. Alege o provocare și filmează primul clip.",
-    toQuests: "Vezi provocările",
-    back: "Înapoi",
-    play: "Redă",
-    pause: "Pauză",
-    state: { checking: "Se verifică", inFeed: "În feed", rejected: "Respins" },
-    rejectedTitle: "Respins",
+    sent: "trimise",
+    sentCount: (n: number) => roCount(n, "clip trimis", "clipuri trimise"),
+    inFeed: "în feed",
+    rejected: "respinse",
+    clips: "Clipurile tale",
+    empty: "Nu ai trimis încă niciun clip.",
+    toQuests: "Alege o provocare",
+    state: { checking: "Se verifică", accepted: "Acceptat", inFeed: "În feed", rejected: "Respins" },
+    stateHint: { checking: "Durează cam un minut", accepted: "Poate intra în clipul final", inFeed: "E în clipul festivalului", rejected: "Atinge ca să vezi de ce" },
+    reasons: {
+      quality: "Clipul e prea întunecat, neclar sau prea scurt. Filmează din nou, cu mai multă lumină.",
+      safety: "Clipul nu respectă regulile provocării.",
+      processing: "N-am putut procesa clipul. Filmează din nou.",
+    },
+    rejectedTitle: "Clipul a fost respins",
     rejectedFallback: "Clipul nu a putut fi folosit.",
     filmAgain: "Filmează din nou",
   },
@@ -59,51 +101,86 @@ type Strings = typeof ro;
 
 const en: Strings = {
   tabs: { feed: "Feed", quests: "Quests", profile: "Profile" },
-  common: { retry: "Retry", cancel: "Cancel", close: "Close", join: "Join" },
+  common: { retry: "Try again", cancel: "Cancel", close: "Close", network: "Cannot connect. Check your connection and try again." },
   welcome: {
-    poster: "Film the\nfestival.",
-    agree: "I agree that my clips, including my image and voice, can be used as marketing material",
-    continue: "Continue",
-    busy: "One moment",
-    noAttendees: "No attendees on the server",
+    steps: ["Pick a quest", "Film 30 seconds", "Get into the festival video"],
+    termsTitle: "Your clips, your image",
+    agree: "I agree that my clips, including my image and voice, can be used as marketing material.",
+    continue: "Enter the app",
+    busy: "One moment…",
+    noAttendees: "There are no attendees on the server.",
   },
   terms: {
-    title: "Your clips, your image",
     points: [
-      "Clips you send can be used by the festival, its artists and sponsors as marketing material: edited, cut together with other clips, and published online, in ads and on screens.",
-      "This includes your image and your voice, and anyone else who appears in your clip.",
-      "Only film people who are fine with being filmed. Do not film children without their parents' consent.",
-      "You are not paid for clips that are used. Clips can be removed or rejected at any time.",
-      "You can ask us to stop using a clip you sent.",
+      "The festival, its artists and sponsors can use the clips you send as marketing material: edited, cut together with other clips, and published online, in ads and on screens.",
+      "This includes your image and voice, and those of anyone in the clip.",
+      "Only film people who agree. Do not film children without their parents' consent.",
+      "You are not paid for clips that are used. A clip can be rejected or removed at any time.",
+      "You can ask us at any time to stop using a clip you sent.",
     ],
   },
-  settings: { title: "Settings", theme: "Theme" },
-  feed: { title: "Feed", emptyTitle: "Nothing here yet", emptyKicker: "The best festival clips show up here once the organisers pick them." },
+  feed: {
+    title: "Feed",
+    sub: "Final videos, cut from your clips.",
+    emptyTitle: "No videos yet",
+    emptyBody: "Videos show up here once the organisers cut them from the clips you send.",
+    toQuests: "See quests",
+    play: "Play video",
+    pause: "Pause video",
+  },
   quests: {
     title: "Quests",
-    empty: "No quests yet",
+    sub: "Pick a quest, film 30 seconds and send it.",
+    empty: "No quests right now. Check back later.",
     count: (n: number) => (n === 1 ? "1 quest" : `${n} quests`),
+    seconds: "30 s",
     duration: "30 seconds",
+    open: "Open quest",
+    whatToDo: "What to do",
+    next: "What happens next",
+    flow: ["You film", "You send", "We check"],
+    film: "Film",
+    step: { show: "Show", say: "Say", vibe: "Vibe", avoid: "Avoid" },
   },
-  camera: { permission: "Camera and microphone", allow: "Allow", say: "Say", close: "Close camera", torchOn: "Turn torch on", torchOff: "Turn torch off", flip: "Switch camera", record: "Start recording", stop: "Stop recording" },
+  camera: {
+    permissionTitle: "Camera and microphone needed",
+    permissionBody: "Clips are filmed with sound, so the app asks for both.",
+    allow: "Allow access",
+    close: "Close camera",
+    torchOn: "Turn torch on",
+    torchOff: "Turn torch off",
+    flip: "Flip camera",
+    record: "Start recording",
+    stop: "Stop recording",
+    minimum: "At least 3 seconds",
+  },
   send: {
-    retake: "Retake",
-    send: "Send",
-    uploading: "Uploading",
-    sent: "Sent.",
-    checking: "We are checking your clip",
-    seeProfile: "See profile",
-    moreQuests: "More quests",
-    cancelled: "Cancelled",
+    retake: "Film again",
+    send: "Send clip",
+    uploading: "Sending your clip",
+    sent: "Sent!",
+    sentBody: "We are checking it now. Its state shows in your profile.",
+    seeProfile: "See in profile",
+    moreQuests: "Another quest",
+    cancelled: "Sending was cancelled.",
+    failed: "The clip was not sent. Check your connection and try again.",
   },
   profile: {
-    empty: "No clips yet. Pick a quest and film your first clip.",
-    toQuests: "See quests",
-    back: "Back",
-    play: "Play",
-    pause: "Pause",
-    state: { checking: "Checking", inFeed: "In feed", rejected: "Rejected" },
-    rejectedTitle: "Rejected",
+    sent: "sent",
+    sentCount: (n: number) => (n === 1 ? "1 clip sent" : `${n} clips sent`),
+    inFeed: "in feed",
+    rejected: "rejected",
+    clips: "Your clips",
+    empty: "You have not sent any clips yet.",
+    toQuests: "Pick a quest",
+    state: { checking: "Checking", accepted: "Accepted", inFeed: "In feed", rejected: "Rejected" },
+    stateHint: { checking: "Takes about a minute", accepted: "Can make the final video", inFeed: "In the festival video", rejected: "Tap to see why" },
+    reasons: {
+      quality: "The clip is too dark, blurry or short. Film again with more light.",
+      safety: "The clip does not follow the quest rules.",
+      processing: "We could not process the clip. Film again.",
+    },
+    rejectedTitle: "Clip rejected",
     rejectedFallback: "This clip could not be used.",
     filmAgain: "Film again",
   },
@@ -111,7 +188,7 @@ const en: Strings = {
 
 export const t: Strings = LANG === "ro" ? ro : en;
 
-type QuestText = {
+export type QuestText = {
   description: string;
   visible?: string | null;
   said?: string | null;
@@ -119,18 +196,37 @@ type QuestText = {
   avoid?: string | null;
 };
 
-const sentence = (x: string) => x.charAt(0).toUpperCase() + x.slice(1).trim().replace(/[.!?]+$/, "") + ".";
+export type StepKind = "show" | "say" | "vibe" | "avoid";
+export type QuestStep = { kind: StepKind; label: string; text: string };
 
-/** Quest description in the app language, built from the quest fields. */
-export function describeQuest(q: QuestText): string {
-  const w = LANG === "ro"
-    ? { show: "Arată", say: "Spune", vibe: "Atmosfera:", avoid: "Fără" }
-    : { show: "Show", say: "Say", vibe: "Vibe:", avoid: "No" };
-  const parts = [
-    q.visible?.trim() && sentence(`${w.show} ${q.visible.trim()}`),
-    q.said?.trim() && `${w.say} "${q.said.trim()}".`,
-    q.vibe?.trim() && sentence(`${w.vibe} ${q.vibe.trim()}`),
-    q.avoid?.trim() && sentence(`${w.avoid} ${q.avoid.trim()}`),
-  ].filter(Boolean);
-  return parts.length ? parts.join(" ") : q.description;
+const clean = (x: string) => x.trim().replace(/[.!]+$/, "");
+const quote = (x: string) => (LANG === "ro" ? `„${x}”` : `"${x}"`);
+
+/** What a quest asks for, one line per field. Empty if the quest has only free text. */
+export function questSteps(q: QuestText): QuestStep[] {
+  const out: QuestStep[] = [];
+  const add = (kind: StepKind, v?: string | null, wrap = (x: string) => x) => {
+    if (v?.trim()) out.push({ kind, label: t.quests.step[kind], text: wrap(clean(v)) });
+  };
+  add("show", q.visible);
+  add("say", q.said, quote);
+  add("vibe", q.vibe);
+  add("avoid", q.avoid);
+  return out;
+}
+
+/** Plain summary, for screen readers. */
+export function questSummary(q: QuestText): string {
+  const steps = questSteps(q);
+  if (!steps.length) return q.description;
+  return steps.map((s) => `${s.label}: ${s.text}.`).join(" ");
+}
+
+/** Reject reason from the pipeline ("quality: ...", "safety: ...") in the app language. */
+export function rejectText(reason?: string | null): string {
+  const r = (reason ?? "").toLowerCase();
+  if (r.startsWith("quality")) return t.profile.reasons.quality;
+  if (r.startsWith("safety")) return t.profile.reasons.safety;
+  if (r.includes("error")) return t.profile.reasons.processing;
+  return reason?.trim() || t.profile.rejectedFallback;
 }

@@ -1,8 +1,11 @@
 import { Redirect, Tabs } from "expo-router";
+import { TabBar } from "../../components/TabBar";
+import { t } from "../../i18n";
 import { usePerson } from "../../person";
 import { colors } from "../../theme";
-import { t } from "../../i18n";
-import { TabBar } from "../../components/TabBar";
+
+// Open on Quests: the main action.
+export const unstable_settings = { initialRouteName: "quests" };
 
 export default function TabsLayout() {
   const { person, ready, hasConsent } = usePerson();
@@ -15,18 +18,9 @@ export default function TabsLayout() {
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{ title: t.tabs.feed }}
-      />
-      <Tabs.Screen
-        name="quests"
-        options={{ title: t.tabs.quests }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{ title: t.tabs.profile }}
-      />
+      <Tabs.Screen name="quests" options={{ title: t.tabs.quests }} />
+      <Tabs.Screen name="index" options={{ title: t.tabs.feed }} />
+      <Tabs.Screen name="profile" options={{ title: t.tabs.profile }} />
     </Tabs>
   );
 }

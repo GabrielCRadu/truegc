@@ -1,12 +1,13 @@
+import Feather from "@expo/vector-icons/Feather";
 import { useEvent } from "expo";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fixUrl } from "../api";
-import { colors, fonts, type } from "../theme";
 import { t } from "../i18n";
+import { colors, type } from "../theme";
 import type { FeedItem } from "../types";
 
-/** One approved video: tap to play / pause. */
+/** One final video: tap to play / pause. */
 export function FeedVideo({ item, width }: { item: FeedItem; width: number }) {
   const player = useVideoPlayer(fixUrl(item.videoUrl), (p) => {
     p.loop = true;
@@ -14,47 +15,34 @@ export function FeedVideo({ item, width }: { item: FeedItem; width: number }) {
   const { isPlaying } = useEvent(player, "playingChange", { isPlaying: player.playing });
 
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 12 }}>
       <Pressable
         onPress={() => (isPlaying ? player.pause() : player.play())}
         accessibilityRole="button"
-        accessibilityLabel={`${isPlaying ? t.profile.pause : t.profile.play}: ${item.campaignName}`}
+        accessibilityLabel={`${isPlaying ? t.feed.pause : t.feed.play}: ${item.campaignName}`}
       >
-        <VideoView
-          player={player}
-          style={[s.video, { width, height: (width * 16) / 9 }]}
-          contentFit="cover"
-          nativeControls={false}
-        />
+        <VideoView player={player} style={[s.video, { width, height: (width * 16) / 9 }]} contentFit="cover" nativeControls={false} />
         {!isPlaying && (
           <View style={s.playWrap} pointerEvents="none">
-            <View style={s.play} />
+            <View style={s.play}>
+              <Feather name="play" size={30} color={colors.onPink} style={{ marginLeft: 4 }} />
+            </View>
           </View>
         )}
       </Pressable>
-      <Text style={s.campaign}>{item.campaignName}</Text>
-      <Text style={s.creators}>{item.creators.map((c) => "@" + handle(c.name)).join("  ")}</Text>
+      <View style={{ gap: 2, paddingHorizontal: 4 }}>
+        <Text style={[type.headline, { color: colors.text }]}>{item.campaignName}</Text>
+        <Text style={[type.caption, { color: colors.muted }]}>{item.creators.map((c) => "@" + handle(c.name)).join("  ")}</Text>
+      </View>
     </View>
   );
 }
 
-const handle = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "");
+const handle = (name: string) =>
+  name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 
 const s = StyleSheet.create({
-  video: { borderRadius: 20, backgroundColor: colors.card, overflow: "hidden" },
+  video: { borderRadius: 20, backgroundColor: colors.surface, overflow: "hidden" },
   playWrap: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
-  // Flat triangle play mark
-  play: {
-    width: 0,
-    height: 0,
-    borderTopWidth: 22,
-    borderBottomWidth: 22,
-    borderLeftWidth: 36,
-    borderTopColor: "transparent",
-    borderBottomColor: "transparent",
-    borderLeftColor: colors.paper,
-    marginLeft: 8,
-  },
-  campaign: { ...type.headline, color: colors.text },
-  creators: { ...type.caption, color: colors.grey },
+  play: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.pink, alignItems: "center", justifyContent: "center" },
 });

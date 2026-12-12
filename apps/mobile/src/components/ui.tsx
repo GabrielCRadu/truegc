@@ -1,3 +1,4 @@
+import Feather from "@expo/vector-icons/Feather";
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -10,28 +11,37 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
-import { colors, fonts, type } from "../theme";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { t, type StepKind } from "../i18n";
 import { useReducedMotion } from "../motion";
-import { t } from "../i18n";
+import { colors, RADIUS, TOUCH, type } from "../theme";
 
-export function Title({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
-  return <Text style={[s.title, style]}>{children}</Text>;
+export type IconName = keyof typeof Feather.glyphMap;
+
+export function H({ children, style, level = "title" }: { children: ReactNode; style?: StyleProp<TextStyle>; level?: "hero" | "display" | "title" | "headline" }) {
+  return (
+    <Text accessibilityRole="header" style={[type[level], { color: colors.text }, style]}>
+      {children}
+    </Text>
+  );
 }
 
-export function Body({ children, style, muted }: { children: ReactNode; style?: StyleProp<TextStyle>; muted?: boolean }) {
-  return <Text style={[s.body, muted && { color: colors.muted }, style]}>{children}</Text>;
+export function P({ children, style, muted }: { children: ReactNode; style?: StyleProp<TextStyle>; muted?: boolean }) {
+  return <Text style={[type.body, { color: muted ? colors.muted : colors.text }, style]}>{children}</Text>;
 }
 
 type ButtonProps = {
   label: string;
   onPress: () => void;
-  kind?: "main" | "dark";
+  kind?: "primary" | "secondary";
+  icon?: IconName;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ label, onPress, kind = "main", disabled, style }: ButtonProps) {
-  const main = kind === "main";
+export function Button({ label, onPress, kind = "primary", icon, disabled, style }: ButtonProps) {
+  const primary = kind === "primary";
+  const fg = primary ? colors.onPink : colors.text;
   return (
     <Pressable
       onPress={onPress}
@@ -41,30 +51,43 @@ export function Button({ label, onPress, kind = "main", disabled, style }: Butto
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         s.btn,
-        { backgroundColor: main ? colors.text : colors.card, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
+        { backgroundColor: primary ? colors.pink : colors.raised, opacity: disabled ? 0.4 : 1 },
+        pressed && { transform: [{ scale: 0.98 }] },
         style,
       ]}
     >
-      <Text style={[s.btnText, { color: main ? "#000" : colors.text }]}>{label}</Text>
+      {icon && <Feather name={icon} size={20} color={fg} />}
+      <Text style={[type.label, { fontSize: 16, color: fg }]}>{label}</Text>
     </Pressable>
   );
 }
 
-export function Chip({ label, color = colors.card, textColor = colors.text }: { label: string; color?: string; textColor?: string }) {
+/** Icon in a filled circle. Decorative: the text next to it carries the meaning. */
+export function Badge({ name, color, fg = "#000", size = 40 }: { name: IconName; color: string; fg?: string; size?: number }) {
   return (
-    <View style={[s.chip, { backgroundColor: color }]}>
-      <Text style={[s.chipText, { color: textColor }]}>{label}</Text>
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: "center", justifyContent: "center" }}
+    >
+      <Feather name={name} size={Math.round(size * 0.5)} color={fg} />
     </View>
   );
 }
 
-/** Bottom popup used for Quest details, Uploading and Rejected. */
-export function Popup({ visible, onClose, children }: { visible: boolean; onClose?: () => void; children: ReactNode }) {
+export const STEP_ICON: Record<StepKind, IconName> = { show: "eye", say: "mic", vibe: "zap", avoid: "slash" };
+
+/** Bottom sheet for quest details, uploading and rejected clips. */
+export function Sheet({ visible, onClose, children }: { visible: boolean; onClose?: () => void; children: ReactNode }) {
   const reduced = useReducedMotion();
+  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType={reduced ? "none" : "slide"} onRequestClose={onClose}>
+    <Modal visible={visible} transparent statusBarTranslucent animationType={reduced ? "fade" : "slide"} onRequestClose={onClose}>
       <Pressable style={s.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={t.common.close} />
-      <View style={s.sheet}>{children}</View>
+      <View style={[s.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}>
+        <View style={s.grabber} />
+        {children}
+      </View>
     </Modal>
   );
 }
@@ -72,35 +95,41 @@ export function Popup({ visible, onClose, children }: { visible: boolean; onClos
 export function Loading() {
   return (
     <View style={s.center}>
-      <ActivityIndicator color={colors.text} />
+      <ActivityIndicator color={colors.pink} size="large" />
     </View>
   );
 }
 
 export function ErrorView({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <View style={[s.center, { gap: 16, padding: 24 }]}>
-      <Body muted style={{ textAlign: "center" }}>{message}</Body>
-      <Button label={t.common.retry} onPress={onRetry} />
+    <View style={[s.center, { gap: 20, padding: 24 }]}>
+      <Badge name="wifi-off" color={colors.raised} fg={colors.text} size={64} />
+      <P muted style={{ textAlign: "center" }}>{message}</P>
+      <Button label={t.common.retry} icon="refresh-cw" onPress={onRetry} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  title: { ...type.title, color: colors.text },
-  body: { ...type.body, color: colors.text },
-  btn: { height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 },
-  btnText: { ...type.label, fontSize: 16 },
-  chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, alignSelf: "flex-start" },
-  chipText: { ...type.caption },
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)" },
+  btn: {
+    minHeight: 56,
+    borderRadius: RADIUS.button,
+    paddingHorizontal: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)" },
   sheet: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    padding: 24,
-    paddingBottom: 40,
-    gap: 16,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    gap: 20,
+    maxHeight: "88%",
   },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg },
+  grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: colors.raised },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, minHeight: TOUCH },
 });
