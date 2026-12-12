@@ -358,46 +358,53 @@ export function registerCampaignRoutes(app: Hono, deps: CampaignDeps) {
   // ---------- Phone: feed and profile ----------
 
   app.get("/feed", async (c) => {
-    const cuts = await store.listApprovedCuts();
-    const users = new Map((await store.listUsers()).map((u) => [u.id, u]));
-    const items: FeedItem[] = [];
-    for (const cut of cuts) {
-      if (!cut.videoUrl || !cut.campaignId) continue;
-      const campaign = await store.getCampaign(cut.campaignId);
-      if (!campaign) continue;
-      const creators = new Map<string, { id: string; name: string }>();
-      for (const clip of cut.timeline?.clips ?? []) {
-        const s = await store.getSubmission(clip.submissionId);
-        const u = s && users.get(s.attendeeId);
-        if (u) creators.set(u.id, { id: u.id, name: u.name });
-      }
-      items.push({
-        cutId: cut.id,
-        campaignId: campaign.id,
-        campaignName: campaign.name,
-        videoUrl: cut.videoUrl,
-        creators: [...creators.values()],
-        approvedAt: cut.approvedAt,
-      });
-    }
-    return c.json(items);
+    const [cuts, userList] = await Promise.all([store.listApprovedCuts(), store.listUsers()]);
+    const users = new Map(userList.map((u) => [u.id, u]));
+    const items = await Promise.all(
+      cuts.map(async (cut): Promise<FeedItem | null> => {
+        if (!cut.videoUrl || !cut.campaignId) return null;
+        const [campaign, subs] = await Promise.all([
+          store.getCampaign(cut.campaignId),
+          Promise.all((cut.timeline?.clips ?? []).map((clip) => store.getSubmission(clip.submissionId))),
+        ]);
+        if (!campaign) return null;
+        const creators = new Map<string, { id: string; name: string }>();
+        for (const s of subs) {
+          const u = s && users.get(s.attendeeId);
+          if (u) creators.set(u.id, { id: u.id, name: u.name });
+        }
+        return {
+          cutId: cut.id,
+          campaignId: campaign.id,
+          campaignName: campaign.name,
+          videoUrl: cut.videoUrl,
+          creators: [...creators.values()],
+          approvedAt: cut.approvedAt,
+        };
+      }),
+    );
+    return c.json(items.filter((x): x is FeedItem => x !== null));
   });
 
   app.get("/users/:id/profile", async (c) => {
-    const user = await store.getUser(idParam(c.req.param("id"), "user"));
+    const id = idParam(c.req.param("id"), "user");
+    const [user, subs, approved] = await Promise.all([
+      store.getUser(id),
+      store.listAttendeeSubmissions(id),
+      store.listApprovedCuts(),
+    ]);
     if (!user) throw notFound("user");
-    const subs = await store.listAttendeeSubmissions(user.id);
-    const inFeed = new Set(
-      (await store.listApprovedCuts()).flatMap((cut) => (cut.timeline?.clips ?? []).map((x) => x.submissionId)),
+    const inFeed = new Set(approved.flatMap((cut) => (cut.timeline?.clips ?? []).map((x) => x.submissionId)));
+    // Distinct quests, then distinct campaigns, each batch in parallel.
+    const questIds = [...new Set(subs.map((s) => s.questId))];
+    const quests = new Map(await Promise.all(questIds.map(async (qid) => [qid, await store.getQuest(qid)] as const)));
+    const campaignIds = [...new Set([...quests.values()].map((q) => q?.campaignId).filter((x): x is string => !!x))];
+    const campaigns = new Map(
+      await Promise.all(campaignIds.map(async (cid) => [cid, await store.getCampaign(cid)] as const)),
     );
-    const questCache = new Map<string, Quest | null>();
-    const campaignCache = new Map<string, Campaign | null>();
-    const videos: Profile["videos"] = [];
-    for (const s of subs) {
-      if (!questCache.has(s.questId)) questCache.set(s.questId, await store.getQuest(s.questId));
-      const q = questCache.get(s.questId);
+    const videos: Profile["videos"] = subs.map((s) => {
+      const q = quests.get(s.questId);
       const cid = q?.campaignId ?? null;
-      if (cid && !campaignCache.has(cid)) campaignCache.set(cid, await store.getCampaign(cid));
       const state: ProfileVideoState =
         s.status === "REJECTED"
           ? "REJECTED"
@@ -406,14 +413,14 @@ export function registerCampaignRoutes(app: Hono, deps: CampaignDeps) {
             : s.status === "SCORED"
               ? "SCORED"
               : "CHECKING";
-      videos.push({
+      return {
         submission: s,
         questTitle: q?.title ?? "",
-        campaignName: cid ? (campaignCache.get(cid)?.name ?? null) : null,
+        campaignName: cid ? (campaigns.get(cid)?.name ?? null) : null,
         state,
-      });
-    }
-    const profile: Profile = { user, questCount: new Set(subs.map((s) => s.questId)).size, videos };
+      };
+    });
+    const profile: Profile = { user, questCount: questIds.length, videos };
     return c.json(profile);
   });
 }
