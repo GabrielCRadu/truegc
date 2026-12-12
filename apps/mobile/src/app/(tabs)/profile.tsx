@@ -121,10 +121,10 @@ export default function Profile() {
 }
 
 const s = StyleSheet.create({
-  head: { gap: 2, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
+  head: { gap: 2, marginBottom: 12 },
   name: { ...type.display, color: colors.text },
   count: { ...type.caption, color: colors.muted },
-  card: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line, minHeight: 72 },
+  card: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 16, minHeight: 72 },
   quest: { ...type.headline, fontSize: 18, color: colors.text },
   empty: { gap: 16, marginTop: 20 },
 });

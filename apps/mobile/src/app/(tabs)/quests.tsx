@@ -97,10 +97,10 @@ export default function Quests() {
 
 const s = StyleSheet.create({
   page: { ...type.display, color: colors.text, marginBottom: 4 },
-  campaign: { marginTop: 28, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: colors.line, gap: 2 },
+  campaign: { marginTop: 32, marginBottom: 4, gap: 2 },
   campaignName: { ...type.title, color: colors.text },
   count: { ...type.caption, color: colors.muted },
-  card: { flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line, minHeight: 72 },
+  card: { flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 14, minHeight: 72 },
   quest: { ...type.headline, color: colors.text },
   hint: { ...type.caption, fontFamily: fonts.body, color: colors.muted },
   join: { borderRadius: 999, paddingHorizontal: 16, minHeight: 36, justifyContent: "center" },

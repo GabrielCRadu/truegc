@@ -79,7 +79,7 @@ const s = StyleSheet.create({
   point: { flexDirection: "row", gap: 12 },
   pointNum: { ...type.label, fontFamily: fonts.heading, fontSize: 16, width: 18 },
   pointText: { ...type.body, flex: 1, fontSize: 15, lineHeight: 22, color: colors.text },
-  footer: { padding: 20, paddingTop: 14, gap: 14, borderTopWidth: 1, borderTopColor: colors.line },
+  footer: { padding: 20, paddingTop: 8, gap: 14 },
   check: { flexDirection: "row", gap: 12, alignItems: "center", minHeight: TOUCH },
   box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: colors.text, alignItems: "center", justifyContent: "center" },
   checkText: { ...type.label, fontFamily: fonts.bodyMedium, flex: 1, color: colors.text },
