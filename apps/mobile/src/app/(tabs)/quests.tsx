@@ -9,8 +9,10 @@ import { Body, ErrorView, Loading, Title } from "../../components/ui";
 import { colors, fonts } from "../../theme";
 import type { Campaign, Quest } from "../../types";
 import { describeQuest, t } from "../../i18n";
+import { useAccent } from "../../accent";
 
 export default function Quests() {
+  const A = useAccent();
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -71,7 +73,7 @@ export default function Quests() {
         )}
         renderItem={({ item, index }) => (
           <Pressable onPress={() => setOpen(item)} style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
-            <Text style={s.num}>{String(index + 1).padStart(2, "0")}</Text>
+            <Text style={[s.num, { color: A.accent }]}>{String(index + 1).padStart(2, "0")}</Text>
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={s.quest}>{item.title}</Text>
               {!!describeQuest(item) && (
@@ -93,7 +95,7 @@ export default function Quests() {
 
 const s = StyleSheet.create({
   card: { flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: colors.card, borderRadius: 22, padding: 18 },
-  num: { fontFamily: fonts.heading, fontSize: 28, color: colors.grey, width: 40 },
+  num: { fontFamily: fonts.heading, fontSize: 28, width: 40 },
   quest: { fontFamily: fonts.headingMedium, fontSize: 19, color: colors.text },
   hint: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
   join: { backgroundColor: colors.text, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },

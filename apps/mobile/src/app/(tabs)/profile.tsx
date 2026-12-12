@@ -1,3 +1,4 @@
+import Feather from "@expo/vector-icons/Feather";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
@@ -9,6 +10,7 @@ import { usePerson } from "../../person";
 import { colors, fonts } from "../../theme";
 import type { Profile as ProfileData, ProfileVideoState } from "../../types";
 import { t } from "../../i18n";
+import { useAccent } from "../../accent";
 
 type Video = ProfileData["videos"][number];
 
@@ -22,6 +24,7 @@ const STATE: Record<ProfileVideoState, { label: string; bg: string; text: string
 };
 
 export default function Profile() {
+  const A = useAccent();
   const { person } = usePerson();
   const [data, setData] = useState<ProfileData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,22 +82,16 @@ export default function Profile() {
         contentContainerStyle={{ padding: 20, gap: 10 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
         ListHeaderComponent={
-          <Poster
-            seed={data.user.id}
-            title={data.user.name}
-            kicker={t.quests.count(data.questCount)}
-            height={200}
-            titleSize={46}
-            style={{ marginBottom: 14 }}
-          >
-            <Pressable onPress={() => router.push("/who")} hitSlop={12} style={s.switchBtn}>
-              <Text style={s.switch}>{t.profile.switch}</Text>
+          <View style={{ marginBottom: 14 }}>
+            <Poster seed={data.user.id} title={data.user.name} kicker={t.quests.count(data.questCount)} height={200} titleSize={46} />
+            <Pressable onPress={() => router.push("/settings")} hitSlop={12} style={s.gear} accessibilityLabel={t.settings.title}>
+              <Feather name="settings" size={20} color={colors.text} />
             </Pressable>
-          </Poster>
+          </View>
         }
         ListEmptyComponent={<Body muted style={{ textAlign: "center", marginTop: 24 }}>{t.profile.empty}</Body>}
         renderItem={({ item }) => {
-          const st = STATE[item.state];
+          const st = item.state === "IN_FEED" ? { ...STATE.IN_FEED, bg: A.accent, text: A.onAccent } : STATE[item.state];
           return (
             <Pressable
               disabled={item.state !== "REJECTED"}
@@ -121,8 +118,7 @@ export default function Profile() {
 }
 
 const s = StyleSheet.create({
-  switchBtn: { alignSelf: "flex-start", backgroundColor: "#09090B", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, marginTop: 6 },
-  switch: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.text },
+  gear: { position: "absolute", top: 14, right: 14, width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(9,9,11,0.75)", alignItems: "center", justifyContent: "center" },
   card: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.card, borderRadius: 20, padding: 18 },
   quest: { fontFamily: fonts.headingMedium, fontSize: 18, color: colors.text },
 });

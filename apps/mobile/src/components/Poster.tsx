@@ -4,13 +4,16 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { colors, fonts } from "../theme";
+import { useAccent } from "../accent";
 
-export const POSTER_PALETTES = [
-  { bg: colors.graphite, ink: colors.paper, a: colors.grey, b: colors.paper },
-  { bg: colors.grey, ink: "#09090B", a: colors.graphite, b: colors.paper },
-  { bg: colors.paper, ink: "#09090B", a: colors.graphite, b: colors.grey },
-  { bg: colors.graphite, ink: colors.paper, a: colors.paper, b: colors.grey },
-] as const;
+export function posterPalettes(accent: string, onAccent: string) {
+  return [
+    { bg: colors.graphite, ink: colors.paper, a: accent, b: colors.paper },
+    { bg: accent, ink: onAccent, a: colors.paper, b: colors.graphite },
+    { bg: colors.paper, ink: "#09090B", a: accent, b: colors.graphite },
+    { bg: colors.graphite, ink: colors.paper, a: colors.paper, b: accent },
+  ];
+}
 
 export function seedOf(s: string): number {
   let h = 0;
@@ -18,7 +21,11 @@ export function seedOf(s: string): number {
   return h;
 }
 
-export const paletteFor = (seed: string) => POSTER_PALETTES[seedOf(seed) % POSTER_PALETTES.length]!;
+function usePalette(seed: string) {
+  const { accent, onAccent } = useAccent();
+  const list = posterPalettes(accent, onAccent);
+  return list[seedOf(seed) % list.length]!;
+}
 
 type Props = {
   seed: string;
@@ -31,7 +38,7 @@ type Props = {
 };
 
 export function Poster({ seed, title, kicker, height = 220, children, style, titleSize = 40 }: Props) {
-  const p = paletteFor(seed);
+  const p = usePalette(seed);
   const n = seedOf(seed) % 4;
   return (
     <View style={[s.poster, { backgroundColor: p.bg, height }, style]}>
@@ -101,7 +108,7 @@ function Shapes({ n, a, b, ink, h }: { n: number; a: string; b: string; ink: str
 
 /** Small geometric mark used next to list rows. */
 export function Mark({ seed, size = 40 }: { seed: string; size?: number }) {
-  const p = paletteFor(seed);
+  const p = usePalette(seed);
   const n = seedOf(seed) % 3;
   const radius = n === 0 ? size / 2 : n === 1 ? 6 : 0;
   return (

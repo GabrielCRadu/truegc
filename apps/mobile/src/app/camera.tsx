@@ -9,10 +9,12 @@ import { Body, Button, Chip } from "../components/ui";
 import { colors, fonts } from "../theme";
 import type { Quest } from "../types";
 import { t } from "../i18n";
+import { useAccent } from "../accent";
 
 const MAX_SEC = 30;
 
 export default function Camera() {
+  const A = useAccent();
   const { questId } = useLocalSearchParams<{ questId: string }>();
   const cam = useRef<CameraView>(null);
   const [camPerm, askCam] = useCameraPermissions();
@@ -115,7 +117,7 @@ export default function Camera() {
               onPress={() => (recording ? cam.current?.stopRecording() : record())}
               style={[s.recOuter, !ready && { opacity: 0.4 }]}
             >
-              <View style={recording ? s.recStop : s.recDot} />
+              <View style={[recording ? s.recStop : s.recDot, { backgroundColor: A.accent }]} />
             </Pressable>
           </View>
         </View>
@@ -142,6 +144,6 @@ const s = StyleSheet.create({
   chips: { gap: 8, paddingHorizontal: 16 },
   bottom: { alignItems: "center", paddingBottom: 24 },
   recOuter: { width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: colors.text, alignItems: "center", justifyContent: "center" },
-  recDot: { width: 62, height: 62, borderRadius: 31, backgroundColor: colors.paper },
-  recStop: { width: 30, height: 30, borderRadius: 6, backgroundColor: colors.paper },
+  recDot: { width: 62, height: 62, borderRadius: 31 },
+  recStop: { width: 30, height: 30, borderRadius: 6 },
 });

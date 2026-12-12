@@ -3,8 +3,10 @@ import { Redirect, Tabs } from "expo-router";
 import { usePerson } from "../../person";
 import { colors, fonts } from "../../theme";
 import { t } from "../../i18n";
+import { useAccent } from "../../accent";
 
 export default function TabsLayout() {
+  const A = useAccent();
   const { person, ready, hasConsent } = usePerson();
   if (!ready) return null;
   // No person, or terms not accepted (for this version): welcome / future auth screen.
@@ -16,7 +18,7 @@ export default function TabsLayout() {
         headerShown: false,
         sceneStyle: { backgroundColor: colors.bg },
         tabBarStyle: { backgroundColor: colors.bg, borderTopWidth: 0, elevation: 0 },
-        tabBarActiveTintColor: colors.text,
+        tabBarActiveTintColor: A.accent,
         tabBarInactiveTintColor: "#5A5A63",
         tabBarLabelStyle: { fontFamily: fonts.bodyMedium, fontSize: 12 },
       }}

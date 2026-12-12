@@ -23,7 +23,7 @@ const ro = {
       "Ne poți cere să nu mai folosim un clip trimis de tine.",
     ],
   },
-  who: { title: "Schimbă persoana", current: "Acum" },
+  settings: { title: "Setări", theme: "Temă" },
   feed: { title: "Feed", emptyTitle: "Cele mai bune\nclipuri ajung aici", emptyKicker: "În curând" },
   quests: {
     title: "Provocări",
@@ -43,7 +43,6 @@ const ro = {
     cancelled: "Anulat",
   },
   profile: {
-    switch: "Schimbă",
     empty: "Niciun clip încă",
     state: { checking: "Se verifică", inFeed: "În feed", rejected: "Respins" },
     rejectedTitle: "Respins",
@@ -74,7 +73,7 @@ const en: Strings = {
       "You can ask us to stop using a clip you sent.",
     ],
   },
-  who: { title: "Switch person", current: "Current" },
+  settings: { title: "Settings", theme: "Theme" },
   feed: { title: "Feed", emptyTitle: "The best clips\nland here", emptyKicker: "Coming soon" },
   quests: {
     title: "Quests",
@@ -94,7 +93,6 @@ const en: Strings = {
     cancelled: "Cancelled",
   },
   profile: {
-    switch: "Switch",
     empty: "No videos yet",
     state: { checking: "Checking", inFeed: "In feed", rejected: "Rejected" },
     rejectedTitle: "Rejected",

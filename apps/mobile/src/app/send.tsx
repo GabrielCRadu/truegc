@@ -9,10 +9,12 @@ import { usePerson } from "../person";
 import { colors } from "../theme";
 import { sendClip, type UploadHandle } from "../upload";
 import { t } from "../i18n";
+import { useAccent } from "../accent";
 
 type Phase = "preview" | "uploading" | "failed" | "sent";
 
 export default function Send() {
+  const A = useAccent();
   const { questId, uri } = useLocalSearchParams<{ questId: string; uri: string }>();
   const { person, hasConsent } = usePerson();
   const [phase, setPhase] = useState<Phase>("preview");
@@ -79,7 +81,7 @@ export default function Send() {
       <Popup visible={phase === "uploading"}>
         <Title style={{ fontSize: 26 }}>{t.send.uploading}</Title>
         <View style={s.bar}>
-          <View style={[s.fill, { width: `${Math.round(progress * 100)}%` }]} />
+          <View style={[s.fill, { backgroundColor: A.accent, width: `${Math.round(progress * 100)}%` }]} />
         </View>
         <Body muted>{Math.round(progress * 100)}%</Body>
         <Button label={t.common.cancel} kind="dark" onPress={cancel} />
@@ -94,6 +96,6 @@ const s = StyleSheet.create({
   video: { flex: 1, margin: 16, borderRadius: 24, overflow: "hidden", backgroundColor: colors.card },
   actions: { paddingHorizontal: 16, paddingBottom: 16, gap: 12 },
   bar: { height: 10, borderRadius: 5, backgroundColor: colors.line, overflow: "hidden" },
-  fill: { height: "100%", backgroundColor: colors.grey },
+  fill: { height: "100%" },
   mark: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.graphite, marginBottom: 12 },
 });
