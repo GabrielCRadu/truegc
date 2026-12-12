@@ -3,6 +3,7 @@ import { BrandAssets } from "./Brand";
 import { CampaignPage } from "./Campaign";
 import { Campaigns, Dashboard } from "./Dashboard";
 import { Review } from "./Review";
+import { Studio } from "./Studio";
 import { Icon, Modal } from "./ui";
 
 function useRoute() {
@@ -16,21 +17,15 @@ function useRoute() {
 }
 
 const NAV = [
-  { page: "dashboard", label: "Dashboard", icon: "dashboard" },
+  { page: "dashboard", label: "Control panel", icon: "dashboard" },
   { page: "campaigns", label: "Campaigns", icon: "campaigns" },
+  { page: "studio", label: "Studio", icon: "studio" },
   { page: "brand", label: "Brand Assets", icon: "brand" },
 ] as const;
 
 export function App() {
   const [page = "", id, sub] = useRoute();
   const [account, setAccount] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem("theme") ?? "blue");
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem("theme", theme);
-  }, [theme]);
-
   const current = page === "campaign" ? "campaigns" : page || "dashboard";
 
   return (
@@ -41,6 +36,8 @@ export function App() {
             <Campaigns />
           ) : page === "campaign" && id ? (
             sub === "review" ? <Review key={id} id={id} /> : <CampaignPage key={id} id={id} />
+          ) : page === "studio" ? (
+            <Studio id={id} />
           ) : page === "brand" ? (
             <BrandAssets />
           ) : (
@@ -69,13 +66,6 @@ export function App() {
       {account && (
         <Modal title="Account" onClose={() => setAccount(false)}>
           <p className="font-semibold">Demo organiser</p>
-          <label className="label">
-            Colours
-            <select className="field" value={theme} onChange={(e) => setTheme(e.target.value)}>
-              <option value="blue">Blue and orange</option>
-              <option value="mono">Monochrome</option>
-            </select>
-          </label>
           <button className="btn-ghost w-full" disabled>
             Log out
           </button>

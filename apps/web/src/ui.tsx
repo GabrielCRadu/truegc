@@ -86,6 +86,7 @@ export function Poster({ campaign, className = "" }: { campaign: Pick<Campaign, 
 const ICONS = {
   dashboard: <path d="M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 13h7v7H4z" />,
   campaigns: <path d="M4 5h16v14H4zM10 9l5 3-5 3z" />,
+  studio: <path d="M4 9h16v11H4zM4 9l-1-4 16-3 1 4zM8 4l3 4M13 3l3 4" />,
   brand: <path d="M12 3a9 9 0 1 0 0 18c1.500 0 1.500-1.200 1-2s0-2 1.500-2H17a4 4 0 0 0 4-4c0-5.500-4-10-9-10zM7.500 11.500h.010M11 7.500h.010M15.500 8h.010" />,
   gear: <path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900 7 7M17 17l2.100 2.100M4.900 19.100 7 17M17 7l2.100-2.100" />,
 };
@@ -95,5 +96,22 @@ export function Icon({ name }: { name: keyof typeof ICONS }) {
     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {ICONS[name]}
     </svg>
+  );
+}
+
+/** Real counts only; `active` adds the moving stripe while work is running. */
+export function Progress({ label, done, total, active, note }: { label: string; done: number; total: number; active?: boolean; note?: string }) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return (
+    <div>
+      <div className="mb-1.5 flex justify-between gap-2 text-xs font-semibold">
+        <span>{label}</span>
+        <span className="text-muted tabular-nums">{note ?? `${done}/${total}`}</span>
+      </div>
+      <div className="bg-base relative h-2 overflow-hidden rounded-full" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div className="bg-ink h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%` }} />
+        {active && <div className="progress-run bg-muted absolute inset-y-0 w-1/3 rounded-full" />}
+      </div>
+    </div>
   );
 }

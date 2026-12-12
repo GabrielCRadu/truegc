@@ -354,6 +354,15 @@ test("campaign: multi-cut draft -> swap -> render -> approve -> feed + profile",
   assert.equal(profile.videos.filter((v: any) => v.state === "IN_FEED").length, 3);
 });
 
+test("campaign: hook and content are enough, content is required", async () => {
+  const { call } = await setup();
+  const cid = (await call<any>("POST", "/campaigns", { name: "Duo", type: "multi" })).body.id;
+  await call("POST", `/campaigns/${cid}/quests`, { title: "Open", role: "hook" });
+  assert.equal((await call("POST", `/campaigns/${cid}/publish`)).status, 409);
+  await call("POST", `/campaigns/${cid}/quests`, { title: "Middle", role: "content" });
+  assert.equal((await call("POST", `/campaigns/${cid}/publish`)).status, 200);
+});
+
 test("campaign: single video has one quest and a single template", async () => {
   const { call, pipeline, upload } = await setup();
   const cid = (await call<any>("POST", "/campaigns", { name: "Solo", type: "single" })).body.id;

@@ -90,7 +90,8 @@ export function publishProblem(c: Campaign): string | null {
     return c.quests.length === 1 ? null : "a single video campaign has exactly one quest";
   }
   const has = (r: string) => c.quests.some((q) => q.role === r);
-  const missing = ["hook", "content", "cta"].filter((r) => !has(r));
+  // cta is optional: two sidequests (hook + content) make a video too.
+  const missing = ["hook", "content"].filter((r) => !has(r));
   return missing.length ? `missing ${missing.join(", ")} quest` : null;
 }
 

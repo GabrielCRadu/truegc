@@ -1,153 +1,219 @@
-import type { Campaign, Cut, Quest, Submission, TimelineClip } from "@truegc/contracts";
-import { useRef, useState } from "react";
+import type { BrandKit, Campaign, Cut, Quest, Submission, Timeline as CutTimeline, TimelineClip } from "@truegc/contracts";
+import { useEffect, useRef, useState } from "react";
 import { api, usePoll } from "./api";
 import { ROLE_NAME } from "./Campaign";
-import { ErrorText, Modal, useAction } from "./ui";
+import { loadCampaign, type CampaignData } from "./data";
+import { SequencePreview, type PreviewClip, type PreviewLook } from "./Preview";
+import { ErrorText, Modal, Progress, useAction } from "./ui";
 
 const seconds = (c: TimelineClip) => Math.max(0.1, c.endSec - c.startSec);
+const usable = (s: Submission) => s.status === "SCORED" && s.brandSafe !== false;
+const rank = (s: Submission) => (usable(s) ? 1000 + (s.score ?? 0) : s.status === "SCORED" ? (s.score ?? 0) : s.status === "PROCESSING" ? -1 : -2);
 
 export function Review({ id }: { id: string }) {
-  const campaign = usePoll(() => api.campaign(id), id);
-  const cuts = usePoll(() => api.cuts(id), `cuts-${id}`, 3000);
-  const [part, setPart] = useState(0);
-  const [details, setDetails] = useState<Submission>();
-  const [preview, setPreview] = useState<string>();
+  const data = usePoll(async () => loadCampaign(await api.campaign(id)), id, 3000);
+  const kit = usePoll(api.brandKit, "brand-kit", 10_000);
+  useBrandFont(kit.data);
+  if (!data.data) return <ErrorText>{data.error}</ErrorText>;
+  return <Editor data={data.data} kit={kit.data} error={data.error} refresh={data.refresh} />;
+}
+
+/** An uploaded brand font is loaded so the preview matches the render. */
+function useBrandFont(kit?: BrandKit) {
+  useEffect(() => {
+    if (!kit?.fontUrl) return;
+    void new FontFace(kit.font, `url("${kit.fontUrl}")`)
+      .load()
+      .then((face) => document.fonts.add(face))
+      .catch(() => {});
+  }, [kit?.font, kit?.fontUrl]);
+}
+
+function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; kit?: BrandKit; error?: string; refresh: () => void }) {
+  const { campaign: c, subs, cuts } = data;
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [shownCut, setShownCut] = useState<string>();
+  const [view, setView] = useState<"preview" | "final">();
+  const [jump, setJump] = useState<{ part: number }>();
+  const [details, setDetails] = useState<{ sub: Submission; quest: Quest }>();
   const [exporting, setExporting] = useState(false);
   const { busy, error, run } = useAction();
 
-  const c = campaign.data;
-  const cut: Cut | undefined = cuts.data?.[0];
-  const clips = cut?.timeline?.clips ?? [];
-  const selected = clips[Math.min(part, clips.length - 1)];
-  // Without a draft the parts are picked from the quest list instead of the timeline.
-  const quest = c?.quests.find((q) => q.id === selected?.questId) ?? c?.quests[part] ?? c?.quests[0];
-  if (!c) return <ErrorText>{campaign.error}</ErrorText>;
+  // Oldest first, so version numbers never change. Drafts nobody rendered are not versions.
+  const versions = cuts.filter((x) => x.videoUrl || x.status === "RENDERING" || x.status === "FAILED").reverse();
+  const cut: Cut | undefined = versions.find((x) => x.id === shownCut) ?? versions.at(-1);
+  const rendering = versions.some((x) => x.status === "RENDERING");
 
-  const single = c.type === "single";
-  const rendering = cut?.status === "RENDERING";
-  const editable = !!cut && !rendering && cut.status !== "APPROVED";
-  const act = (fn: () => Promise<unknown>) =>
+  const parts = c.quests.map((quest, i) => {
+    const list = subs[i]!.filter((s) => s.status !== "UPLOADED").sort((a, b) => rank(b) - rank(a));
+    const inCut = cut?.timeline?.clips.find((x) => x.questId === quest.id)?.submissionId;
+    const chosen = picks[quest.id] ?? inCut ?? list.find(usable)?.id;
+    return { quest, list, inCut, chosen };
+  });
+  const all = parts.flatMap((p) => p.list);
+  const analysed = all.filter((s) => s.status !== "PROCESSING").length;
+  const ready = parts.filter((p) => p.chosen).length;
+  const changed = parts.some((p) => p.chosen && p.inCut && p.chosen !== p.inCut);
+  const elapsed = useElapsed(rendering);
+
+  // What the next render will contain: same trims as renderVersion uses.
+  const sequence = parts.flatMap(({ quest, list, chosen }) => {
+    const sub = list.find((s) => s.id === chosen);
+    if (!sub) return [];
+    const old = cut?.timeline?.clips.find((x) => x.submissionId === sub.id);
+    const best = sub.analysis?.bestSegment ?? { startSec: 0, endSec: 5 };
+    const clip: PreviewClip = { id: sub.id, startSec: old?.startSec ?? best.startSec, endSec: old?.endSec ?? best.endSec, caption: quest.said?.trim() || quest.title };
+    return [{ ...clip, quest }];
+  });
+  const shown = view ?? (cut?.videoUrl && !changed ? "final" : "preview");
+  const final = shown === "final" && !!cut?.videoUrl;
+
+  /** Show the preview and play it from the part of this quest. */
+  function playPart(index: number) {
+    setView("preview");
+    setJump({ part: Math.max(0, index) });
+  }
+
+  function choose(questId: string, submissionId: string) {
+    setPicks((p) => ({ ...p, [questId]: submissionId }));
+    // Index among the parts that have a clip.
+    playPart(parts.filter((p) => p.chosen || p.quest.id === questId).findIndex((p) => p.quest.id === questId));
+  }
+
+  // A new cut each time, so earlier versions stay playable.
+  const renderVersion = () =>
     void run(async () => {
-      await fn();
-      cuts.refresh();
+      let draft = await api.draftCut(c.id);
+      for (const [i, clip] of draft.timeline!.clips.entries()) {
+        const want = parts.find((p) => p.quest.id === clip.questId)?.chosen ?? clip.submissionId;
+        // Keep the trim of the version on screen when the clip is the same.
+        const old = cut?.timeline?.clips.find((x) => x.submissionId === want);
+        if (want === clip.submissionId && !old) continue;
+        draft = await api.swap(draft.id, i, { submissionId: want, ...(old ? { startSec: old.startSec, endSec: old.endSec } : {}) });
+      }
+      await api.render(draft.id);
+      setShownCut(draft.id);
+      setView(undefined);
+      setPicks({});
+      refresh();
     });
-  const showRender = !preview && cut?.videoUrl;
-  const shownId = preview ?? selected?.submissionId;
+
+  const settings = c.settings;
+  const song = kit?.assets.find((a) => a.id === settings.songAssetId);
+  const look: PreviewLook = {
+    font: kit?.font ?? "Bricolage Grotesque",
+    primary: settings.primaryColor,
+    accent: settings.accentColor,
+    logoUrl: kit?.logoUrl ?? null,
+    ctaText: settings.ctaText,
+    logoOverlay: settings.logoOverlay,
+    captions: settings.captions,
+    endCard: settings.endCard,
+    clipAudio: settings.clipAudio,
+    ...(settings.music && song ? { music: { url: song.url, volume: settings.musicVolume } } : {}),
+  };
+  const starts = sequence.map((_, i) => sequence.slice(0, i).reduce((sum, x) => sum + x.endSec - x.startSec, 0));
+  const draft: CutTimeline = {
+    questId: sequence[0]?.quest.id ?? c.id,
+    template: "hook-content-cta",
+    clips: sequence.map((x) => ({ submissionId: x.id, url: api.videoUrl(x.id), startSec: x.startSec, endSec: x.endSec, role: x.quest.role ?? "content", questId: x.quest.id })),
+    captions: sequence.map((x, i) => ({ text: x.caption, startSec: starts[i]!, endSec: starts[i]! + x.endSec - x.startSec })),
+    brand: { primaryColor: look.primary, accentColor: look.accent, font: look.font, ctaText: look.ctaText },
+    options: { logoOverlay: look.logoOverlay, captions: look.captions, endCard: look.endCard, clipAudio: look.clipAudio },
+    ...(look.music ? { music: look.music } : {}),
+  };
+  const timeline = final ? cut.timeline : sequence.length ? draft : null;
 
   return (
-    <>
-      <h1 className="text-center text-4xl">
-        <a href={`#/campaign/${c.id}`} className="hover:underline">
-          {c.name}
-        </a>
-      </h1>
-      <div className="mt-4 mb-6 flex flex-wrap items-center justify-center gap-3">
-        <button className="btn-ghost" disabled={busy || rendering} onClick={() => act(async () => (await api.draftCut(c.id), setPreview(undefined), setPart(0)))}>
-          {cut ? "New draft" : "Create draft"}
-        </button>
-        {cut && editable && (
-          <button className="btn" disabled={busy} onClick={() => act(async () => (await api.render(cut.id), setPreview(undefined)))}>
-            Render
-          </button>
-        )}
-        {cut?.status === "READY" && (
-          <button className="btn" disabled={busy} onClick={() => act(() => api.approve(cut.id))}>
-            Approve
-          </button>
-        )}
-        {cut?.timeline && !rendering && (
-          <button className="btn-ghost" onClick={() => setExporting(true)}>
-            Export
-          </button>
-        )}
-        {cut && <span className="text-muted text-sm font-semibold">{cut.status}</span>}
-      </div>
+    <div>
+      <header className="mb-6 flex flex-wrap items-center justify-center gap-4">
+        {kit?.logoUrl && <img src={kit.logoUrl} alt="Brand logo" className="max-h-10" />}
+        <h1 className="text-4xl">
+          <a href={`#/campaign/${c.id}`} className="hover:underline">
+            {c.name}
+          </a>
+        </h1>
+      </header>
+
+      <section className="card mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Progress label="Analysis" done={analysed} total={all.length} active={analysed < all.length} />
+        <Progress label="Clips chosen" done={ready} total={parts.length} />
+        <Progress label="Render" done={!rendering && cut?.videoUrl ? 1 : 0} total={1} active={rendering} note={rendering ? elapsed : cut?.status === "FAILED" ? "Failed" : cut?.videoUrl ? "Done" : "-"} />
+        <Progress label="Approval" done={cut?.status === "APPROVED" ? 1 : 0} total={1} note={cut?.status === "APPROVED" ? "Approved" : "Waiting"} />
+      </section>
       <div className="mb-3 text-center">
-        <ErrorText>{error ?? cuts.error ?? cut?.error ?? undefined}</ErrorText>
+        <ErrorText>{error ?? loadError ?? cut?.error ?? undefined}</ErrorText>
       </div>
 
-      {!cut && c.quests.length > 1 && (
-        <div className="mb-4 flex flex-wrap justify-center gap-2">
-          {c.quests.map((q, i) => (
-            <button key={q.id} className={q.id === quest?.id ? "btn" : "btn-ghost"} onClick={() => (setPart(i), setPreview(undefined))}>
-              {q.role ? ROLE_NAME[q.role] : q.title}
-            </button>
+      <div className="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
+        <div className="min-w-0 space-y-4">
+          {parts.map((p, i) => (
+            <Variants key={p.quest.id} n={i + 1} {...p} onChoose={(sid) => choose(p.quest.id, sid)} onDetails={(sub) => setDetails({ sub, quest: p.quest })} />
           ))}
         </div>
-      )}
-      {quest && (
-        <>
-          <div className="grid gap-4 md:grid-cols-[1fr_300px]">
-            <ClipBin
-              quest={quest}
-              usedId={selected?.submissionId}
-              onPreview={setPreview}
-              onDetails={setDetails}
-            />
-            <div className="space-y-2">
-              {rendering ? (
-                <div className="bg-card grid aspect-[9/16] animate-pulse place-items-center rounded-2xl text-sm">Rendering...</div>
-              ) : !showRender && !shownId ? (
-                <div className="bg-card aspect-[9/16] rounded-2xl" />
-              ) : (
-                <video
-                  key={showRender ? cut.videoUrl : shownId}
-                  src={showRender ? cut.videoUrl! : api.videoUrl(shownId!)}
-                  controls
-                  playsInline
-                  className="aspect-[9/16] w-full rounded-2xl bg-black"
-                />
-              )}
-              {preview && cut?.videoUrl && (
-                <button className="btn-ghost w-full" onClick={() => setPreview(undefined)}>
-                  Show final video
-                </button>
-              )}
-            </div>
-          </div>
-          {!single && cut?.timeline && (
-            <Timeline
-              cut={cut}
-              campaign={c}
-              part={part}
-              onPart={(i) => {
-                setPart(i);
-                setPreview(clips[i]!.submissionId);
-              }}
-            />
-          )}
-        </>
-      )}
 
-      {details && quest && (
+        <aside className="space-y-3 lg:sticky lg:top-4">
+          <div className="flex justify-center gap-2">
+            <button className={final ? "btn-ghost" : "btn"} aria-pressed={!final} onClick={() => setView("preview")}>
+              Preview
+            </button>
+            <button className={final ? "btn" : "btn-ghost"} aria-pressed={final} disabled={!cut?.videoUrl} onClick={() => setView("final")}>
+              Final video
+            </button>
+          </div>
+          {final ? (
+            <video key={cut.videoUrl} src={`${cut.videoUrl}#t=1`} controls playsInline className="mx-auto aspect-[9/16] max-h-[56vh] w-full rounded-2xl bg-black" />
+          ) : sequence.length ? (
+            <SequencePreview clips={sequence} look={look} jump={jump} />
+          ) : (
+            <div className="bg-card grid aspect-[9/16] place-items-center rounded-2xl text-sm">No clips yet</div>
+          )}
+          {versions.length > 0 && (
+            <div className="flex flex-wrap justify-center gap-2">
+              {versions.map((v, i) => (
+                <button
+                  key={v.id}
+                  aria-pressed={v.id === cut?.id}
+                  className={v.id === cut?.id ? "btn" : "btn-ghost"}
+                  onClick={() => (setShownCut(v.id), setView("final"), setPicks({}))}
+                >
+                  V{i + 1}
+                  {v.status === "APPROVED" ? " ✓" : v.status === "RENDERING" ? " ..." : ""}
+                </button>
+              ))}
+            </div>
+          )}
+          <button className="btn w-full" disabled={busy || rendering || ready === 0} onClick={renderVersion}>
+            {changed ? "Render with these clips" : "Render new version"}
+          </button>
+          <div className="flex gap-2">
+            <button className="btn-ghost flex-1" disabled={busy || cut?.status !== "READY"} onClick={() => cut && void run(async () => (await api.approve(cut.id), refresh()))}>
+              Approve
+            </button>
+            <button className="btn-ghost flex-1" disabled={!cut?.timeline || rendering} onClick={() => setExporting(true)}>
+              Export
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      {c.type !== "single" && timeline && <Timeline timeline={timeline} campaign={c} part={-1} onPart={playPart} />}
+
+      {details && (
         <ClipDetails
-          sub={details}
-          quest={quest}
+          sub={details.sub}
+          quest={details.quest}
           onClose={() => setDetails(undefined)}
-          onUse={
-            cut && editable && details.status === "SCORED" && details.id !== selected?.submissionId
-              ? () =>
-                  act(async () => {
-                    await api.swap(cut.id, Math.min(part, clips.length - 1), { submissionId: details.id });
-                    setPreview(details.id);
-                    setDetails(undefined);
-                  })
-              : undefined
-          }
-          error={error}
+          onUse={usable(details.sub) ? () => (choose(details.quest.id, details.sub.id), setDetails(undefined)) : undefined}
         />
       )}
       {exporting && cut && (
         <Modal title="Export" onClose={() => setExporting(false)}>
           <div className="flex flex-col gap-2 text-center">
-            {cut.videoUrl ? (
+            {cut.videoUrl && (
               <a className="btn" href={`${cut.videoUrl}${cut.videoUrl.includes("?") ? "&" : "?"}download=cut.mp4`} download="cut.mp4">
                 AI edit (MP4)
               </a>
-            ) : (
-              <button className="btn" disabled>
-                AI edit (MP4)
-              </button>
             )}
             <a className="btn-ghost" href={api.exportUrl(cut.id, "raw")}>
               Raw clips (ZIP)
@@ -158,46 +224,57 @@ export function Review({ id }: { id: string }) {
           </div>
         </Modal>
       )}
-    </>
+    </div>
   );
 }
 
-/** The quest's clips, best first; rejected ones stay visible at the end. */
-function ClipBin({ quest, usedId, onPreview, onDetails }: { quest: Quest; usedId?: string; onPreview: (id: string) => void; onDetails: (s: Submission) => void }) {
-  const subs = usePoll(() => api.submissions(quest.id), quest.id);
-  const people = usePoll(api.attendees, "attendees", 60_000);
-  const rank = (s: Submission) => (s.status === "SCORED" ? (s.score ?? 0) : s.status === "REJECTED" ? -2 : -1);
-  const list = [...(subs.data ?? [])].filter((s) => s.status !== "UPLOADED").sort((a, b) => rank(b) - rank(a));
+/** The API reports no render percentage, so show how long it has been running. */
+function useElapsed(running: boolean) {
+  const [sec, setSec] = useState(0);
+  useEffect(() => {
+    setSec(0);
+    if (!running) return;
+    const timer = setInterval(() => setSec((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
 
+/** Every clip of one part, best first. Click one to put it in the next version. */
+function Variants({ n, quest, list, chosen, onChoose, onDetails }: { n: number; quest: Quest; list: Submission[]; chosen?: string; onChoose: (id: string) => void; onDetails: (s: Submission) => void }) {
+  const done = list.filter((s) => s.status !== "PROCESSING").length;
   return (
     <section className="card">
-      <h2 className="mb-3 text-center text-lg">{quest.title}</h2>
-      <ErrorText>{subs.error}</ErrorText>
-      <div className="grid max-h-[520px] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3 lg:grid-cols-4">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <h2 className="text-lg">
+          {n}. {quest.title}
+        </h2>
+        <span className="text-muted text-xs font-semibold">{quest.role ? ROLE_NAME[quest.role] : "Video"}</span>
+        <div className="ml-auto w-40">
+          <Progress label="Checked" done={done} total={list.length} active={done < list.length} />
+        </div>
+      </div>
+      <div className="flex gap-3 overflow-x-auto pb-1">
         {list.map((s) => (
-          <div key={s.id} className={`bg-base overflow-hidden rounded-xl border ${s.id === usedId ? "border-ink" : "border-transparent"} ${s.status === "REJECTED" ? "opacity-55" : ""}`}>
-            <button className="block w-full" onClick={() => onPreview(s.id)} aria-label="Preview">
+          <div key={s.id} className={`w-28 shrink-0 overflow-hidden rounded-xl border-2 ${s.id === chosen ? "border-ink" : "border-transparent"} ${usable(s) ? "" : "opacity-50"}`}>
+            <button className="bg-base block w-full" aria-pressed={s.id === chosen} aria-label={`Use clip with score ${s.score ?? "none"}`} onClick={() => (usable(s) ? onChoose(s.id) : onDetails(s))}>
               <video src={`${api.videoUrl(s.id)}#t=1`} preload="metadata" muted playsInline className="aspect-[9/16] w-full object-cover" />
             </button>
-            <button className="flex w-full items-center justify-between gap-2 p-2 text-left text-xs" onClick={() => onDetails(s)}>
-              <span className="text-muted truncate">{people.data?.find((u) => u.id === s.attendeeId)?.name ?? "Attendee"}</span>
-              {s.status === "SCORED" ? (
-                <span className={`font-display text-lg font-extrabold ${s.brandSafe === false ? "text-amber" : ""}`}>{s.score}</span>
-              ) : (
-                <span className={s.status === "REJECTED" ? "text-bad" : "text-amber animate-pulse"}>
-                  {s.status === "REJECTED" ? "Rejected" : "Checking"}
-                </span>
-              )}
+            <button className="bg-base flex w-full items-center justify-between gap-1 px-2 py-1.5 text-xs font-semibold" onClick={() => onDetails(s)}>
+              <span className={usable(s) ? "" : s.status === "PROCESSING" ? "text-amber animate-pulse" : "text-bad"}>
+                {s.status === "PROCESSING" ? "Checking" : usable(s) ? `${s.score}` : "Rejected"}
+              </span>
+              <span className="text-muted">Details</span>
             </button>
           </div>
         ))}
+        {list.length === 0 && <p className="text-muted text-sm">No clips yet</p>}
       </div>
     </section>
   );
 }
 
-function Timeline({ cut, campaign, part, onPart }: { cut: Cut; campaign: Campaign; part: number; onPart: (i: number) => void }) {
-  const t = cut.timeline!;
+function Timeline({ timeline: t, campaign, part, onPart }: { timeline: CutTimeline; campaign: Campaign; part: number; onPart: (i: number) => void }) {
   const total = t.clips.reduce((sum, c) => sum + seconds(c), 0);
   const track = (label: string, children: React.ReactNode) => (
     <div className="grid grid-cols-[90px_1fr] items-center gap-3">
@@ -245,7 +322,7 @@ function Timeline({ cut, campaign, part, onPart }: { cut: Cut; campaign: Campaig
   );
 }
 
-function ClipDetails({ sub, quest, onClose, onUse, error }: { sub: Submission; quest: Quest; onClose: () => void; onUse?: () => void; error?: string }) {
+function ClipDetails({ sub, quest, onClose, onUse }: { sub: Submission; quest: Quest; onClose: () => void; onUse?: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const a = sub.analysis;
   const seek = (sec: number) => {
@@ -283,7 +360,6 @@ function ClipDetails({ sub, quest, onClose, onUse, error }: { sub: Submission; q
               </ul>
             </>
           )}
-          <ErrorText>{error}</ErrorText>
           {onUse && (
             <button className="btn w-full" onClick={onUse}>
               Use this clip

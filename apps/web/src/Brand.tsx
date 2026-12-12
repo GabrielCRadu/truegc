@@ -5,7 +5,7 @@ import { ErrorText, FileButton, useAction } from "./ui";
 
 // Fonts the render machine has without an uploaded file. Any other font needs
 // its file (see docs/handoff-campaigns-web.md), so it comes from "Upload font".
-const FONTS = ["Arial", "Georgia"];
+export const FONTS = ["Arial", "Georgia"];
 
 export function BrandAssets() {
   const kit = usePoll(api.brandKit, "brand-kit", 30_000);

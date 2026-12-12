@@ -217,3 +217,34 @@ CLAUDE.md for: music bed, FCPXML export, phone feed.
   and have `POST /submissions` refuse users without consent for the current
   version. The terms text needs a legal review before launch (open: minimum
   age, withdrawal of a used clip, people filmed in the background).
+
+## Control panel and agents (Dev B)
+
+- The dashboard is now a control panel: campaign list, five agent spheres and
+  the sidequests of the picked campaign. This goes past the design decisions
+  (no analytics or AI screens), by Dev B's choice.
+- The spheres are the five pipeline steps (quality, safety, criteria, ranking,
+  editor), not five separate AI agents. States come from submission and cut
+  statuses; quality, safety and criteria run as one job, so they move together.
+- A new campaign takes 1, 2, 3 or 4 sidequests. Two is hook + content:
+  publishing no longer requires a cta quest (changed in apps/api, tell Dev A).
+- Prompt: the "Avoid:" part of a quest now fails the criteria and sets
+  brandSafe false (before, a clip insulting the festival scored 92).
+
+## Control panel and Studio (Dev B)
+
+- Replaces the single panel above: Control panel is the organiser's overview
+  (numbers, campaigns, to do, videos); Studio is where the five steps work as
+  characters. "Replay" walks them through the real results of a campaign.
+- gemini-flash-lite times out on the 1080x1920 50 fps fixture clip (old and
+  new prompt alike); flash passes it. Run the demo with
+  GEMINI_MODEL=gemini-flash-latest.
+
+## Four agents (Dev B)
+
+- Safety and Criteria are now two Gemini calls per clip (before: one). A clip
+  Safety rejects is not sent to Criteria. Twice the Gemini quota per clip.
+- Editor: `buildTimeline` calls Claude (claude-opus-5-5) with
+  ANTHROPIC_API_KEY only. No key, refusal or bad answer fails the cut; there is
+  no fallback. AI_MODE=stub keeps the placeholder timeline (no model).
+- Campaign cuts are still built by the API without the Editor (Dev A).

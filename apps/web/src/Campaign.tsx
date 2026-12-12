@@ -138,7 +138,7 @@ function QuestCard({ quest, onEdit }: { quest: Quest; onEdit: () => void }) {
   );
 }
 
-const QUEST_FIELDS = [
+export const QUEST_FIELDS = [
   ["visible", "Must be visible"],
   ["said", "Must be said"],
   ["vibe", "Vibe"],

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./studio.css";
 
 @theme {
   --font-sans: "Instrument Sans", system-ui, sans-serif;
@@ -15,21 +16,14 @@
   --color-bad: var(--accent-2);
 }
 
-/* Version A (blue and orange) is the default, C (monochrome) is a choice. */
+/* The app is monochrome: colour belongs to the brand, inside its videos. */
 :root {
-  --poster-1: #1f3aff;
-  --poster-2: #ff7a1a;
-  --poster-3: #f4efe6;
-  --accent-1: #e3af35;
-  --accent-2: #ff6467;
-  color-scheme: dark;
-}
-:root[data-theme="mono"] {
   --poster-1: #303034;
   --poster-2: #a3a3a8;
   --poster-3: #f2f2f2;
   --accent-1: #d4d4d8;
   --accent-2: #8f8f99;
+  color-scheme: dark;
 }
 
 @layer base {
@@ -61,4 +55,17 @@
   .label {
     @apply text-muted flex flex-col gap-1.5 text-xs font-semibold;
   }
+}
+
+
+@keyframes progress-run {
+  from {
+    left: -33%;
+  }
+  to {
+    left: 100%;
+  }
+}
+.progress-run {
+  animation: progress-run 1.2s linear infinite;
 }
