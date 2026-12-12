@@ -91,3 +91,8 @@ Format: what we decided - why - what it costs if wrong.
 - Supabase Storage was slow from the dev machine on 2026-12-12 (about
   10-20 KB/s up and down, even with curl). A 30 MB phone clip would take
   minutes. Check the network before the demo; record at a low bitrate.
+- Chrome Headless Shell download fails on the dev machine (remotion.media
+  not resolvable): set REMOTION_BROWSER_EXECUTABLE to the installed Chrome.
+- Render speed on the dev laptop: about 5-6 s per second of output, so a
+  30 s cut takes 2.5-3 min. Output is BT.709 tv-range H.264 so phones play
+  it correctly.

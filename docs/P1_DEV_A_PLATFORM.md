@@ -52,11 +52,11 @@ Start every Claude Code session with:
    - [ ] Checkpoint 1 with Dev B: fixture clip -> SCORED via API
 
 4. **Renderer**
-   - [ ] Remotion composition "HookContentCta", 1080x1920, props = Timeline
-   - [ ] Each clip: object-fit cover (center crop), trimmed to start/end
-   - [ ] Brand: logo corner overlay, captions in brand font and color, final
+   - [x] Remotion composition "HookContentCta", 1080x1920, props = Timeline
+   - [x] Each clip: object-fit cover (center crop), trimmed to start/end
+   - [x] Brand: logo corner overlay, captions in brand font and color, final
          CTA card (3s) with ctaText and logo, simple fade transitions
-   - [ ] `renderCut(timeline) -> mp4 path` using @remotion/renderer locally,
+   - [x] `renderCut(timeline) -> mp4 path` using @remotion/renderer locally,
          then upload to renders bucket and save url
    - [ ] Fallback if stuck: ffmpeg concat + drawtext + logo overlay
 

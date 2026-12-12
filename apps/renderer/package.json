@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p .",
-    "studio": "remotion studio src/remotion/index.ts"
+    "studio": "remotion studio src/remotion/index.ts",
+    "render:sample": "tsx scripts/render-sample.ts"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.549",
