@@ -79,3 +79,15 @@ Format: what we decided - why - what it costs if wrong.
   DB in one transaction and rolls back. Run it before pushing a migration.
 - The Supabase integration only deployed once "Deploy to production" was on
   and a later push touched `apps/api/supabase/`.
+
+## API implementation notes (Dev A)
+
+- `pnpm --filter @truegc/api test` runs the whole flow (quest -> upload ->
+  scored -> cut -> approve, rejections, timeouts) in memory with a fake
+  renderer. Without SUPABASE_* keys (or with STORE=memory) the API runs on
+  an in-memory store and serves files from disk at /local-files/...
+- A clip that timed out stays REJECTED even if the AI call finishes later.
+- On start, cuts left in RENDERING are rendered again (same as clips).
+- Supabase Storage was slow from the dev machine on 2026-12-12 (about
+  10-20 KB/s up and down, even with curl). A 30 MB phone clip would take
+  minutes. Check the network before the demo; record at a low bitrate.

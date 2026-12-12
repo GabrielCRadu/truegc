@@ -36,17 +36,17 @@ Start every Claude Code session with:
    - [x] Seed script: 1 organiser, 2 quests, fixture clips uploaded
 
 2. **API**
-   - [ ] `POST /quests` (calls questToCriteria, saves criteria),
+   - [x] `POST /quests` (calls questToCriteria, saves criteria),
          `GET /quests`, `GET /quests/:id`, `PUT /quests/:id/brand`
-   - [ ] `POST /submissions` -> signed upload URL; `POST /submissions/:id/done`
+   - [x] `POST /submissions` -> signed upload URL; `POST /submissions/:id/done`
          -> starts processing
-   - [ ] `GET /quests/:id/submissions` (sorted by score), `GET /submissions/:id`
-   - [ ] `POST /quests/:id/cuts` -> rank + build timeline + render;
+   - [x] `GET /quests/:id/submissions` (sorted by score), `GET /submissions/:id`
+   - [x] `POST /quests/:id/cuts` -> rank + build timeline + render;
          `GET /cuts/:id`; `POST /cuts/:id/approve`
-   - [ ] CORS on, JSON errors, no auth (organiser id in header for demo)
+   - [x] CORS on, JSON errors, no auth (organiser id in header for demo)
 
 3. **Job runner**
-   - [ ] In-process: on `done`, set PROCESSING, call analyzeClip, save
+   - [x] In-process: on `done`, set PROCESSING, call analyzeClip, save
          Analysis, set SCORED or REJECTED. Max 2 jobs in parallel. On error
          set REJECTED with reason "processing error"
    - [ ] Checkpoint 1 with Dev B: fixture clip -> SCORED via API
