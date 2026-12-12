@@ -266,6 +266,20 @@ export function createSupabaseStore(db: SupabaseClient): Store {
       return toCampaign(r);
     },
 
+    async getTerms(lang) {
+      const r = must(
+        await db
+          .from("terms")
+          .select("version, lang, title, agree, points")
+          .eq("lang", lang)
+          .order("published_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        "terms",
+      );
+      return r ?? null;
+    },
+
     async getBrandKit(organiserId) {
       const k = must(await db.from("brand_kits").select().eq("organiser_id", organiserId).maybeSingle(), "brand kit");
       if (!k) return null;

@@ -14,20 +14,9 @@ const ro = {
   tabs: { feed: "Feed", quests: "Provocări", profile: "Profil" },
   common: { retry: "Încearcă din nou", cancel: "Anulează", close: "Închide", network: "Nu ne putem conecta. Verifică internetul și încearcă din nou." },
   welcome: {
-    termsTitle: "Clipurile tale, imaginea ta",
-    agree: "Sunt de acord ca filmările mele, inclusiv imaginea și vocea mea, să fie folosite ca material de marketing.",
     continue: "Intră în aplicație",
     busy: "Un moment…",
     noAttendees: "Nu ne putem conecta. Încearcă din nou.",
-  },
-  terms: {
-    points: [
-      "Festivalul, artiștii și sponsorii pot folosi clipurile trimise ca material de marketing: editate, montate cu alte clipuri și publicate online, în reclame și pe ecrane.",
-      "Asta include imaginea și vocea ta, precum și a oricui apare în clip.",
-      "Filmează doar oameni care sunt de acord. Nu filma copii fără acordul părinților.",
-      "Nu primești bani pentru clipurile folosite. Un clip poate fi respins sau scos oricând.",
-      "Ne poți cere oricând să nu mai folosim un clip trimis de tine.",
-    ],
   },
   feed: {
     title: "Feed",
@@ -43,9 +32,7 @@ const ro = {
     seconds: "30 s",
     duration: "30 de secunde",
     open: "Deschide provocarea",
-    whatToDo: "Ce ai de făcut",
     film: "Filmează",
-    step: { show: "Filmează", say: "Spune", vibe: "Atmosferă", avoid: "Evită" },
   },
   camera: {
     permissionTitle: "Ai nevoie de cameră și microfon",
@@ -97,20 +84,9 @@ const en: Strings = {
   tabs: { feed: "Feed", quests: "Quests", profile: "Profile" },
   common: { retry: "Try again", cancel: "Cancel", close: "Close", network: "Cannot connect. Check your connection and try again." },
   welcome: {
-    termsTitle: "Your clips, your image",
-    agree: "I agree that my clips, including my image and voice, can be used as marketing material.",
     continue: "Enter the app",
     busy: "One moment…",
     noAttendees: "There are no attendees on the server.",
-  },
-  terms: {
-    points: [
-      "The festival, its artists and sponsors can use the clips you send as marketing material: edited, cut together with other clips, and published online, in ads and on screens.",
-      "This includes your image and voice, and those of anyone in the clip.",
-      "Only film people who agree. Do not film children without their parents' consent.",
-      "You are not paid for clips that are used. A clip can be rejected or removed at any time.",
-      "You can ask us at any time to stop using a clip you sent.",
-    ],
   },
   feed: {
     title: "Feed",
@@ -126,9 +102,7 @@ const en: Strings = {
     seconds: "30 s",
     duration: "30 seconds",
     open: "Open quest",
-    whatToDo: "What to do",
     film: "Film",
-    step: { show: "Show", say: "Say", vibe: "Vibe", avoid: "Avoid" },
   },
   camera: {
     permissionTitle: "Camera and microphone needed",
@@ -176,38 +150,16 @@ const en: Strings = {
 
 export const t: Strings = LANG === "ro" ? ro : en;
 
-export type QuestText = {
-  description: string;
-  visible?: string | null;
-  said?: string | null;
-  vibe?: string | null;
-  avoid?: string | null;
-};
-
-export type StepKind = "show" | "say" | "vibe" | "avoid";
-export type QuestStep = { kind: StepKind; label: string; text: string };
+type QuestText = { description: string; visible?: string | null; said?: string | null };
 
 const clean = (x: string) => x.trim().replace(/[.!]+$/, "");
-const quote = (x: string) => (LANG === "ro" ? `„${x}”` : `"${x}"`);
 
-/** What a quest asks for, one line per field. Empty if the quest has only free text. */
-export function questSteps(q: QuestText): QuestStep[] {
-  const out: QuestStep[] = [];
-  const add = (kind: StepKind, v?: string | null, wrap = (x: string) => x) => {
-    if (v?.trim()) out.push({ kind, label: t.quests.step[kind], text: wrap(clean(v)) });
-  };
-  add("show", q.visible);
-  add("say", q.said, quote);
-  add("vibe", q.vibe);
-  add("avoid", q.avoid);
-  return out;
-}
-
-/** Plain summary, for screen readers. */
-export function questSummary(q: QuestText): string {
-  const steps = questSteps(q);
-  if (!steps.length) return q.description;
-  return steps.map((s) => `${s.label}: ${s.text}.`).join(" ");
+/** The one prompt an attendee sees: what to film (and say), from the quest fields. */
+export function questPrompt(q: QuestText): string {
+  const parts: string[] = [];
+  if (q.visible?.trim()) parts.push(LANG === "ro" ? `Filmează ${clean(q.visible)}.` : `Film ${clean(q.visible)}.`);
+  if (q.said?.trim()) parts.push(LANG === "ro" ? `Spune „${clean(q.said)}”.` : `Say "${clean(q.said)}".`);
+  return parts.length ? parts.join(" ") : q.description;
 }
 
 /** Reject reason from the pipeline ("quality: ...", "safety: ...") in the app language. */

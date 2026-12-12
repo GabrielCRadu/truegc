@@ -379,3 +379,13 @@ export const SwapPartInput = z.object({
   endSec: z.number().optional(),
 });
 export type SwapPartBody = z.input<typeof SwapPartInput>;
+
+// Image-use terms shown by the attendee app (GET /terms?lang=ro)
+export const Terms = z.object({
+  version: z.string(),
+  lang: z.string(),
+  title: z.string(),
+  agree: z.string(), // checkbox label
+  points: z.array(z.string()),
+});
+export type Terms = z.infer<typeof Terms>;

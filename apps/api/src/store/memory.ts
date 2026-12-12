@@ -8,6 +8,7 @@ import type {
   Quest,
   Submission,
   SubmissionStatus,
+  Terms,
   User,
   UserRole,
 } from "@truegc/contracts";
@@ -146,6 +147,12 @@ export function createMemoryStore(): Store {
       if (!c) throw notFound("campaign");
       Object.assign(c, clone(patch));
       return assemble(c);
+    },
+
+    async getTerms(lang) {
+      // Placeholder for tests and keyless runs; the real text is in the database.
+      const t: Terms = { version: "test", lang, title: "Terms", agree: "I agree", points: ["Test terms."] };
+      return lang === "ro" || lang === "en" ? t : null;
     },
 
     async getBrandKit(organiserId) {

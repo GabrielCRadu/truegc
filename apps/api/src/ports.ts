@@ -19,6 +19,7 @@ import type {
   Quest,
   Submission,
   SubmissionStatus,
+  Terms,
   Timeline,
   User,
   UserRole,
@@ -129,6 +130,9 @@ export interface Store {
   /** Newest first. */
   listCampaigns(q?: CampaignQuery): Promise<Campaign[]>;
   updateCampaign(id: string, patch: CampaignPatch): Promise<Campaign>;
+
+  /** Latest published image-use terms in that language. */
+  getTerms(lang: string): Promise<Terms | null>;
 
   /** null when the organiser never saved one. */
   getBrandKit(organiserId: string): Promise<BrandKit | null>;

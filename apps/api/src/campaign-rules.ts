@@ -58,7 +58,6 @@ export function criteriaFromFields(f: QuestFieldValues): Criterion[] {
   const out: Criterion[] = [];
   if (clean(f.visible)) out.push({ id: `c${out.length + 1}`, type: "visual", description: `Shows ${clean(f.visible)}` });
   if (clean(f.said)) out.push({ id: `c${out.length + 1}`, type: "phrase", description: `Says "${clean(f.said)}" out loud` });
-  if (clean(f.vibe)) out.push({ id: `c${out.length + 1}`, type: "action", description: `Vibe: ${clean(f.vibe)}` });
   if (out.length === 0) out.push({ id: "c1", type: "visual", description: `Shows ${clean(f.title)}` });
   return out;
 }
@@ -70,10 +69,9 @@ export function criteriaFromFields(f: QuestFieldValues): Criterion[] {
 export function questDescription(f: QuestFieldValues): string {
   const sentence = (x: string) => x.charAt(0).toUpperCase() + x.slice(1).replace(/[.!?]+$/, "") + ".";
   const parts = [
-    clean(f.visible) && sentence(`show ${clean(f.visible)}`),
-    clean(f.said) && `Say "${clean(f.said)}".`,
-    clean(f.vibe) && sentence(`keep it ${clean(f.vibe)}`),
-    clean(f.avoid) && sentence(`no ${clean(f.avoid)}`),
+    clean(f.visible) && sentence(`filmează ${clean(f.visible)}`),
+    clean(f.said) && `Spune „${clean(f.said)}”.`,
+    clean(f.avoid) && sentence(`evită ${clean(f.avoid)}`),
   ].filter(Boolean);
   return parts.length ? parts.join(" ") : clean(f.title);
 }

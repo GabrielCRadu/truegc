@@ -5,6 +5,7 @@ import type {
   Profile,
   Quest,
   Submission,
+  Terms,
   User,
 } from "./types";
 
@@ -31,6 +32,7 @@ export const api = {
   attendees: () => request<User[]>("/users?role=attendee"),
   campaigns: () => request<Campaign[]>("/campaigns?stage=FILMING&published=1"),
   quest: (id: string) => request<Quest>(`/quests/${id}`),
+  terms: (lang: string) => request<Terms>(`/terms?lang=${lang}`),
   feed: () => request<FeedItem[]>("/feed"),
   profile: (userId: string) => request<Profile>(`/users/${userId}/profile`),
   submission: (id: string) => request<Submission>(`/submissions/${id}`),

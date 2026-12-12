@@ -7,6 +7,7 @@ export type {
   Quest,
   QuestRole,
   Submission,
+  Terms,
   User,
   CreateSubmissionResponse,
 } from "@truegc/contracts";

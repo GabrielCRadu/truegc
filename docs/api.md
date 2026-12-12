@@ -147,3 +147,10 @@ for a download link.
 - `GET /cuts/:id/export/resolve.zip` - `<name>.fcpxml` (FCPXML 1.10, 1080x1920 30 fps, media paths relative to the zip root), `clips/`, `music/` (if set), `captions.srt`, README. DaVinci Resolve: File > Import > Timeline.
 
 Both are streamed downloads (`content-disposition: attachment`). Use them as plain links in the web app.
+
+## Terms
+
+`GET /terms?lang=ro` returns the latest image-use terms
+`{ version, lang, title, agree, points[] }` (contract `Terms`, new, additive).
+The text lives in the `terms` table: publish a change as a new `version` in a
+new migration and attendees are asked to agree again.

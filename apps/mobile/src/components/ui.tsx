@@ -12,7 +12,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { t, type StepKind } from "../i18n";
+import { t } from "../i18n";
 import { useReducedMotion } from "../motion";
 import { colors, RADIUS, TOUCH, type } from "../theme";
 
@@ -75,8 +75,6 @@ export function Badge({ name, color, fg = colors.text, size = 40 }: { name: Icon
     </View>
   );
 }
-
-export const STEP_ICON: Record<StepKind, IconName> = { show: "eye", say: "mic", vibe: "zap", avoid: "slash" };
 
 /** Bottom sheet for quest details, uploading and rejected clips. */
 export function Sheet({ visible, onClose, children }: { visible: boolean; onClose?: () => void; children: ReactNode }) {

@@ -96,6 +96,14 @@ export function createApp(deps: AppDeps) {
 
   app.get("/health", (c) => c.json({ ok: true, store: store.kind }));
 
+  // ---------- Terms ----------
+
+  app.get("/terms", async (c) => {
+    const terms = await store.getTerms(c.req.query("lang") ?? "ro");
+    if (!terms) throw notFound("terms");
+    return c.json(terms);
+  });
+
   // ---------- Users ----------
 
   app.get("/users", async (c) => {

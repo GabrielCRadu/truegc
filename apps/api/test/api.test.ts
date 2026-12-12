@@ -369,3 +369,11 @@ test("campaign: single video has one quest and a single template", async () => {
   assert.equal(draft.timeline!.template, "single");
   assert.equal(draft.timeline!.clips.length, 1);
 });
+
+test("terms: served per language, 404 for an unknown one", async () => {
+  const { call } = await setup();
+  const ok = await call<{ version: string; points: string[] }>("GET", "/terms?lang=ro");
+  assert.equal(ok.status, 200);
+  assert.ok(ok.body.version && ok.body.points.length > 0);
+  assert.equal((await call("GET", "/terms?lang=xx")).status, 404);
+});

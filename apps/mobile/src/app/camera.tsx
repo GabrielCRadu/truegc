@@ -8,8 +8,8 @@ import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-nati
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getQuest } from "../api";
 import { setClip } from "../clip";
-import { Badge, Button, H, P, STEP_ICON, type IconName } from "../components/ui";
-import { questSteps, t } from "../i18n";
+import { Badge, Button, H, type IconName } from "../components/ui";
+import { questPrompt, t } from "../i18n";
 import { colors, TOUCH, type } from "../theme";
 import type { Quest } from "../types";
 
@@ -117,7 +117,6 @@ export default function Camera() {
   const canStop = elapsed >= MIN_SEC;
   const secs = Math.floor(elapsed);
   const left = MAX_SEC - secs;
-  const steps = quest ? questSteps(quest) : [];
 
   return (
     <View style={s.root}>
@@ -162,19 +161,7 @@ export default function Camera() {
           {quest && !recording && (
             <View style={s.panel}>
               <Text style={[type.headline, { color: W }]} numberOfLines={1}>{quest.title}</Text>
-              {steps.length > 0 ? (
-                steps.map((st) => (
-                  <View key={st.kind} style={s.step}>
-                    <Feather name={STEP_ICON[st.kind]} size={16} color={st.kind === "avoid" ? "#C8C8CC" : W} style={{ marginTop: 2 }} />
-                    <Text style={s.stepText} numberOfLines={2}>
-                      <Text style={{ fontFamily: "InstrumentSans_600SemiBold" }}>{st.label}{st.kind === "vibe" ? ":" : ""} </Text>
-                      {st.text}
-                    </Text>
-                  </View>
-                ))
-              ) : (
-                <Text style={s.stepText} numberOfLines={3}>{quest.description}</Text>
-              )}
+              <Text style={s.stepText} numberOfLines={4}>{questPrompt(quest)}</Text>
             </View>
           )}
           <View style={{ alignItems: "center", gap: 8 }}>
@@ -225,8 +212,7 @@ const s = StyleSheet.create({
   recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#000" },
   icon: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" },
   panel: { backgroundColor: "rgba(0,0,0,0.72)", borderRadius: 18, padding: 14, gap: 8 },
-  step: { flexDirection: "row", gap: 10 },
-  stepText: { ...type.body, fontSize: 15, lineHeight: 21, color: W, flex: 1 },
+  stepText: { ...type.body, fontSize: 15, lineHeight: 21, color: W },
   recOuter: { width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: W, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" },
   recInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: W },
   recStop: { width: 30, height: 30, borderRadius: 6, backgroundColor: W },

@@ -2,7 +2,7 @@
 // length, a tear line, then the title and what to do. Colour = the brand.
 import Feather from "@expo/vector-icons/Feather";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { questSteps, questSummary, t } from "../i18n";
+import { questPrompt, t } from "../i18n";
 import { colors, RADIUS, ticketColors, type } from "../theme";
 import type { Quest } from "../types";
 import type { IconName } from "./ui";
@@ -18,12 +18,11 @@ const NOTCH = 22;
 
 export function Ticket({ quest, onPress }: { quest: Quest; onPress: () => void }) {
   const c = ticketColors(quest.brand?.primaryColor);
-  const steps = questSteps(quest);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${quest.title}. ${t.quests.duration}. ${questSummary(quest)}`}
+      accessibilityLabel={`${quest.title}. ${t.quests.duration}. ${questPrompt(quest)}`}
       accessibilityHint={t.quests.open}
       style={({ pressed }) => [s.ticket, { backgroundColor: c.bg }, pressed && { backgroundColor: colors.raised }, pressed && { transform: [{ scale: 0.98 }] }]}
     >
@@ -44,18 +43,9 @@ export function Ticket({ quest, onPress }: { quest: Quest; onPress: () => void }
         <Text style={[type.headline, { color: c.fg }]} numberOfLines={2}>
           {quest.title}
         </Text>
-        {steps.length > 0 ? (
-          steps.slice(0, 2).map((st) => (
-            <Text key={st.kind} style={[s.line, { color: c.fg }]} numberOfLines={1}>
-              <Text style={s.lineLabel}>{st.label}{st.kind === "vibe" ? ":" : ""} </Text>
-              {st.text}
-            </Text>
-          ))
-        ) : (
-          <Text style={[s.line, { color: c.fg }]} numberOfLines={2}>
-            {quest.description}
-          </Text>
-        )}
+        <Text style={[s.line, { color: c.fg }]} numberOfLines={3}>
+          {questPrompt(quest)}
+        </Text>
       </View>
       <Feather name="chevron-right" size={22} color={c.fg} style={{ alignSelf: "center", marginRight: 12 }} />
     </Pressable>
@@ -71,5 +61,4 @@ const s = StyleSheet.create({
   notch: { position: "absolute", left: STUB + 1 - NOTCH / 2, width: NOTCH, height: NOTCH, borderRadius: NOTCH / 2, backgroundColor: colors.bg },
   main: { flex: 1, paddingVertical: 16, paddingLeft: 16, paddingRight: 8, gap: 6, justifyContent: "center" },
   line: { ...type.body, fontSize: 15, lineHeight: 20, opacity: 0.85 },
-  lineLabel: { fontFamily: "InstrumentSans_600SemiBold", opacity: 1 },
 });

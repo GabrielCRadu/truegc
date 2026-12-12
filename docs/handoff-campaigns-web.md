@@ -47,3 +47,14 @@ The phone app is in Romanian and shows the quest fields (`title`, `visible`,
 `said`, `vibe`, `avoid`) exactly as typed. Please ask the organiser to write
 them in Romanian (hint or placeholder in the quest form), otherwise the screen
 mixes two languages.
+
+## Vibe is no longer used
+
+Attendees now see one prompt: what to film (`visible`) and say (`said`).
+`vibe` is not shown, not scored and not in the description any more. Please
+remove the field from the quest form, and word the `visible` field as "what to
+film and where".
+
+## Contracts
+
+New `Terms` schema (additive): `GET /terms?lang=ro`.
