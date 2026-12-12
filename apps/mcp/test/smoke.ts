@@ -52,7 +52,19 @@ try {
   console.log("tools:", names.join(", "));
   check(
     JSON.stringify(names) ===
-      JSON.stringify(["approve_cut", "build_cut", "create_quest", "get_cut", "get_top_clips", "list_quests"]),
+      JSON.stringify([
+        "approve_cut",
+        "build_campaign_cut",
+        "build_cut",
+        "create_campaign",
+        "create_quest",
+        "get_cut",
+        "get_top_clips",
+        "list_campaigns",
+        "list_quests",
+        "render_cut",
+        "swap_clip",
+      ]),
     "tool list",
   );
 
@@ -135,6 +147,33 @@ try {
     check(textOf(r).includes("cutId must be a cut id (uuid)"), `${name} rejects non-uuid cutId`);
   }
   check(mock.requests() === before, "no API call for non-uuid ids");
+
+  // Campaigns: create + publish, draft cut, swap, render, export links.
+  const camp = jsonOf(
+    await call("create_campaign", {
+      name: "Main stage",
+      type: "multi",
+      quests: [
+        { title: "Scream", role: "hook", said: "Lets go" },
+        { title: "Dance", role: "content" },
+        { title: "Wave", role: "cta" },
+      ],
+    }),
+  );
+  check(camp.stage === "FILMING" && camp.quests.length === 3, "create_campaign publishes");
+  check(jsonOf(await call("list_campaigns", {})).length === 1, "list_campaigns");
+  const draftR = await call("build_campaign_cut", { campaignId: camp.id });
+  const draft = jsonOf(draftR);
+  check(draft.status === "DRAFT" && draft.timeline.clips.length === 3, "draft cut has 3 parts");
+  const pick = top.topClips[1].submissionId;
+  const swapped = jsonOf(await call("swap_clip", { cutId: draft.id, partIndex: 1, submissionId: pick }));
+  check(swapped.timeline.clips[1].submissionId === pick, "swap_clip");
+  check(jsonOf(await call("render_cut", { cutId: draft.id })).status === "RENDERING", "render_cut");
+  await new Promise((r) => setTimeout(r, 2500));
+  const doneR = await call("get_cut", { cutId: draft.id });
+  check(jsonOf(doneR).status === "READY", "campaign cut ready");
+  check(textOf(doneR).includes(`${PUBLIC}/cuts/${draft.id}/export/resolve.zip`), "export links");
+  check(textOf(await call("build_campaign_cut", { campaignId: "x" }, true)).includes("uuid"), "campaignId check");
 
   // Request timeout gives a clear message.
   const slowApi = createApi(mock.url, { timeoutMs: 1000 });

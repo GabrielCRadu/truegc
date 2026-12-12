@@ -44,6 +44,8 @@ export function startMockApi(port = 0, renderMs = 2000) {
   const quests = new Map<string, Quest>();
   const submissions = new Map<string, Submission>();
   const cuts = new Map<string, Cut>();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const campaigns = new Map<string, any>();
 
   const q: Quest = Quest.parse({
     id: DEMO_QUEST_ID,
@@ -179,6 +181,74 @@ export function startMockApi(port = 0, renderMs = 2000) {
           }, renderMs);
           return send(res, 202, cut);
         }
+      }
+
+      // ---------- campaigns (just enough for the MCP campaign tools) ----------
+      if (parts[0] === "campaigns") {
+        if (parts.length === 1 && m === "GET") return send(res, 200, [...campaigns.values()].reverse());
+        if (parts.length === 1 && m === "POST") {
+          const body = await readBody(req);
+          const c = { id: newId(), organiserId: ORGANISER, name: body.name, type: body.type, coverUrl: null,
+            stage: "DRAFT", settings: {}, quests: [] as Quest[], createdAt: now() };
+          campaigns.set(c.id, c);
+          return send(res, 201, c);
+        }
+        const c = campaigns.get(parts[1] ?? "");
+        if (!c) return send(res, 404, { error: "campaign not found" });
+        if (parts.length === 2 && m === "GET") return send(res, 200, c);
+        if (parts[2] === "quests" && m === "POST") {
+          const body = await readBody(req);
+          if (c.type === "multi" && !body.role) return send(res, 400, { error: "multi-cut quests need a role" });
+          const quest: Quest = { id: newId(), organiserId: ORGANISER, title: body.title, description: body.title,
+            criteria: [{ id: "c1", type: "visual", description: body.visible ?? body.title }], brand: null,
+            createdAt: now(), campaignId: c.id, role: body.role ?? null, status: "DRAFT" };
+          c.quests.push(quest);
+          return send(res, 201, quest);
+        }
+        if (parts[2] === "publish" && m === "POST") {
+          c.quests = c.quests.map((q: Quest) => ({ ...q, status: "PUBLISHED" as const }));
+          c.stage = "FILMING";
+          return send(res, 200, c);
+        }
+        if (parts[2] === "cuts" && m === "POST") {
+          const best = [...submissions.values()].filter((s) => s.status === "SCORED");
+          const roles = c.type === "single" ? (["hook"] as const) : (["hook", "content", "cta"] as const);
+          const cut = Cut.parse({
+            id: newId(), questId: c.quests[0]?.id ?? DEMO_QUEST_ID, campaignId: c.id, status: "DRAFT",
+            videoUrl: null, error: null, createdAt: now(),
+            timeline: {
+              questId: c.quests[0]?.id ?? DEMO_QUEST_ID, campaignId: c.id,
+              template: c.type === "single" ? "single" : "hook-content-cta",
+              clips: roles.map((role, i) => ({ submissionId: best[i % best.length]!.id, url: "http://mock/x.mp4",
+                startSec: 1, endSec: 4, role, questId: c.quests[i]?.id })),
+              captions: [], brand: { primaryColor: "#111111", accentColor: "#ff3366", font: "Inter", ctaText: "Go" },
+            },
+          });
+          cuts.set(cut.id, cut);
+          return send(res, 201, cut);
+        }
+      }
+
+      if (parts[0] === "cuts" && parts[2] === "parts" && m === "PUT") {
+        const cut = cuts.get(parts[1] ?? "");
+        if (!cut?.timeline) return send(res, 404, { error: "cut not found" });
+        const i = Number(parts[3]);
+        if (!(i >= 0 && i < cut.timeline.clips.length)) return send(res, 404, { error: "part not found" });
+        const body = await readBody(req);
+        cut.timeline.clips[i] = { ...cut.timeline.clips[i]!, submissionId: body.submissionId };
+        cut.status = "DRAFT";
+        return send(res, 200, cut);
+      }
+
+      if (parts[0] === "cuts" && parts[2] === "render" && m === "POST") {
+        const cut = cuts.get(parts[1] ?? "");
+        if (!cut) return send(res, 404, { error: "cut not found" });
+        cut.status = "RENDERING";
+        setTimeout(() => {
+          cut.status = "READY";
+          cut.videoUrl = `http://mock/renders/${cut.id}.mp4`;
+        }, renderMs);
+        return send(res, 202, cut);
       }
 
       if (parts[0] === "cuts" && parts.length === 2 && m === "GET") {

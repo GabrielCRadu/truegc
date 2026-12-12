@@ -1,5 +1,8 @@
 import type {
   Brand,
+  Campaign,
+  CreateCampaignBody,
+  QuestFieldsBody,
   CreateQuestInput,
   Cut,
   Quest,
@@ -100,10 +103,22 @@ export function createApi(baseUrl: string, opts: ApiOptions = {}) {
     getCut: (cutId: string) => request<Cut>("GET", `/cuts/${encodeURIComponent(cutId)}`),
     approveCut: (cutId: string) =>
       request<Cut>("POST", `/cuts/${encodeURIComponent(cutId)}/approve`),
+    listCampaigns: () => request<Campaign[]>("GET", "/campaigns"),
+    getCampaign: (id: string) => request<Campaign>("GET", `/campaigns/${encodeURIComponent(id)}`),
+    createCampaign: (input: CreateCampaignBody) => request<Campaign>("POST", "/campaigns", input),
+    addCampaignQuest: (campaignId: string, input: QuestFieldsBody) =>
+      request<Quest>("POST", `/campaigns/${encodeURIComponent(campaignId)}/quests`, input),
+    publishCampaign: (id: string) => request<Campaign>("POST", `/campaigns/${encodeURIComponent(id)}/publish`),
+    createCampaignCut: (id: string) => request<Cut>("POST", `/campaigns/${encodeURIComponent(id)}/cuts`),
+    swapPart: (cutId: string, index: number, submissionId: string) =>
+      request<Cut>("PUT", `/cuts/${encodeURIComponent(cutId)}/parts/${index}`, { submissionId }),
+    renderCut: (cutId: string) => request<Cut>("POST", `/cuts/${encodeURIComponent(cutId)}/render`),
+    exportUrl: (cutId: string, kind: "raw.zip" | "resolve.zip") =>
+      `${publicBase}/cuts/${encodeURIComponent(cutId)}/export/${kind}`,
     // Link for the user, so it uses the public base url.
     videoUrl: (submissionId: string) =>
       `${publicBase}/submissions/${encodeURIComponent(submissionId)}/video`,
   };
 }
 
-export type { Brand, Cut, Quest, Submission };
+export type { Brand, Campaign, Cut, Quest, Submission };

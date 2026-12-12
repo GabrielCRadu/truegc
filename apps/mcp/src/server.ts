@@ -5,7 +5,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { Brand } from "@truegc/contracts";
 import { z } from "zod";
-import { createApi, type Api, type Cut, type Quest } from "./api.ts";
+import { createApi, type Api, type Campaign, type Cut, type Quest } from "./api.ts";
 
 export type McpOptions = {
   apiBaseUrl: string;
@@ -85,13 +85,16 @@ function cutView(cut: Cut) {
   return {
     id: cut.id,
     questId: cut.questId,
+    campaignId: cut.campaignId ?? null,
     status: cut.status,
     videoUrl: cut.videoUrl,
     error: cut.error,
     createdAt: cut.createdAt,
     timeline: t && {
       template: t.template,
-      clips: t.clips.map((c) => ({
+      clips: t.clips.map((c, index) => ({
+        index,
+        questId: c.questId ?? null,
         submissionId: c.submissionId,
         role: c.role,
         startSec: c.startSec,
@@ -103,16 +106,21 @@ function cutView(cut: Cut) {
   };
 }
 
-function cutSummary(cut: Cut, note?: string) {
-  const lines = [`Cut ${cut.id} for quest ${cut.questId}: ${cut.status}.`];
+function cutSummary(cut: Cut, note?: string, api?: Api) {
+  const owner = cut.campaignId ? `campaign ${cut.campaignId}` : `quest ${cut.questId}`;
+  const lines = [`Cut ${cut.id} for ${owner}: ${cut.status}.`];
   if (note) lines.push(note);
   if (cut.videoUrl) lines.push(`Video: ${cut.videoUrl}`);
+  if (api && cut.timeline && (cut.status === "READY" || cut.status === "APPROVED")) {
+    lines.push(`Raw clips zip: ${api.exportUrl(cut.id, "raw.zip")}`);
+    lines.push(`DaVinci Resolve project zip: ${api.exportUrl(cut.id, "resolve.zip")}`);
+  }
   if (cut.error) lines.push(`Error: ${cut.error}`);
   const t = cut.timeline;
   if (t) {
     lines.push("Clips:");
-    for (const c of t.clips) {
-      lines.push(`  - ${c.role}: submission ${c.submissionId}, ${c.startSec}s-${c.endSec}s`);
+    for (const [i, c] of t.clips.entries()) {
+      lines.push(`  ${i}. ${c.role}: submission ${c.submissionId}, ${c.startSec}s-${c.endSec}s`);
     }
     if (t.captions.length) {
       lines.push("Captions:");
@@ -120,6 +128,24 @@ function cutSummary(cut: Cut, note?: string) {
     }
   }
   return lines.join("\n");
+}
+
+function campaignView(c: Campaign) {
+  return {
+    id: c.id,
+    name: c.name,
+    type: c.type,
+    stage: c.stage,
+    quests: c.quests.map((q) => ({ id: q.id, title: q.title, role: q.role ?? null, status: q.status ?? null })),
+    createdAt: c.createdAt,
+  };
+}
+
+function campaignLine(c: Campaign) {
+  const qs = c.quests
+    .map((q) => `    - ${q.role ?? "quest"}: ${q.title} (id ${q.id}, ${q.status ?? "PUBLISHED"})`)
+    .join("\n");
+  return `- ${c.name} (id ${c.id}), ${c.type}, ${c.stage}\n${qs || "    (no quests)"}`;
 }
 
 // ---------- MCP server ----------
@@ -290,7 +316,7 @@ export function createMcpServer(opts: McpOptions): McpServer {
         let cut = await api.createCut(questId);
         if (!wait || cut.status !== "RENDERING") {
           const note = cut.status === "RENDERING" ? `Rendering started. ${checkLater(cut.id)}` : undefined;
-          return ok(cutSummary(cut, note), cutView(cut));
+          return ok(cutSummary(cut, note, api), cutView(cut));
         }
         const progressToken = extra._meta?.progressToken;
         const started = Date.now();
@@ -324,7 +350,7 @@ export function createMcpServer(opts: McpOptions): McpServer {
           notes.push(`Still rendering after ${Math.round((Date.now() - started) / 1000)}s. ${checkLater(cut.id)}`);
         }
         if (lastError) notes.push(`Last status check failed (status shown is the last known one): ${lastError}`);
-        return ok(cutSummary(cut, notes.join("\n") || undefined), cutView(cut));
+        return ok(cutSummary(cut, notes.join("\n") || undefined, api), cutView(cut));
       }),
   );
 
@@ -347,7 +373,7 @@ export function createMcpServer(opts: McpOptions): McpServer {
         if (bad) return bad;
         const cut = await api.getCut(cutId);
         const note = cut.status === "RENDERING" ? checkLater(cut.id) : undefined;
-        return ok(cutSummary(cut, note), cutView(cut));
+        return ok(cutSummary(cut, note, api), cutView(cut));
       }),
   );
 
@@ -368,7 +394,128 @@ export function createMcpServer(opts: McpOptions): McpServer {
         const bad = invalidCutId(cutId);
         if (bad) return bad;
         const cut = await api.approveCut(cutId);
-        return ok(cutSummary(cut, "Cut approved."), cutView(cut));
+        return ok(cutSummary(cut, "Cut approved.", api), cutView(cut));
+      }),
+  );
+
+  // ---------- campaigns ----------
+
+  const invalidId = (id: string, what: string, hint: string) =>
+    UUID_RE.test(id) ? null : fail(new Error(`${what} must be a ${what.replace("Id", "")} id (uuid); ${hint}`));
+
+  server.registerTool(
+    "list_campaigns",
+    {
+      title: "List campaigns",
+      description:
+        "List the organiser's campaigns with their stage (DRAFT, FILMING, READY), type (single video or " +
+        "multi-cut hook / content / cta) and their quests with ids. Use get_top_clips with a quest id to see " +
+        "its clips, build_campaign_cut to assemble the video.",
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      safe(async () => {
+        const list = await api.listCampaigns();
+        const summary = list.length
+          ? `${list.length} campaign(s):\n${list.map(campaignLine).join("\n")}`
+          : "No campaigns yet. Use create_campaign to make one.";
+        return ok(summary, list.map(campaignView));
+      }),
+  );
+
+  const questFields = z.object({
+    title: z.string().min(1).describe("Short quest title shown to attendees"),
+    role: z
+      .enum(["hook", "content", "cta"])
+      .optional()
+      .describe("Multi-cut only: hook (opening), content (any number), cta (closing). One hook and one cta."),
+    visible: z.string().optional().describe("What must be visible in the clip"),
+    said: z.string().optional().describe("What must be said out loud"),
+    vibe: z.string().optional().describe("The mood or energy"),
+    avoid: z.string().optional().describe("What must not appear"),
+  });
+
+  server.registerTool(
+    "create_campaign",
+    {
+      title: "Create campaign",
+      description:
+        "Create a campaign with its quests and (by default) publish it so attendees can film. type 'single' = " +
+        "one quest, the best clip becomes the video with logo, captions and song. type 'multi' = one hook " +
+        "quest, one or more content quests, one cta quest; one clip of each is cut together. Criteria come " +
+        "from the visible / said / vibe fields. Song, logo and colours come from the organiser's brand kit.",
+      inputSchema: {
+        name: z.string().min(1).describe("Campaign name"),
+        type: z.enum(["single", "multi"]).describe("single video or multi-cut"),
+        quests: z.array(questFields).min(1).describe("The quests, in order"),
+        publish: z.boolean().default(true).describe("Publish right away (default true)"),
+      },
+    },
+    ({ name, type, quests, publish }) =>
+      safe(async () => {
+        let campaign = await api.createCampaign({ name, type });
+        for (const q of quests) await api.addCampaignQuest(campaign.id, q);
+        campaign = publish ? await api.publishCampaign(campaign.id) : await api.getCampaign(campaign.id);
+        return ok(`Created campaign:\n${campaignLine(campaign)}`, campaignView(campaign));
+      }),
+  );
+
+  server.registerTool(
+    "build_campaign_cut",
+    {
+      title: "Build campaign cut (draft)",
+      description:
+        "Assemble a DRAFT cut for a campaign: the best scored clip for each part (hook, content..., cta, or " +
+        "the single clip). Nothing is rendered yet. Review the parts, optionally replace one with swap_clip " +
+        "(pick candidates with get_top_clips on that part's quest), then call render_cut.",
+      inputSchema: { campaignId: z.string().min(1).describe("Campaign id (uuid) from list_campaigns") },
+    },
+    ({ campaignId }) =>
+      safe(async () => {
+        const bad = invalidId(campaignId, "campaignId", "call list_campaigns to find it");
+        if (bad) return bad;
+        const cut = await api.createCampaignCut(campaignId);
+        return ok(cutSummary(cut, "Draft ready. Use swap_clip to change a part, then render_cut.", api), cutView(cut));
+      }),
+  );
+
+  server.registerTool(
+    "swap_clip",
+    {
+      title: "Swap clip in a draft cut",
+      description:
+        "Replace the clip of one part of a campaign cut (partIndex as listed by build_campaign_cut or get_cut, " +
+        "from 0) with another SCORED clip of the same quest. The cut goes back to DRAFT; call render_cut after.",
+      inputSchema: {
+        cutId: z.string().min(1).describe("Cut id (uuid)"),
+        partIndex: z.number().int().min(0).describe("Part index, from 0"),
+        submissionId: z.string().min(1).describe("Clip (submission) id from get_top_clips"),
+      },
+    },
+    ({ cutId, partIndex, submissionId }) =>
+      safe(async () => {
+        const bad = invalidCutId(cutId) ?? invalidId(submissionId, "submissionId", "use get_top_clips");
+        if (bad) return bad;
+        const cut = await api.swapPart(cutId, partIndex, submissionId);
+        return ok(cutSummary(cut, `Part ${partIndex} replaced. Call render_cut when done.`, api), cutView(cut));
+      }),
+  );
+
+  server.registerTool(
+    "render_cut",
+    {
+      title: "Render campaign cut",
+      description:
+        "Render a campaign cut (DRAFT, READY or FAILED) with the campaign's current video settings. Returns " +
+        "at once with status RENDERING; renders take about 3 minutes, follow with get_cut.",
+      inputSchema: { cutId: z.string().min(1).describe("Cut id (uuid)") },
+    },
+    ({ cutId }) =>
+      safe(async () => {
+        const bad = invalidCutId(cutId);
+        if (bad) return bad;
+        const cut = await api.renderCut(cutId);
+        return ok(cutSummary(cut, `Rendering started. ${checkLater(cut.id)}`, api), cutView(cut));
       }),
   );
 
