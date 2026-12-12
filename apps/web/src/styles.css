@@ -1,17 +1,64 @@
 @import "tailwindcss";
 
-body {
-  @apply bg-neutral-950 text-neutral-100 antialiased;
+@theme {
+  --font-sans: "Instrument Sans", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --color-base: #09090b;
+  --color-card: #101013;
+  --color-ink: #fafafa;
+  --color-muted: #8f8f99;
+  --color-line: #26262b;
+  --color-blue: var(--poster-1);
+  --color-orange: var(--poster-2);
+  --color-cream: var(--poster-3);
+  --color-amber: var(--accent-1);
+  --color-bad: var(--accent-2);
 }
-.card {
-  @apply rounded-2xl border border-white/10 bg-neutral-900 p-4;
+
+/* Version A (blue and orange) is the default, C (monochrome) is a choice. */
+:root {
+  --poster-1: #1f3aff;
+  --poster-2: #ff7a1a;
+  --poster-3: #f4efe6;
+  --accent-1: #e3af35;
+  --accent-2: #ff6467;
+  color-scheme: dark;
 }
-.btn {
-  @apply cursor-pointer rounded-xl bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-400 disabled:cursor-default disabled:opacity-40;
+:root[data-theme="mono"] {
+  --poster-1: #303034;
+  --poster-2: #a3a3a8;
+  --poster-3: #f2f2f2;
+  --accent-1: #d4d4d8;
+  --accent-2: #8f8f99;
 }
-.btn-ghost {
-  @apply cursor-pointer rounded-xl border border-white/15 px-3 py-1.5 text-sm hover:bg-white/5;
+
+@layer base {
+  body {
+    @apply bg-base text-ink font-sans antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-extrabold tracking-tight;
+  }
+  button {
+    @apply cursor-pointer disabled:cursor-default;
+  }
 }
-.field {
-  @apply w-full rounded-xl border border-white/10 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-rose-400;
+@layer components {
+  .card {
+    @apply bg-card rounded-2xl p-5;
+  }
+  .btn {
+    @apply bg-ink inline-block cursor-pointer rounded-full px-5 py-2 text-sm font-semibold text-black hover:opacity-90 disabled:cursor-default disabled:opacity-35;
+  }
+  .btn-ghost {
+    @apply border-line inline-block cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold hover:bg-white/5 disabled:cursor-default disabled:opacity-35;
+  }
+  .field {
+    @apply border-line bg-base w-full rounded-xl border px-3 py-2 text-sm outline-none focus:border-ink;
+  }
+  .label {
+    @apply text-muted flex flex-col gap-1.5 text-xs font-semibold;
+  }
 }

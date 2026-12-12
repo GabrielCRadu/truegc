@@ -192,3 +192,14 @@ CLAUDE.md for: music bed, FCPXML export, phone feed.
   uploaded sound. No AI in the cut yet (Gemini quota).
 - Exports: raw clips zip and FCPXML 1.10 zip (Resolve). Media paths are
   relative; Resolve may ask to relink. Captions ship as SRT.
+
+## Web app follows the design decisions (Dev B)
+
+- apps/web replaced: Dashboard, Campaigns, campaign page (quests, publish,
+  final video settings), review with timeline and clip swap, export, Brand
+  Assets. Colour version A by default, C from the account popup.
+- Built from `trueGC design decisions.md` only; the mockup could not be
+  opened. Check the screens against it.
+- "Upload clip" on published quests is not in the design: it stands in for the
+  phone app until that exists.
+- The old quest-only flow is no longer shown in the web app.

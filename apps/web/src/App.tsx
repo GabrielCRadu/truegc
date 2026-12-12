@@ -1,71 +1,86 @@
-import type { Quest } from "@truegc/contracts";
-import { useState } from "react";
-import { api, usePoll } from "./api";
-import { BrandForm, NewQuest } from "./Quests";
-import { CutPanel } from "./Cuts";
-import { Submissions } from "./Submissions";
+import { useEffect, useState } from "react";
+import { BrandAssets } from "./Brand";
+import { CampaignPage } from "./Campaign";
+import { Campaigns, Dashboard } from "./Dashboard";
+import { Review } from "./Review";
+import { Icon, Modal } from "./ui";
+
+function useRoute() {
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const on = () => setHash(location.hash);
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
+  return hash.replace(/^#\/?/, "").split("/");
+}
+
+const NAV = [
+  { page: "dashboard", label: "Dashboard", icon: "dashboard" },
+  { page: "campaigns", label: "Campaigns", icon: "campaigns" },
+  { page: "brand", label: "Brand Assets", icon: "brand" },
+] as const;
 
 export function App() {
-  const quests = usePoll(api.quests, "quests", 10_000);
-  const [selected, setSelected] = useState<string>();
-  const [created, setCreated] = useState<Quest>();
-  const list = quests.data ?? [];
-  const quest = list.find((q) => q.id === selected) ?? (created?.id === selected ? created : list[0]);
+  const [page = "", id, sub] = useRoute();
+  const [account, setAccount] = useState(false);
+  const [theme, setTheme] = useState(() => localStorage.getItem("theme") ?? "blue");
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+
+  const current = page === "campaign" ? "campaigns" : page || "dashboard";
 
   return (
-    <div className="mx-auto max-w-7xl p-4 md:p-8">
-      <header className="mb-6 rounded-3xl bg-linear-to-r from-rose-600 via-fuchsia-600 to-indigo-600 p-6 md:p-8">
-        <h1 className="text-3xl font-black tracking-tight md:text-4xl">trueGC</h1>
-        <p className="mt-1 text-white/85">Festival quests in, scored clips and branded cuts out.</p>
-      </header>
+    <>
+      <main className="flex min-h-screen flex-col items-center justify-center px-4 pt-8 pb-28">
+        <div className="w-full max-w-6xl">
+          {page === "campaigns" ? (
+            <Campaigns />
+          ) : page === "campaign" && id ? (
+            sub === "review" ? <Review key={id} id={id} /> : <CampaignPage key={id} id={id} />
+          ) : page === "brand" ? (
+            <BrandAssets />
+          ) : (
+            <Dashboard />
+          )}
+        </div>
+      </main>
 
-      {quests.error && <p className="mb-4 rounded-xl bg-red-500/15 p-3 text-sm text-red-300">API: {quests.error}</p>}
+      <nav className="bg-base fixed inset-x-0 bottom-0 z-10 flex items-center justify-center gap-10 py-3">
+        {NAV.map((n) => (
+          <a
+            key={n.page}
+            href={`#/${n.page}`}
+            aria-current={current === n.page ? "page" : undefined}
+            className={`flex flex-col items-center gap-1 text-xs font-semibold ${current === n.page ? "text-ink" : "text-muted hover:text-ink"}`}
+          >
+            <Icon name={n.icon} />
+            {n.label}
+          </a>
+        ))}
+        <button className="text-muted hover:text-ink absolute right-6" onClick={() => setAccount(true)} aria-label="Account">
+          <Icon name="gear" />
+        </button>
+      </nav>
 
-      <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-        <aside className="space-y-4">
-          <NewQuest
-            onCreated={(q) => {
-              setCreated(q);
-              setSelected(q.id);
-              quests.refresh();
-            }}
-          />
-          <div className="card space-y-1">
-            <h2 className="mb-2 font-semibold">Quests</h2>
-            {!quests.data && <p className="text-sm text-neutral-400">Loading...</p>}
-            {list.map((q) => (
-              <button
-                key={q.id}
-                onClick={() => setSelected(q.id)}
-                className={`block w-full cursor-pointer rounded-xl px-3 py-2 text-left text-sm ${q.id === quest?.id ? "bg-rose-500/20 text-rose-200" : "hover:bg-white/5"}`}
-              >
-                {q.title}
-              </button>
-            ))}
-          </div>
-        </aside>
-
-        {quest ? (
-          <main key={quest.id} className="space-y-6">
-            <section className="card">
-              <h2 className="text-xl font-bold">{quest.title}</h2>
-              <p className="mt-1 text-sm text-neutral-400">{quest.description}</p>
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {quest.criteria.map((c) => (
-                  <li key={c.id} className="rounded-full border border-white/10 px-3 py-1 text-xs">
-                    <span className="mr-1 text-rose-300 uppercase">{c.type}</span> {c.description}
-                  </li>
-                ))}
-              </ul>
-              <BrandForm quest={quest} onSaved={quests.refresh} />
-            </section>
-            <Submissions quest={quest} />
-            <CutPanel quest={quest} />
-          </main>
-        ) : (
-          <p className="text-neutral-400">Create a quest to start.</p>
-        )}
-      </div>
-    </div>
+      {account && (
+        <Modal title="Account" onClose={() => setAccount(false)}>
+          <p className="font-semibold">Demo organiser</p>
+          <label className="label">
+            Colours
+            <select className="field" value={theme} onChange={(e) => setTheme(e.target.value)}>
+              <option value="blue">Blue and orange</option>
+              <option value="mono">Monochrome</option>
+            </select>
+          </label>
+          <button className="btn-ghost w-full" disabled>
+            Log out
+          </button>
+        </Modal>
+      )}
+    </>
   );
 }
