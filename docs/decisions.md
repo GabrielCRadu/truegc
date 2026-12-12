@@ -148,3 +148,16 @@ See docs/review-2026-12-12.md for the full review (Dev B items there).
   PUBLIC_API_BASE_URL sets the base of links shown to users.
 - Clips are 1080p 30 fps (decided). Mobile caps bitrate at ~8 Mbps so 30 s
   stays under the 50 MB free-plan upload cap.
+
+## Task 2 - real analysis (Dev B)
+
+- `AI_MODE=real` turns on ffmpeg + Gemini in `analyzeClip`; anything else is
+  the stub (safe default: no quota spent, API tests unchanged). The processing
+  machine sets it in `.env`.
+- `GEMINI_MODEL` default `gemini-flash-lite-latest`; use Flash for the demo.
+- Gemini is called over REST, no SDK. Clips over 14 MB go through the Files
+  API and are deleted afterwards. 429 fails as "gemini quota exceeded" with no
+  retry; 500/503 are retried twice.
+- Model answers are cached in `packages/ai/.cache` (not committed).
+- Quality gate: clips over 60 s are rejected; blur limit is now 20 (measured on
+  1080x1920 footage).

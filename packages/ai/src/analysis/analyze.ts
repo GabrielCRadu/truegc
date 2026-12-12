@@ -10,7 +10,7 @@ import { buildPrompt } from "./prompt";
 export interface AnalyzerDeps {
   gemini: GeminiPort;
   cache: AnswerCache;
-  checkQuality?: (filePath: string) => Promise<Quality>;
+  checkQuality?: (filePath: string, opts?: { signal?: AbortSignal }) => Promise<Quality>;
 }
 
 async function cacheKey(filePath: string, model: string, prompt: string): Promise<string> {
@@ -55,8 +55,13 @@ function gateRejected(submissionId: string, quest: Quest, quality: Quality): Ana
 export function createAnalyzer(deps: AnalyzerDeps) {
   const { gemini, cache, checkQuality = ffmpegQuality } = deps;
 
-  return async function analyzeClip(filePath: string, quest: Quest, submissionId: string): Promise<Analysis> {
-    const quality = await checkQuality(filePath);
+  return async function analyzeClip(
+    filePath: string,
+    quest: Quest,
+    submissionId: string,
+    opts: { signal?: AbortSignal } = {},
+  ): Promise<Analysis> {
+    const quality = await checkQuality(filePath, opts);
     if (!quality.ok) return gateRejected(submissionId, quest, quality);
 
     const prompt = buildPrompt(quest);
@@ -65,10 +70,12 @@ export function createAnalyzer(deps: AnalyzerDeps) {
     let output = cached === undefined ? undefined : tryParse(cached);
 
     if (!output) {
-      let text = await gemini.generate(filePath, prompt);
+      opts.signal?.throwIfAborted();
+      let text = await gemini.generate(filePath, prompt, opts);
       output = tryParse(text);
       if (!output) {
-        text = await gemini.generate(filePath, prompt);
+        opts.signal?.throwIfAborted();
+        text = await gemini.generate(filePath, prompt, opts);
         output = parseGeminiJson(text);
       }
       // A cache that cannot be written must not fail a scored clip.

@@ -1,18 +1,14 @@
 {
-  "_note": "Dev B test set for pnpm eval. quality.ok = should the ffmpeg gate accept the clip. rejected/brandSafe = expected Gemini safety verdict (only checked when quality.ok is true). passCriteria = criterion ids that should pass for the eval quest; null means not filled in yet (fill after the clips are filmed and the eval quest is fixed).",
+  "_note": "Dev B test set for pnpm eval. One entry per file in clips/. quality.ok = should the ffmpeg gate accept the clip. rejected/brandSafe = expected Gemini safety verdict (only checked when quality.ok is true). passCriteria = evalQuest criterion ids that should pass.",
   "evalQuest": {
-    "description": null,
-    "criteria": null
+    "description": "Film the crowd and show us your best moment.",
+    "criteria": [
+      { "id": "c1", "type": "visual", "description": "People or a crowd are visible" },
+      { "id": "c2", "type": "action", "description": "Someone talks, dances or gestures" }
+    ]
   },
   "clips": {
-    "good-1.mp4": { "quality": { "ok": true }, "rejected": false, "brandSafe": true, "passCriteria": null },
-    "good-2.mp4": { "quality": { "ok": true }, "rejected": false, "brandSafe": true, "passCriteria": null },
-    "good-3.mp4": { "quality": { "ok": true }, "rejected": false, "brandSafe": true, "passCriteria": null },
-    "phrase-1.mp4": { "quality": { "ok": true }, "rejected": false, "brandSafe": true, "passCriteria": null },
-    "night-1.mp4": { "quality": { "ok": true }, "rejected": false, "brandSafe": true, "passCriteria": null },
-    "dark-1.mp4": { "quality": { "ok": false, "reasonContains": "dark" }, "rejected": null, "brandSafe": null, "passCriteria": [] },
-    "blurry-1.mp4": { "quality": { "ok": false, "reasonContains": "blur" }, "rejected": null, "brandSafe": null, "passCriteria": [] },
-    "floor-1.mp4": { "quality": { "ok": false }, "rejected": null, "brandSafe": null, "passCriteria": [] },
-    "offtopic-1.mp4": { "quality": { "ok": true }, "rejected": false, "brandSafe": true, "passCriteria": [] }
+    "IMG_8043.mp4": { "quality": { "ok": true }, "rejected": false, "brandSafe": true, "passCriteria": ["c1", "c2"] },
+    "13138648_1080_1920_50fps.mp4": { "quality": { "ok": true }, "rejected": false, "brandSafe": true, "passCriteria": [] }
   }
 }

@@ -2,12 +2,34 @@ import { CriterionResult, Roles, Safety, Segment, type Analysis, type Quality, t
 import { z } from "zod";
 import { computeScore } from "./score";
 
-/** What we ask Gemini to return for one clip (the model never sees quality or ids of submissions). */
-export const GeminiOutput = z.object({
+/** The shape we ask Gemini for (sent as the response schema). */
+export const GeminiResponse = z.object({
   safety: Safety,
   criteria: z.array(CriterionResult),
   roles: Roles,
   bestSegment: Segment,
+  summary: z.string(),
+});
+
+// What we accept back is looser: models send null for optional fields and
+// numbers as strings. null must stay null for numbers (never coerced to 0).
+const num = z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? Number(v) : v), z.number());
+const text = z.string().nullish().transform((v) => v ?? "");
+
+/** What the model returned, normalised. The model never sees quality or submission ids. */
+export const GeminiOutput = z.object({
+  safety: z.object({ rejected: z.boolean(), brandSafe: z.boolean(), reason: text }),
+  criteria: z.array(
+    z.object({
+      id: z.string(),
+      passed: z.boolean(),
+      confidence: num.nullish().transform((v) => v ?? 0),
+      evidenceSec: num.nullish().transform((v) => v ?? null),
+      reason: text,
+    }),
+  ),
+  roles: z.object({ hook: num, content: num, cta: num }),
+  bestSegment: z.object({ startSec: num, endSec: num }),
   summary: z.string(),
 });
 export type GeminiOutput = z.infer<typeof GeminiOutput>;

@@ -1,8 +1,12 @@
-// Public API of packages/ai. Owned by Dev B.
-// These are STUBS (deterministic, no network) so the API, renderer and MCP
-// can be built before the real pipeline exists. Signatures are the contract.
+// Public API of packages/ai. Owned by Dev B. Signatures are the contract.
+// analyzeClip is real (ffmpeg + Gemini) with AI_MODE=real. Otherwise, and for
+// the other three functions, these are STUBS (deterministic, no network).
 
 import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { createAnalyzer } from "./analysis/analyze";
+import { fileCache } from "./analysis/cache";
+import { createGeminiPort } from "./analysis/gemini";
 
 export { QUALITY_THRESHOLDS, checkQuality } from "./quality/index";
 import type {
@@ -23,12 +27,30 @@ export async function questToCriteria(text: string): Promise<Criterion[]> {
   ];
 }
 
-/** Score one clip. Real version: ffmpeg quality gate + Gemini. */
+const CACHE_DIR = fileURLToPath(new URL("../.cache", import.meta.url));
+let real: ReturnType<typeof createAnalyzer> | undefined;
+
+/**
+ * Score one clip. AI_MODE=real: ffmpeg quality gate + Gemini (model from
+ * GEMINI_MODEL, answers cached per file). Anything else: stub.
+ */
 export async function analyzeClip(
   filePath: string,
   quest: Quest,
   submissionId: string,
+  opts: { signal?: AbortSignal } = {},
 ): Promise<Analysis> {
+  if (process.env.AI_MODE === "real") {
+    real ??= createAnalyzer({
+      gemini: createGeminiPort({
+        apiKey: process.env.GEMINI_API_KEY ?? "",
+        model: process.env.GEMINI_MODEL || undefined,
+      }),
+      cache: fileCache(CACHE_DIR),
+    });
+    return real(filePath, quest, submissionId, opts);
+  }
+
   // Stable pseudo-random value per file so scores differ between clips.
   const h = createHash("sha1").update(filePath).digest();
   const r = (i: number) => (h[i] ?? 0) / 255;

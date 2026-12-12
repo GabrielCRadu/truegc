@@ -4,12 +4,12 @@ Owner: Dev B. Update the checkboxes and the Status line after every sprint.
 Source of truth for scope: CLAUDE.md, docs/P1_DEV_B_INTELLIGENCE.md,
 docs/P2_DEV_B_WEB.md. This file only adds sequencing and sprint breakdown.
 
-Status: Sprint 0 done on code side (see Log). Waiting on: real clips in fixtures/clips, GEMINI_API_KEY + ANTHROPIC_API_KEY in .env. Task 1 DONE. Task 2 in progress, order changed: pure parts first (2.1-2.4; 2.1-2.4 done), real Gemini client last (2.5) because GEMINI_API_KEY and real clips are missing.
+Status: Task 1 and Task 2 DONE (real Gemini behind AI_MODE=real, default stub). Dev B review items fixed (docs/review-2026-12-12.md). Next: Task 4 (questToCriteria), needs ANTHROPIC_API_KEY.
 Clock: T+0:00 not yet set (write the real start time here: ____). Upstream docs now use numbered checkpoints instead of T+ times; the times below are only our own pacing.
 
 Environment checked: ffmpeg 8.1.2 with blackdetect, blurdetect, ebur128 and
 silencedetect all present, so the sharp/opencv fallback for blur is NOT needed.
-node 24, pnpm 10.
+node 24, pnpm 9.15.9.
 
 Working rules for speed:
 - One sprint = 10-25 min, ends with a commit and a visible proof (a command output).
@@ -66,8 +66,8 @@ Output: `analyzeClip(file, quest, submissionId)` in packages/ai/src/analysis/.
 | 2.2 (done) | 15 min | Zod `GeminiOutput` (safety, criteria, roles, bestSegment, summary) + `toAnalysis()`: passed criteria must carry evidenceSec, clamp segment to duration, drop unknown criterion ids | invalid / partial outputs are rejected or repaired, tested |
 | 2.3 (done) | 15 min | `buildPrompt(quest)`: festival-aware safety policy, criteria list, role definitions, evidence rules | prompt snapshot test contains every criterion id and the policy |
 | 2.4 (done) | 20 min | `analyzeClip()` orchestration with fake `GeminiPort`: quality gate first (reject = no Gemini call), parse, retry once on invalid JSON, hash cache | tests: rejected clip never calls Gemini; bad JSON retried once; cache hit skips call |
-| 2.5 | 25 min | Real `GeminiPort` with @google/genai: Files API upload, wait ACTIVE, generateContent with JSON schema. `pnpm --filter @truegc/ai analyze <clip>` smoke script | NEEDS KEY + a real clip: one clip returns a valid Analysis |
-| 2.6 | 10 min | Wire into package index behind `AI_MODE=real` (default stays stub so Dev A tests keep passing); note in decisions.md | api tests still green, real mode works with key |
+| 2.5 (done) | 25 min | Real `GeminiPort` with @google/genai: Files API upload, wait ACTIVE, generateContent with JSON schema. `pnpm --filter @truegc/ai analyze <clip>` smoke script | NEEDS KEY + a real clip: one clip returns a valid Analysis |
+| 2.6 (done) | 10 min | Wire into package index behind `AI_MODE=real` (default stays stub so Dev A tests keep passing); note in decisions.md | api tests still green, real mode works with key |
 
 Fallback: Files API upload slow -> inline base64 for clips under 20 MB.
 
@@ -113,7 +113,7 @@ Prep during phase 1 idle time (optional, only if ahead): scaffold Vite + Tailwin
 - Sprint 0 (code side): found Dev A already pushed scaffold + contracts + ai stubs + DB. Stubs: analyzeClip(file, quest, submissionId), buildTimeline(quest, analyses, brand, clipUrls) - signatures differ from our P1 doc, see docs/decisions.md. pnpm install/typecheck/test all green. Added fixtures/expected.json skeleton.
 - Sprint 1.1: run() (spawn + timeout) and probe() (ffprobe -> duration, displayed size, fps, rotation, hasAudio) in packages/ai/src/quality/. 8 tests on synthetic clips (src/quality/test-helpers.ts makes clips with ffmpeg lavfi, reuse for 1.2-1.4). Rotation comes from side_data displaymatrix; width/height are already swapped for 90/270.
 - Sprint 1.2: measureBlackRatio(file, durationSec) in quality/black.ts via blackdetect (d=0.1, pix_th=0.10). 5 tests: normal ~0, black ~1, dark-grey night shot ~0, half-black ~0.5, zero duration -> 0. Passes duration in from probe() to avoid probing twice.
-- Repo sync: Dev A moved the repo to node:test (tsx --test) and dropped vitest. Converted our quality tests to node:test; run with `pnpm --filter @truegc/ai test`. Remote repo is now GabrielCRadu/truegc (push access confirmed). apps/api typecheck currently fails on upstream code (renderer renderCut not exported yet) - Dev A's area.
+- Repo sync: Dev A moved the repo to node:test (tsx --test) and dropped vitest. Converted our quality tests to node:test; run with `pnpm --filter @truegc/ai test`. Remote repo is now GabrielCRadu/truegc (push access confirmed).
 - Sprint 1.3: measureBlurScore(file) in quality/blur.ts via blurdetect on fps=2 frames, shorter side scaled to 480 so scores compare across resolutions. Higher = blurrier. Synthetic numbers: sharp ~5, sigma4 ~14, sigma15 ~40. Flat colour (no edges) gives nan -> returned as 0. NOTE: reject threshold is NOT set yet; real phone footage may differ, calibrate in 1.5 on fixtures/clips once filmed (start guess: reject above ~35).
 - Sprint 1.4: measureLoudness(file, hasAudio) in quality/loudness.ts via ebur128 integrated I:. Returns { loudnessLufs, silent }. Floor -70 (digital silence), silent when <= -60. No audio stream -> silent at -70 without running ffmpeg (contract needs a number). Silence is only a flag, never a rejection. Synthetic: sine 0.8 vol ~ -23.7, 0.02 vol ~ -55.7 (a very quiet clip is NOT silent by this threshold).
 - Sprint 1.5: checkQuality(file) -> Quality in quality/check.ts. probe first, then black/blur/loudness in parallel. QUALITY_THRESHOLDS: min 2s, black > 0.85, blur > 35 (guess, recalibrate on real clips). Rejects list every problem in `reason` ("too short", "too dark", "too blurry", joined with "; "). Silence only adds "no sound (flag only)" to reason on an ok clip. Throws if not readable media (Dev A's pipeline turns that into "processing error"). 8 tests, 32 total in packages/ai.
@@ -122,3 +122,5 @@ Prep during phase 1 idle time (optional, only if ahead): scaffold Vite + Tailwin
 - Sprint 2.2: analysis/parse.ts: GeminiOutput schema (reuses contract Safety/CriterionResult/Roles/Segment), parseGeminiJson (accepts markdown fences, throws 'invalid Gemini output'), toAnalysis repairs model slips: passed without evidence -> not passed, unknown ids dropped, missing ids = 'not assessed', clamps, segment fitted inside clip (min 1s), safety-rejected -> brandSafe false and score 0. 8 tests, 46 total. Next: 2.3 buildPrompt.
 - Sprint 2.3: analysis/prompt.ts: buildPrompt(quest) + SAFETY_POLICY (festival norms, rejected vs brandSafe), criteria and title/description passed as quoted JSON data, evidence, roles and bestSegment (3-8 s) rules. 4 tests, 50 total. Next: 2.4 analyzeClip with fake GeminiPort.
 - Sprint 2.4: analysis/analyze.ts createAnalyzer({gemini, cache, checkQuality?}); GeminiPort = {model, generate(file, prompt)}; quality gate first (score 0, brandSafe false, no Gemini call); one retry on invalid output; cache keyed on file + prompt + model (memory or file). Not wired into the package index yet (2.6). 8 tests, 58 total. Next: 2.5 real Gemini port.
+- Sprint 2.5 + 2.6: analysis/gemini.ts (REST, no SDK; inline up to 14 MB, else Files API + delete; 429 fails fast, 500/503 retried twice), AI_MODE=real switch in index, `pnpm --filter @truegc/ai analyze <clip>`. First real call on IMG_8043.mp4: score 94.
+- Review fixes: single ffmpeg pass, NaN blur frames, blur max 20, 60 s cap, abort, lenient parser, fixtures synced.

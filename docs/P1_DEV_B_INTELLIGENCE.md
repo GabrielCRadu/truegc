@@ -6,9 +6,9 @@ You export from packages/ai (types from packages/contracts):
 
 ```
 questToCriteria(text): Promise<Criterion[]>
-analyzeClip(filePath, quest): Promise<Analysis>
+analyzeClip(filePath, quest, submissionId, { signal }?): Promise<Analysis>
 rankClips(analyses, quest): Promise<string[]>      // submission ids, best first
-buildTimeline(quest, analyses, brand): Promise<Timeline>
+buildTimeline(quest, analyses, brand, clipUrls): Promise<Timeline>
 ```
 
 Start every Claude Code session with:

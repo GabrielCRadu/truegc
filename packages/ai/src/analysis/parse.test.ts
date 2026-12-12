@@ -94,3 +94,18 @@ describe("toAnalysis", () => {
     assert.equal(a.score, 0);
   });
 });
+
+describe("parseGeminiJson leniency", () => {
+  it("accepts null reasons and numbers sent as strings, keeping null evidence null", () => {
+    const out = parseGeminiJson(
+      JSON.stringify({
+        ...output,
+        safety: { rejected: false, brandSafe: true, reason: null },
+        criteria: [{ id: "c1", passed: false, confidence: "0.9", evidenceSec: null, reason: null }],
+      }),
+    );
+    assert.equal(out.criteria[0]!.confidence, 0.9);
+    assert.equal(out.criteria[0]!.evidenceSec, null);
+    assert.equal(out.safety.reason, "");
+  });
+});
