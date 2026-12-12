@@ -1,9 +1,9 @@
-// A quest as a festival ticket: stub with what kind of clip it is and its
-// length, a tear line, then the title and what to do. Colour = the brand.
+// A quest as a festival ticket: a black stub with the clip length, a
+// perforation, then the title and the prompt.
 import Feather from "@expo/vector-icons/Feather";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { questPrompt, t } from "../i18n";
-import { colors, RADIUS, ticketColors, type } from "../theme";
+import { colors, fonts, RADIUS, SHADOW, ticketColors, type } from "../theme";
 import type { Quest } from "../types";
 import type { IconName } from "./ui";
 
@@ -12,12 +12,13 @@ export function questIcon(q: Pick<Quest, "said" | "visible">): IconName {
   return "video";
 }
 
-const STUB = 76;
-const NOTCH = 22;
+const STUB = 88;
+const NOTCH = 24;
 
 export function Ticket({ quest, done, onPress }: { quest: Quest; done: boolean; onPress: () => void }) {
   const c = ticketColors(quest.brand?.primaryColor);
   return (
+    <View style={s.lift}>
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
@@ -26,13 +27,17 @@ export function Ticket({ quest, done, onPress }: { quest: Quest; done: boolean; 
       style={({ pressed }) => [s.ticket, { backgroundColor: c.bg }, pressed && { backgroundColor: colors.raised }, pressed && { transform: [{ scale: 0.98 }] }]}
     >
       <View style={s.stub}>
-        <Feather name={done ? "check-circle" : questIcon(quest)} size={26} color={c.fg} />
-        <Text style={[s.secs, { color: c.fg }]}>{done ? t.quests.done : t.quests.seconds}</Text>
+        {done ? (
+          <Feather name="check" size={32} color={colors.onAccent} />
+        ) : (
+          <Text style={s.big}>30</Text>
+        )}
+        <Text style={s.unit}>{done ? t.quests.done : t.quests.unit}</Text>
       </View>
-
+      {/* Perforation: notches and dots between stub and ticket. */}
       <View style={s.tear}>
-        {Array.from({ length: 9 }).map((_, i) => (
-          <View key={i} style={[s.dash, { backgroundColor: c.fg }]} />
+        {Array.from({ length: 8 }).map((_, i) => (
+          <View key={i} style={s.dot} />
         ))}
       </View>
       <View style={[s.notch, { top: -NOTCH / 2 }]} />
@@ -42,22 +47,25 @@ export function Ticket({ quest, done, onPress }: { quest: Quest; done: boolean; 
         <Text style={[type.headline, { color: c.fg }]} numberOfLines={2}>
           {quest.title}
         </Text>
-        <Text style={[s.line, { color: c.fg }]} numberOfLines={3}>
+        <Text style={s.line} numberOfLines={3}>
           {questPrompt(quest)}
         </Text>
       </View>
-      <Feather name="chevron-right" size={22} color={c.fg} style={{ alignSelf: "center", marginRight: 12 }} />
     </Pressable>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  ticket: { flexDirection: "row", borderRadius: RADIUS.block, overflow: "hidden", minHeight: 112 },
-  stub: { width: STUB, alignItems: "center", justifyContent: "center", gap: 6 },
-  secs: { ...type.label, fontSize: 14 },
-  tear: { width: 2, paddingVertical: 14, justifyContent: "space-between", opacity: 0.35 },
-  dash: { width: 2, height: 5, borderRadius: 1 },
-  notch: { position: "absolute", left: STUB + 1 - NOTCH / 2, width: NOTCH, height: NOTCH, borderRadius: NOTCH / 2, backgroundColor: colors.bg },
-  main: { flex: 1, paddingVertical: 16, paddingLeft: 16, paddingRight: 8, gap: 6, justifyContent: "center" },
-  line: { ...type.body, fontSize: 15, lineHeight: 20, opacity: 0.85 },
+  ticket: { flexDirection: "row", borderRadius: RADIUS.block, overflow: "hidden", minHeight: 128 },
+  // The shadow sits on a wrapper: the ticket itself clips its notches.
+  lift: { borderRadius: RADIUS.block, boxShadow: SHADOW },
+  stub: { width: STUB, alignItems: "center", justifyContent: "center", backgroundColor: colors.text },
+  big: { fontFamily: fonts.heading, fontSize: 36, lineHeight: 38, color: colors.onAccent },
+  unit: { ...type.caption, color: colors.onAccent },
+  tear: { position: "absolute", left: STUB - 2, top: 16, bottom: 16, justifyContent: "space-between" },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.surface },
+  notch: { position: "absolute", left: STUB - NOTCH / 2, width: NOTCH, height: NOTCH, borderRadius: NOTCH / 2, backgroundColor: colors.bg },
+  main: { flex: 1, padding: 16, gap: 6, justifyContent: "center" },
+  line: { ...type.body, fontSize: 15, lineHeight: 20, color: colors.muted },
 });

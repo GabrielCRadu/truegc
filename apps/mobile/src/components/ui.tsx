@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../i18n";
 import { useReducedMotion } from "../motion";
-import { colors, RADIUS, TOUCH, type } from "../theme";
+import { colors, RADIUS, SHADOW, TOUCH, type } from "../theme";
 
 export type IconName = keyof typeof Feather.glyphMap;
 
@@ -51,8 +51,8 @@ export function Button({ label, onPress, kind = "primary", icon, disabled, style
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         s.btn,
-        primary ? { backgroundColor: colors.accent } : { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.border },
-        { opacity: disabled ? 0.4 : 1 },
+        primary ? { backgroundColor: colors.accent } : { backgroundColor: colors.raised, boxShadow: SHADOW },
+        { opacity: disabled ? 0.5 : 1 },
         pressed && { transform: [{ scale: 0.98 }] },
         style,
       ]}
@@ -134,7 +134,7 @@ export function ErrorView({ message, onRetry }: { message: string; onRetry: () =
 const s = StyleSheet.create({
   btn: {
     minHeight: 56,
-    borderRadius: RADIUS.button,
+    borderRadius: RADIUS.pill,
     paddingHorizontal: 20,
     flexDirection: "row",
     alignItems: "center",

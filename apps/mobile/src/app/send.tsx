@@ -107,7 +107,7 @@ export default function Send() {
         accessibilityLabel={paused ? t.feed.play : t.feed.pause}
       >
         {/* textureView: the Android surface view can stay black inside a modal. */}
-        <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} surfaceType="textureView" />
+        <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} surfaceType="textureView" />
         {paused && (
           <View style={s.paused} pointerEvents="none">
             <Badge name="play" color="rgba(0,0,0,0.6)" fg="#FFFFFF" size={72} />
@@ -149,7 +149,7 @@ export default function Send() {
         <View style={s.bar} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: pct }}>
           <View style={[s.fill, { width: `${pct}%` }]} />
         </View>
-        <Text style={[type.display, { color: colors.text }]}>{pct}%</Text>
+        <Text style={[type.hero, { color: colors.text, textAlign: "center" }]}>{pct}%</Text>
         {/* Once the file is up it can no longer be taken back. */}
         {progress < 1 && <Button label={t.common.cancel} kind="secondary" onPress={cancel} />}
           </>
@@ -163,7 +163,7 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   close: { position: "absolute", top: 56, left: 28, width: 48, height: 48, borderRadius: 24, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" },
   paused: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
-  video: { flex: 1, margin: 16, marginBottom: 8, borderRadius: 24, overflow: "hidden", backgroundColor: colors.surface },
+  video: { flex: 1, margin: 16, marginBottom: 8, borderRadius: 20, overflow: "hidden", backgroundColor: "#000" },
   actions: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },
   error: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surface, borderRadius: 16, padding: 12 },
   bar: { height: 12, borderRadius: 6, backgroundColor: colors.raised, overflow: "hidden" },

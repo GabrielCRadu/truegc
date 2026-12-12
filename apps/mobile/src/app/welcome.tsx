@@ -46,7 +46,9 @@ export default function Welcome() {
   return (
     <SafeAreaView style={s.root}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 28 }}>
-        <Text style={s.logo} accessibilityRole="header">trueGC</Text>
+        <View style={s.poster}>
+          <Text style={s.logo} accessibilityRole="header">trueGC</Text>
+        </View>
         <View style={s.terms}>
           <H level="headline">{terms.title}</H>
           {terms.points.map((p, i) => (
@@ -85,7 +87,8 @@ export default function Welcome() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  logo: { ...type.hero, fontSize: 56, lineHeight: 60, color: colors.text, marginTop: 24 },
+  poster: { backgroundColor: colors.text, borderRadius: 28, minHeight: 200, justifyContent: "flex-end", padding: 24, marginTop: 8 },
+  logo: { ...type.hero, fontSize: 72, lineHeight: 76, color: colors.onAccent },
   terms: { backgroundColor: colors.surface, borderRadius: 20, padding: 18, gap: 12 },
   bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.text, marginTop: 9 },
   point: { ...type.body, fontSize: 15, lineHeight: 22, color: colors.text, flex: 1 },

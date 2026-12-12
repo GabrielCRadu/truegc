@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, SectionList, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, cacheQuests } from "../../api";
 import { QuestSheet } from "../../components/QuestSheet";
@@ -8,7 +8,7 @@ import { Ticket } from "../../components/Ticket";
 import { ErrorView, H, Loading, OfflineNote, P } from "../../components/ui";
 import { t } from "../../i18n";
 import { usePerson } from "../../person";
-import { colors, type } from "../../theme";
+import { colors } from "../../theme";
 import type { Campaign, Quest } from "../../types";
 
 export default function Quests() {
@@ -76,8 +76,7 @@ export default function Quests() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
         renderSectionHeader={({ section }) => (
           <View style={s.campaign}>
-            <H level="title" style={{ flex: 1 }}>{section.title}</H>
-            <Text style={s.count}>{t.quests.count(section.data.length)}</Text>
+            <H level="display">{section.title}</H>
           </View>
         )}
         extraData={done}
@@ -91,6 +90,5 @@ export default function Quests() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
-  campaign: { flexDirection: "row", alignItems: "baseline", gap: 12, marginTop: 20, marginBottom: 14, paddingHorizontal: 4 },
-  count: { ...type.caption, color: colors.muted },
+  campaign: { marginTop: 16, marginBottom: 16, paddingHorizontal: 4 },
 });

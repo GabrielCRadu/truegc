@@ -10,7 +10,9 @@ import { colors, type } from "../theme";
 import type { FeedItem } from "../types";
 
 /** One final video: tap to play / pause. Only the active one plays. */
-export function FeedVideo({ item, width, active, onPlay }: { item: FeedItem; width: number; active: boolean; onPlay: () => void }) {
+type Props = { item: FeedItem; width: number; maxHeight: number; active: boolean; onPlay: () => void };
+
+export function FeedVideo({ item, width, maxHeight, active, onPlay }: Props) {
   const player = useVideoPlayer(fixUrl(item.videoUrl), (p) => {
     p.loop = true;
   });
@@ -48,7 +50,7 @@ export function FeedVideo({ item, width, active, onPlay }: { item: FeedItem; wid
         accessibilityRole="button"
         accessibilityLabel={`${isPlaying ? t.feed.pause : t.feed.play}: ${item.campaignName}`}
       >
-        <VideoView player={player} style={[s.video, { width, height: (width * 16) / 9 }]} contentFit="cover" nativeControls={false} />
+        <VideoView player={player} style={[s.video, { width, height: Math.min((width * 16) / 9, maxHeight) }]} contentFit="cover" nativeControls={false} />
         {status === "loading" && (
           <View style={s.playWrap} pointerEvents="none">
             <ActivityIndicator size="large" color={colors.text} />

@@ -17,7 +17,7 @@ const ICONS: Record<string, keyof typeof Feather.glyphMap> = {
 };
 
 const PILL_W = 64;
-const PILL_H = 36;
+const PILL_H = 40;
 
 export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
@@ -55,12 +55,10 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
         backgroundColor: colors.surface,
         paddingTop: 12,
         paddingBottom: Math.max(insets.bottom, 12) + 6,
-        // Soft upward shadow so the bar sits above the content.
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: -6 },
-        shadowOpacity: 0.18,
-        shadowRadius: 18,
-        elevation: 24,
+        // Rounded top with a soft upward shadow (boxShadow also works on Android).
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+        boxShadow: "0px -6px 24px rgba(10,10,10,0.16)",
         zIndex: 1,
       }}
     >

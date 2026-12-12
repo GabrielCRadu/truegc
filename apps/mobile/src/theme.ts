@@ -31,7 +31,9 @@ export const type = {
 } as const;
 
 export const TOUCH = 48;
-export const RADIUS = { button: 16, block: 20 };
+export const RADIUS = { small: 14, block: 20, pill: 28 };
+/** Lifts white elements off the near-white background. */
+export const SHADOW = "0px 4px 14px rgba(10,10,10,0.09)";
 
 /** Ticket colours: monochrome, white ticket with black text. */
 export function ticketColors(_brandColor?: string | null): { bg: string; fg: string } {

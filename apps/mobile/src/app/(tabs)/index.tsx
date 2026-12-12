@@ -10,7 +10,7 @@ import { colors } from "../../theme";
 import type { FeedItem } from "../../types";
 
 export default function Feed() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const [items, setItems] = useState<FeedItem[] | null>(null);
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -53,14 +53,14 @@ export default function Feed() {
         ListHeaderComponent={<OfflineNote visible={error} />}
         ListEmptyComponent={
           <View style={s.empty}>
-            <Badge name="film" color={colors.raised} fg={colors.accent} size={72} />
+            <Badge name="film" color={colors.accent} fg={colors.onAccent} size={96} />
             <H level="title" style={{ textAlign: "center" }}>{t.feed.emptyTitle}</H>
             <Button label={t.feed.toQuests} icon="target" onPress={() => router.navigate("/quests")} style={{ alignSelf: "stretch" }} />
           </View>
         }
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
         renderItem={({ item }) => (
-          <FeedVideo item={item} width={width - 32} active={activeId === item.cutId} onPlay={() => setActiveId(item.cutId)} />
+          <FeedVideo item={item} width={width - 32} maxHeight={height - 260} active={activeId === item.cutId} onPlay={() => setActiveId(item.cutId)} />
         )}
       />
     </SafeAreaView>
@@ -69,6 +69,6 @@ export default function Feed() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
-  empty: { alignItems: "center", gap: 14, backgroundColor: colors.surface, borderRadius: 20, padding: 24 },
+  list: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
+  empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 18, paddingHorizontal: 8 },
 });

@@ -29,5 +29,5 @@ export function QuestSheet({ quest, onClose, onFilm }: { quest: Quest | null; on
 }
 
 const s = StyleSheet.create({
-  prompt: { ...type.title, fontSize: 22, lineHeight: 30, color: colors.text, backgroundColor: colors.raised, borderRadius: 20, padding: 18, overflow: "hidden" },
+  prompt: { ...type.body, fontFamily: "InstrumentSans_500Medium", fontSize: 19, lineHeight: 28, color: colors.text },
 });

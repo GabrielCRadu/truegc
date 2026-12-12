@@ -1,23 +1,24 @@
 import Feather from "@expo/vector-icons/Feather";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "../../api";
 import { ClipPlayer } from "../../components/ClipPlayer";
 import { Badge, Button, ErrorView, H, Loading, OfflineNote, P, Sheet, type IconName } from "../../components/ui";
 import { rejectText, t } from "../../i18n";
 import { usePerson } from "../../person";
-import { colors, TOUCH, type } from "../../theme";
+import { colors, RADIUS, SHADOW, TOUCH, type } from "../../theme";
 import type { Profile as ProfileData, ProfileVideoState } from "../../types";
 
 type Video = ProfileData["videos"][number];
 
-const STATE: Record<ProfileVideoState, { label: string; icon: IconName; color: string; fg: string }> = {
-  CHECKING: { label: t.profile.state.checking, icon: "clock", color: colors.raised, fg: colors.text },
-  SCORED: { label: t.profile.state.accepted, icon: "check", color: colors.surface, fg: colors.text },
-  IN_FEED: { label: t.profile.state.inFeed, icon: "star", color: colors.accent, fg: colors.onAccent },
-  REJECTED: { label: t.profile.state.rejected, icon: "x", color: colors.raised, fg: colors.text },
+// Monochrome stamps: the fill and the border tell the states apart, with icon and word.
+const STATE: Record<ProfileVideoState, { label: string; icon: IconName; stamp: ViewStyle; fg: string }> = {
+  CHECKING: { label: t.profile.state.checking, icon: "clock", stamp: { backgroundColor: "#E4E4E7", borderColor: "#E4E4E7" }, fg: colors.text },
+  SCORED: { label: t.profile.state.accepted, icon: "check", stamp: { borderColor: colors.text }, fg: colors.text },
+  IN_FEED: { label: t.profile.state.inFeed, icon: "star", stamp: { backgroundColor: colors.accent, borderColor: colors.accent }, fg: colors.onAccent },
+  REJECTED: { label: t.profile.state.rejected, icon: "x", stamp: { borderColor: colors.text, borderStyle: "dashed" }, fg: colors.text },
 };
 
 const two = (n: number) => String(n).padStart(2, "0");
@@ -117,7 +118,7 @@ export default function Profile() {
         }
         ListEmptyComponent={
           <View style={s.empty}>
-            <Badge name="video" color={colors.raised} fg={colors.accent} size={72} />
+            <Badge name="video" color={colors.accent} fg={colors.onAccent} size={96} />
             <P muted style={{ textAlign: "center" }}>{t.profile.empty}</P>
             <Button label={t.profile.toQuests} icon="target" onPress={() => router.navigate("/quests")} style={{ alignSelf: "stretch" }} />
           </View>
@@ -140,17 +141,16 @@ export default function Profile() {
               accessibilityLabel={`${item.questTitle}. ${st.label}`}
               style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.raised }]}
             >
-              <View style={st.color === colors.surface ? s.outline : undefined}>
-                <Badge name={st.icon} color={st.color} fg={st.fg} size={44} />
-              </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[type.headline, { fontSize: 18, color: colors.text }]} numberOfLines={1}>{item.questTitle}</Text>
-                <Text style={[type.label, { color: colors.text }]}>{st.label}</Text>
                 <Text style={[type.caption, { color: colors.muted }]} numberOfLines={1}>
                   {[when(item.submission.createdAt), item.campaignName].filter(Boolean).join("  ")}
                 </Text>
               </View>
-              <Feather name="play" size={20} color={colors.muted} />
+              <View style={[s.stamp, st.stamp]}>
+                <Feather name={st.icon} size={14} color={st.fg} />
+                <Text style={[type.caption, { color: st.fg }]}>{st.label}</Text>
+              </View>
             </Pressable>
           );
         }}
@@ -190,16 +190,16 @@ export default function Profile() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
+  list: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
   who: { flexDirection: "row", alignItems: "center", gap: 14 },
   avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
   initial: { ...type.title, color: colors.onAccent },
-  stats: { flexDirection: "row", gap: 10 },
-  stat: { flex: 1, backgroundColor: colors.surface, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 14 },
-  statValue: { ...type.display, color: colors.text },
-  statLabel: { ...type.caption, color: colors.muted },
-  row: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: colors.surface, borderRadius: 18, padding: 14, minHeight: 80 },
+  stamp: { flexDirection: "row", alignItems: "center", gap: 6, height: 30, paddingHorizontal: 12, borderRadius: 15, borderWidth: 1.5 },
+  stats: { flexDirection: "row", backgroundColor: colors.text, borderRadius: RADIUS.block, padding: 20, boxShadow: SHADOW },
+  stat: { flex: 1 },
+  statValue: { ...type.display, color: colors.onAccent },
+  statLabel: { ...type.caption, color: "#B8B8BE" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surface, borderRadius: RADIUS.block, padding: 16, minHeight: 80, boxShadow: SHADOW },
   terms: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: TOUCH, marginTop: 20 },
-  outline: { borderRadius: 22, borderWidth: 1.5, borderColor: colors.text, margin: -1.5 },
-  empty: { alignItems: "center", gap: 14, backgroundColor: colors.surface, borderRadius: 20, padding: 24 },
+  empty: { alignItems: "center", gap: 18, paddingTop: 24, paddingHorizontal: 8 },
 });
