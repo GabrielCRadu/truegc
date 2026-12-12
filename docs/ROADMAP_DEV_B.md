@@ -1,0 +1,106 @@
+# Dev B roadmap (living document)
+
+Owner: Dev B. Update the checkboxes and the Status line after every sprint.
+Source of truth for scope: CLAUDE.md, docs/P1_DEV_B_INTELLIGENCE.md,
+docs/P2_DEV_B_WEB.md. This file only adds sequencing and sprint breakdown.
+
+Status: Sprint 0 done on code side (see Log). Waiting on: real clips in fixtures/clips, GEMINI_API_KEY + ANTHROPIC_API_KEY in .env. Next: Sprint 1.1.
+Clock: T+0:00 not yet set (write the real start time here: ____). Upstream docs now use numbered checkpoints instead of T+ times; the times below are only our own pacing.
+
+Environment checked: ffmpeg 8.1.2 with blackdetect, blurdetect, ebur128 and
+silencedetect all present, so the sharp/opencv fallback for blur is NOT needed.
+node 24, pnpm 10.
+
+Working rules for speed:
+- One sprint = 10-25 min, ends with a commit and a visible proof (a command output).
+- Every sprint has a "done when" line. If it is true, move on, do not polish.
+- Build against fixtures. Never wait for Dev A.
+- Commit + `git pull --rebase` + push after each sprint (small commits on main).
+- Over 50% of the time box? Take the fallback, note it in docs/decisions.md.
+
+--- Sprint 0 (code side): found Dev A already pushed scaffold + contracts + ai stubs + DB. Stubs: analyzeClip(file, quest, submissionId), buildTimeline(quest, analyses, brand, clipUrls) - signatures differ from our P1 doc, see docs/decisions.md. pnpm install/typecheck/test all green. Added fixtures/expected.json skeleton.
+
+## Phase 1 - packages/ai (T+0:45 to T+6:30)
+
+### Step 0 - together with Dev A (T+0:00 to T+0:45)
+- [x] S0.1 Monorepo scaffold: done by Dev A (pnpm workspace, tsconfig.base, apps/api, packages/ai stubs)
+- [x] S0.2 packages/contracts: Zod schemas done by Dev A (Analysis, Criterion, Timeline, Submission, Cut). Additive-only from here
+- [x] S0.3 .env.example exists. TODO (user): create .env with GEMINI_API_KEY and ANTHROPIC_API_KEY (needed from Task 2, not for Task 1)
+- [~] S0.4 fixtures/expected.json skeleton written (9 clips from fixtures/README.md). TODO (user): film the clips into fixtures/clips/, then fill evalQuest + passCriteria. Until then Task 1 uses synthetic ffmpeg clips
+Done when: `pnpm install` works, packages/ai typechecks, expected.json lists every clip. (install, typecheck and 19 tests verified green)
+
+### Task 1 - Quality gate with ffmpeg (T+0:45 to T+1:45, 1h) -> MINI SPRINTS
+
+Output: `checkQuality(filePath): Promise<Analysis["quality"]>` in packages/ai/src/quality/.
+Rejects only obvious garbage. Night shots are dark on purpose: be lenient.
+
+| Sprint | Time | What | Done when |
+|---|---|---|---|
+| 1.1 | 10 min | `run()` helper (spawn ffmpeg/ffprobe, capture stderr, timeout 30s). `probe()` via ffprobe JSON: durationSec, width, height, fps, rotation, hasAudio | `probe(fixture)` prints correct values for 2 clips |
+| 1.2 | 15 min | `blackRatio` via blackdetect (parse black_duration / total duration, pix_th 0.10) | good clip ~0, black fixture >0.9 |
+| 1.3 | 15 min | `blurScore` via blurdetect (average over frames, sample at 2 fps to stay fast) | blurry fixture clearly separated from sharp one; threshold picked from numbers, not guessed |
+| 1.4 | 10 min | `loudnessLufs` via ebur128 (parse integrated I:) + silent-audio detection (no audio stream or LUFS below -60) | loud clip gives plausible LUFS, silent clip flagged |
+| 1.5 | 10 min | `checkQuality()` combines all, applies lenient thresholds -> `ok` + `reason`. Run the 5 ffmpeg calls in parallel with Promise.all | each fixture returns the expected ok/reason from expected.json |
+| 1.6 | 5 min | Zod-validate output against contracts, tiny `pnpm --filter ai test:quality` script, commit + push, tell Dev A the export is ready | typecheck passes, pushed |
+
+Rejection rules (starting values, tune in 1.5 with real numbers):
+- reject if durationSec < 2
+- reject if blackRatio > 0.85
+- reject if blurScore indicates extreme blur (threshold from fixtures)
+- silent audio: NOT a rejection, just a flag in `reason` (festival clips can be music-only)
+- rejected clips never reach Gemini (enforced in analyzeClip, Task 2)
+
+Fallbacks:
+- A filter output is hard to parse in 1.3/1.4 -> use ffprobe frame sampling or skip the metric for the demo and set it to a neutral value, note in decisions.md.
+- Task takes > 1h30 -> ship 1.1, 1.2, 1.5 (duration + black + audio), defer blur.
+
+### Task 2 - Gemini analysis (T+1:45 to T+3:30, 1h 45) -> sprints later
+- [ ] 2.1 Gemini Files API upload + wait until ACTIVE (15 min)
+- [ ] 2.2 Structured JSON call with Zod-derived schema, festival-aware safety prompt (30 min)
+- [ ] 2.3 criteria with evidenceSec + reason, roles, bestSegment, summary (20 min)
+- [ ] 2.4 score = criteria 60 + quality 20 + hook 20 (10 min)
+- [ ] 2.5 Zod validate + retry once on invalid JSON (10 min)
+- [ ] 2.6 analyzeClip(): quality gate first, reject = no Gemini call (10 min)
+- [ ] 2.7 hash-based cache (pulled forward from Task 6, it saves time while tuning) (10 min)
+Done when: a fixture clip returns a full valid Analysis. Fallback: if Files API upload is slow, inline base64 for clips under 20 MB.
+
+### Checkpoint T+3:30 with Dev A (15 min max)
+- [ ] fixture clip goes upload -> SCORED through the API
+
+### Task 4 - Quest -> criteria (T+3:45, 30 min)
+- [ ] 4.1 questToCriteria() Claude call, structured output, Zod validate (20 min)
+- [ ] 4.2 try with 3 sample quests (10 min)
+
+### Task 5 - Ranking + timeline (T+4:15, 1h 15)
+- [ ] 5.1 rankClips deterministic part: drop rejected + not brandSafe, sort by score (10 min)
+- [ ] 5.2 rankClips Claude re-order over top 10 summaries (20 min)
+- [ ] 5.3 buildTimeline deterministic fallback FIRST: top = hook, next 2 = content, CTA (15 min)
+- [ ] 5.4 buildTimeline Claude version + captions, total 15-30s, Zod validate (30 min)
+
+### Task 6 - Eval and tuning (T+5:30, 1h)
+- [ ] 6.1 `pnpm eval` over all fixtures vs expected.json, pass/fail per clip (20 min)
+- [ ] 6.2 tune prompt and thresholds until demo clips behave (40 min)
+
+### Checkpoint T+6:30 (end of phase 1)
+- [ ] `pnpm e2e` passes with real AI (Dev A runs it)
+- [ ] eval result written in docs/decisions.md
+- [ ] packages/ai frozen (prompt fixes and bugfixes only)
+
+--- Sprint 0 (code side): found Dev A already pushed scaffold + contracts + ai stubs + DB. Stubs: analyzeClip(file, quest, submissionId), buildTimeline(quest, analyses, brand, clipUrls) - signatures differ from our P1 doc, see docs/decisions.md. pnpm install/typecheck/test all green. Added fixtures/expected.json skeleton.
+
+## Phase 2 - apps/web (T+6:30 to T+10:30)
+
+Prep during phase 1 idle time (optional, only if ahead): scaffold Vite + Tailwind in apps/web and an API client typed from contracts.
+
+- [ ] T1 Scaffold + quests (T+6:30, 1h): shell, API client, quest list, create quest (text -> criteria -> save), brand form
+- [ ] T2 Submissions + evidence (T+7:30, 1h 30): grid sorted by score, 5s auto-refresh, clip detail with seek to evidenceSec, rejected tab, not-brand-safe badge
+- [ ] Checkpoint T+9:00 with Dev A: phone upload appears scored in web
+- [ ] T4 Cut builder (T+9:15, 1h): build cut, progress, player, clips used + why, approve + download. Fallback: timeline JSON storyboard while rendering
+- [ ] T5 Polish (T+10:15, 15 min): empty/error states, festival header
+- [ ] T+10:30 feature freeze, then rehearsal, backup demo video, pitch together
+
+--- Sprint 0 (code side): found Dev A already pushed scaffold + contracts + ai stubs + DB. Stubs: analyzeClip(file, quest, submissionId), buildTimeline(quest, analyses, brand, clipUrls) - signatures differ from our P1 doc, see docs/decisions.md. pnpm install/typecheck/test all green. Added fixtures/expected.json skeleton.
+
+## Log (add one line per finished sprint: time, what, anything surprising)
+
+- Sprint 0 (code side): found Dev A already pushed scaffold + contracts + ai stubs + DB. Stubs: analyzeClip(file, quest, submissionId), buildTimeline(quest, analyses, brand, clipUrls) - signatures differ from our P1 doc, see docs/decisions.md. pnpm install/typecheck/test all green. Added fixtures/expected.json skeleton.
