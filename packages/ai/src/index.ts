@@ -3,6 +3,8 @@
 // can be built before the real pipeline exists. Signatures are the contract.
 
 import { createHash } from "node:crypto";
+
+export { QUALITY_THRESHOLDS, checkQuality } from "./quality/index";
 import type {
   Analysis,
   Brand,

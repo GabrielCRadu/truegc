@@ -96,3 +96,20 @@ Format: what we decided - why - what it costs if wrong.
 - Render speed on the dev laptop: about 5-6 s per second of output, so a
   30 s cut takes 2.5-3 min. Output is BT.709 tv-range H.264 so phones play
   it correctly.
+
+## Task 1 - quality gate (Dev B)
+
+- `checkQuality(filePath): Promise<Quality>` is exported from `@truegc/ai`
+  (additive; the four stub functions are unchanged). It throws if the file is
+  not readable media, so a corrupt upload becomes "processing error" in the
+  job runner. Rejection reasons are plain text ("too short", "too dark",
+  "too blurry"), joined with "; " when there are several.
+- Thresholds (`QUALITY_THRESHOLDS`): min 2 s, black ratio above 0.85, blur
+  score above 35. Lenient on purpose. The blur value is a guess from
+  synthetic clips and gets recalibrated on the real fixture clips.
+- Silent or muted clips are NOT rejected. An ok clip with no sound gets
+  `reason: "no sound (flag only)"`; the contract has no separate field. If the
+  UI should show it as a badge we add an optional `silent` field to Quality.
+- Tests generate their own clips with ffmpeg (no fixtures needed):
+  `pnpm --filter @truegc/ai test`. To see numbers on real clips:
+  `pnpm --filter @truegc/ai quality ../../fixtures/clips/*.mp4`.
