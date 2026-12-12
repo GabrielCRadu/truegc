@@ -51,7 +51,18 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
   return (
     <View
       accessibilityRole="tablist"
-      style={{ backgroundColor: colors.surface, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 12) + 6 }}
+      style={{
+        backgroundColor: colors.surface,
+        paddingTop: 12,
+        paddingBottom: Math.max(insets.bottom, 12) + 6,
+        // Soft upward shadow so the bar sits above the content.
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
+        elevation: 12,
+        zIndex: 1,
+      }}
     >
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: "row" }}>
         {width > 0 && (
