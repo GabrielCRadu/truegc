@@ -1,7 +1,8 @@
+import Feather from "@expo/vector-icons/Feather";
 import { router, useLocalSearchParams } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getClip } from "../clip";
 import { Badge, Button, H, Sheet } from "../components/ui";
@@ -10,7 +11,7 @@ import { usePerson } from "../person";
 import { colors, type } from "../theme";
 import { sendClip, type UploadHandle } from "../upload";
 
-type Phase = "preview" | "confirm" | "uploading" | "failed" | "sent";
+type Phase = "preview" | "discard" | "confirm" | "uploading" | "failed" | "sent";
 
 export default function Send() {
   const { questId } = useLocalSearchParams<{ questId: string }>();
@@ -25,6 +26,27 @@ export default function Send() {
   });
   const [paused, setPaused] = useState(false);
 
+  // What "discard" leads to: film again, or leave.
+  const retake = useRef(false);
+  const askDiscard = (again: boolean) => {
+    retake.current = again;
+    setPhase("discard");
+  };
+  const discard = () => {
+    if (retake.current) router.replace({ pathname: "/camera", params: { questId } });
+    else router.dismissTo("/quests");
+  };
+
+  // Android back must not silently throw the clip away.
+  useEffect(() => {
+    if (phase === "sent") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (phase !== "uploading") askDiscard(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [phase]);
+
   const togglePlay = () => {
     if (paused) player.play();
     else player.pause();
@@ -32,9 +54,10 @@ export default function Send() {
   };
 
   const send = async () => {
-    if (!person || !questId || !uri) return;
+    if (!person || !questId || !uri || handle.current) return;
     if (!hasConsent(person.id)) return router.replace("/welcome");
     player.pause();
+    setPaused(true);
     setProgress(0);
     setPhase("uploading");
     const h = sendClip(questId, person.id, uri, setProgress);
@@ -45,6 +68,7 @@ export default function Send() {
       setPhase("sent");
     } catch {
       if (handle.current !== h) return; // cancelled
+      handle.current = null;
       setPhase("failed");
     }
   };
@@ -65,8 +89,8 @@ export default function Send() {
           <H level="hero" style={{ textAlign: "center" }}>{t.send.sent}</H>
         </View>
         <View style={{ gap: 12 }}>
-          <Button label={t.send.seeProfile} icon="user" onPress={() => router.replace("/profile")} />
-          <Button label={t.send.moreQuests} kind="secondary" icon="target" onPress={() => router.replace("/quests")} />
+          <Button label={t.send.seeProfile} icon="user" onPress={() => router.dismissTo("/profile")} />
+          <Button label={t.send.moreQuests} kind="secondary" icon="target" onPress={() => router.dismissTo("/quests")} />
         </View>
       </SafeAreaView>
     );
@@ -90,6 +114,9 @@ export default function Send() {
           </View>
         )}
       </Pressable>
+      <Pressable style={s.close} onPress={() => askDiscard(false)} hitSlop={6} accessibilityRole="button" accessibilityLabel={t.common.close}>
+        <Feather name="x" size={22} color="#FFFFFF" />
+      </Pressable>
       <View style={s.actions}>
         {phase === "failed" && (
           <View style={s.error} accessibilityLiveRegion="polite">
@@ -98,10 +125,19 @@ export default function Send() {
           </View>
         )}
         <Button label={phase === "failed" ? t.common.retry : t.send.send} icon="send" onPress={() => setPhase("confirm")} />
-        <Button label={t.send.retake} kind="secondary" icon="rotate-ccw" onPress={() => router.replace({ pathname: "/camera", params: { questId } })} />
+        <Button label={t.send.retake} kind="secondary" icon="rotate-ccw" onPress={() => askDiscard(true)} />
       </View>
-      <Sheet visible={phase === "confirm" || phase === "uploading"} onClose={phase === "confirm" ? () => setPhase("preview") : undefined}>
-        {phase === "confirm" ? (
+      <Sheet
+        visible={phase === "discard" || phase === "confirm" || phase === "uploading"}
+        onClose={phase === "uploading" ? undefined : () => setPhase("preview")}
+      >
+        {phase === "discard" ? (
+          <>
+            <H level="title">{t.send.discardTitle}</H>
+            <Button label={t.send.discard} icon="trash-2" onPress={discard} />
+            <Button label={t.send.keep} kind="secondary" onPress={() => setPhase("preview")} />
+          </>
+        ) : phase === "confirm" ? (
           <>
             <H level="title">{t.send.confirmTitle}</H>
             <Button label={t.send.confirmYes} icon="send" onPress={send} />
@@ -125,6 +161,7 @@ export default function Send() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  close: { position: "absolute", top: 56, left: 28, width: 48, height: 48, borderRadius: 24, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" },
   paused: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   video: { flex: 1, margin: 16, marginBottom: 8, borderRadius: 24, overflow: "hidden", backgroundColor: colors.surface },
   actions: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },

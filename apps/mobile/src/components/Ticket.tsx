@@ -9,26 +9,25 @@ import type { IconName } from "./ui";
 
 export function questIcon(q: Pick<Quest, "said" | "visible">): IconName {
   if (q.said?.trim()) return "mic";
-  if (q.visible?.trim()) return "eye";
   return "video";
 }
 
 const STUB = 76;
 const NOTCH = 22;
 
-export function Ticket({ quest, onPress }: { quest: Quest; onPress: () => void }) {
+export function Ticket({ quest, done, onPress }: { quest: Quest; done: boolean; onPress: () => void }) {
   const c = ticketColors(quest.brand?.primaryColor);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${quest.title}. ${t.quests.duration}. ${questPrompt(quest)}`}
+      accessibilityLabel={`${quest.title}. ${t.quests.duration}. ${questPrompt(quest)}${done ? ` ${t.quests.done}.` : ""}`}
       accessibilityHint={t.quests.open}
       style={({ pressed }) => [s.ticket, { backgroundColor: c.bg }, pressed && { backgroundColor: colors.raised }, pressed && { transform: [{ scale: 0.98 }] }]}
     >
       <View style={s.stub}>
-        <Feather name={questIcon(quest)} size={26} color={c.fg} />
-        <Text style={[s.secs, { color: c.fg }]}>{t.quests.seconds}</Text>
+        <Feather name={done ? "check-circle" : questIcon(quest)} size={26} color={c.fg} />
+        <Text style={[s.secs, { color: c.fg }]}>{done ? t.quests.done : t.quests.seconds}</Text>
       </View>
 
       <View style={s.tear}>

@@ -12,7 +12,7 @@ function roCount(n: number, one: string, many: string): string {
 
 const ro = {
   tabs: { feed: "Feed", quests: "Provocări", profile: "Profil" },
-  common: { retry: "Încearcă din nou", cancel: "Anulează", close: "Închide", network: "Nu ne putem conecta. Verifică internetul și încearcă din nou." },
+  common: { offline: "Fără conexiune. Datele pot fi vechi.", retry: "Încearcă din nou", cancel: "Anulează", close: "Închide", network: "Nu ne putem conecta. Verifică internetul și încearcă din nou." },
   welcome: {
     continue: "Intră în aplicație",
     busy: "Un moment…",
@@ -30,6 +30,7 @@ const ro = {
     empty: "Nu e nicio provocare acum. Revino mai târziu.",
     count: (n: number) => roCount(n, "provocare", "provocări"),
     seconds: "30 s",
+    done: "Trimisă",
     duration: "30 de secunde",
     open: "Deschide provocarea",
     film: "Filmează",
@@ -43,6 +44,8 @@ const ro = {
     flip: "Întoarce camera",
     record: "Începe filmarea",
     stop: "Oprește filmarea",
+    failed: "Filmarea nu a reușit. Încearcă din nou.",
+    openSettings: "Deschide setările",
     minimum: "Minimum 3 secunde",
   },
   send: {
@@ -51,7 +54,10 @@ const ro = {
     uploading: "Se trimite clipul",
     confirmTitle: "Trimiți acest clip?",
     confirmYes: "Da, trimite",
-    confirmNo: "Mai verific",
+    confirmNo: "Nu încă",
+    discardTitle: "Ștergi clipul?",
+    discard: "Șterge",
+    keep: "Păstrează",
     sent: "Trimis!",
     seeProfile: "Vezi în profil",
     moreQuests: "Altă provocare",
@@ -59,16 +65,22 @@ const ro = {
     failed: "Clipul nu s-a trimis. Verifică internetul și încearcă din nou.",
   },
   profile: {
-    sent: "trimise",
+    sent: "Trimise",
     sentCount: (n: number) => roCount(n, "clip trimis", "clipuri trimise"),
-    inFeed: "în feed",
-    rejected: "respinse",
+    inFeed: "În feed",
+    rejected: "Respinse",
+    terms: "Termeni",
+    watch: "Vezi clipul",
     clips: "Clipurile tale",
     empty: "Nu ai trimis încă niciun clip.",
     toQuests: "Alege o provocare",
     state: { checking: "Se verifică", accepted: "Acceptat", inFeed: "În feed", rejected: "Respins" },
     reasons: {
-      quality: "Clipul e prea întunecat, neclar sau prea scurt. Filmează din nou, cu mai multă lumină.",
+      quality: "Clipul nu are calitatea necesară. Filmează din nou.",
+      dark: "Clipul e prea întunecat. Filmează la mai multă lumină.",
+      blurry: "Clipul e neclar. Șterge lentila și ține telefonul nemișcat.",
+      short: "Clipul e prea scurt.",
+      long: "Clipul e prea lung.",
       safety: "Clipul nu respectă regulile provocării.",
       processing: "N-am putut procesa clipul. Filmează din nou.",
     },
@@ -82,7 +94,7 @@ type Strings = typeof ro;
 
 const en: Strings = {
   tabs: { feed: "Feed", quests: "Quests", profile: "Profile" },
-  common: { retry: "Try again", cancel: "Cancel", close: "Close", network: "Cannot connect. Check your connection and try again." },
+  common: { offline: "No connection. This may be out of date.", retry: "Try again", cancel: "Cancel", close: "Close", network: "Cannot connect. Check your connection and try again." },
   welcome: {
     continue: "Enter the app",
     busy: "One moment…",
@@ -100,6 +112,7 @@ const en: Strings = {
     empty: "No quests right now. Check back later.",
     count: (n: number) => (n === 1 ? "1 quest" : `${n} quests`),
     seconds: "30 s",
+    done: "Sent",
     duration: "30 seconds",
     open: "Open quest",
     film: "Film",
@@ -113,6 +126,8 @@ const en: Strings = {
     flip: "Flip camera",
     record: "Start recording",
     stop: "Stop recording",
+    failed: "Recording failed. Try again.",
+    openSettings: "Open settings",
     minimum: "At least 3 seconds",
   },
   send: {
@@ -121,7 +136,10 @@ const en: Strings = {
     uploading: "Sending your clip",
     confirmTitle: "Send this clip?",
     confirmYes: "Yes, send",
-    confirmNo: "Check again",
+    confirmNo: "Not yet",
+    discardTitle: "Delete this clip?",
+    discard: "Delete",
+    keep: "Keep it",
     sent: "Sent!",
     seeProfile: "See in profile",
     moreQuests: "Another quest",
@@ -129,16 +147,22 @@ const en: Strings = {
     failed: "The clip was not sent. Check your connection and try again.",
   },
   profile: {
-    sent: "sent",
+    sent: "Sent",
     sentCount: (n: number) => (n === 1 ? "1 clip sent" : `${n} clips sent`),
-    inFeed: "in feed",
-    rejected: "rejected",
+    inFeed: "In feed",
+    rejected: "Rejected",
+    terms: "Terms",
+    watch: "Watch clip",
     clips: "Your clips",
     empty: "You have not sent any clips yet.",
     toQuests: "Pick a quest",
     state: { checking: "Checking", accepted: "Accepted", inFeed: "In feed", rejected: "Rejected" },
     reasons: {
-      quality: "The clip is too dark, blurry or short. Film again with more light.",
+      quality: "The clip is not good enough. Film it again.",
+      dark: "The clip is too dark. Film with more light.",
+      blurry: "The clip is blurry. Wipe the lens and hold still.",
+      short: "The clip is too short.",
+      long: "The clip is too long.",
       safety: "The clip does not follow the quest rules.",
       processing: "We could not process the clip. Film again.",
     },
@@ -165,7 +189,10 @@ export function questPrompt(q: QuestText): string {
 /** Reject reason from the pipeline ("quality: ...", "safety: ...") in the app language. */
 export function rejectText(reason?: string | null): string {
   const r = (reason ?? "").toLowerCase();
-  if (r.startsWith("quality")) return t.profile.reasons.quality;
+  if (r.startsWith("quality")) {
+    const kind = (["dark", "blurry", "short", "long"] as const).find((k) => r.includes(`too ${k}`));
+    return t.profile.reasons[kind ?? "quality"];
+  }
   if (r.startsWith("safety")) return t.profile.reasons.safety;
   if (r.includes("error")) return t.profile.reasons.processing;
   return reason?.trim() || t.profile.rejectedFallback;

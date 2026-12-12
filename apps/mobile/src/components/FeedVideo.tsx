@@ -3,7 +3,7 @@ import { useEvent } from "expo";
 import { useFocusEffect } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useCallback, useEffect } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { fixUrl } from "../api";
 import { t } from "../i18n";
 import { colors, type } from "../theme";
@@ -15,6 +15,8 @@ export function FeedVideo({ item, width, active, onPlay }: { item: FeedItem; wid
     p.loop = true;
   });
   const { isPlaying } = useEvent(player, "playingChange", { isPlaying: player.playing });
+
+  const { status } = useEvent(player, "statusChange", { status: player.status });
 
   const pause = useCallback(() => {
     try {
@@ -34,6 +36,8 @@ export function FeedVideo({ item, width, active, onPlay }: { item: FeedItem; wid
   const toggle = () => {
     if (isPlaying) return pause();
     onPlay();
+    // A failed load is retried on the next tap.
+    if (status === "error") player.replace(fixUrl(item.videoUrl));
     player.play();
   };
 
@@ -45,10 +49,15 @@ export function FeedVideo({ item, width, active, onPlay }: { item: FeedItem; wid
         accessibilityLabel={`${isPlaying ? t.feed.pause : t.feed.play}: ${item.campaignName}`}
       >
         <VideoView player={player} style={[s.video, { width, height: (width * 16) / 9 }]} contentFit="cover" nativeControls={false} />
-        {!isPlaying && (
+        {status === "loading" && (
+          <View style={s.playWrap} pointerEvents="none">
+            <ActivityIndicator size="large" color={colors.text} />
+          </View>
+        )}
+        {!isPlaying && status !== "loading" && (
           <View style={s.playWrap} pointerEvents="none">
             <View style={s.play}>
-              <Feather name="play" size={30} color={colors.onAccent} style={{ marginLeft: 4 }} />
+              <Feather name={status === "error" ? "rotate-ccw" : "play"} size={30} color={colors.onAccent} style={{ marginLeft: status === "error" ? 0 : 4 }} />
             </View>
           </View>
         )}

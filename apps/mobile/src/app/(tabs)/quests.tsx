@@ -1,12 +1,13 @@
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, cacheQuests } from "../../api";
 import { QuestSheet } from "../../components/QuestSheet";
 import { Ticket } from "../../components/Ticket";
-import { ErrorView, H, Loading, P } from "../../components/ui";
+import { ErrorView, H, Loading, OfflineNote, P } from "../../components/ui";
 import { t } from "../../i18n";
+import { usePerson } from "../../person";
 import { colors, type } from "../../theme";
 import type { Campaign, Quest } from "../../types";
 
@@ -15,6 +16,9 @@ export default function Quests() {
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState<Quest | null>(null);
+  const [done, setDone] = useState<Set<string>>(new Set());
+  const { person } = usePerson();
+  const leaving = useRef(false); // a double tap must not open two cameras
 
   const load = useCallback(async () => {
     try {
@@ -29,8 +33,15 @@ export default function Quests() {
 
   useFocusEffect(
     useCallback(() => {
+      leaving.current = false;
       load();
-    }, [load]),
+      if (!person) return;
+      // Only for the check marks: the list works without it.
+      api.profile(person.id).then(
+        (p) => setDone(new Set(p.videos.filter((v) => v.state !== "REJECTED").map((v) => v.submission.questId))),
+        () => {},
+      );
+    }, [load, person]),
   );
 
   const refresh = async () => {
@@ -40,7 +51,8 @@ export default function Quests() {
   };
 
   const film = () => {
-    if (!open) return;
+    if (!open || leaving.current) return;
+    leaving.current = true;
     const questId = open.id;
     setOpen(null);
     router.push({ pathname: "/camera", params: { questId } });
@@ -59,6 +71,7 @@ export default function Quests() {
         stickySectionHeadersEnabled={false}
         contentContainerStyle={s.list}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+        ListHeaderComponent={<OfflineNote visible={error} />}
         ListEmptyComponent={<P muted>{t.quests.empty}</P>}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
         renderSectionHeader={({ section }) => (
@@ -67,7 +80,8 @@ export default function Quests() {
             <Text style={s.count}>{t.quests.count(section.data.length)}</Text>
           </View>
         )}
-        renderItem={({ item }) => <Ticket quest={item} onPress={() => setOpen(item)} />}
+        extraData={done}
+        renderItem={({ item }) => <Ticket quest={item} done={done.has(item.id)} onPress={() => setOpen(item)} />}
       />
       <QuestSheet quest={open} onClose={() => setOpen(null)} onFilm={film} />
     </SafeAreaView>

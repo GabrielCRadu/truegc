@@ -1,13 +1,14 @@
 import Feather from "@expo/vector-icons/Feather";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { api } from "../../api";
-import { Badge, Button, ErrorView, H, Loading, P, Sheet, type IconName } from "../../components/ui";
+import { api, ApiError } from "../../api";
+import { ClipPlayer } from "../../components/ClipPlayer";
+import { Badge, Button, ErrorView, H, Loading, OfflineNote, P, Sheet, type IconName } from "../../components/ui";
 import { rejectText, t } from "../../i18n";
 import { usePerson } from "../../person";
-import { colors, type } from "../../theme";
+import { colors, TOUCH, type } from "../../theme";
 import type { Profile as ProfileData, ProfileVideoState } from "../../types";
 
 type Video = ProfileData["videos"][number];
@@ -19,20 +20,30 @@ const STATE: Record<ProfileVideoState, { label: string; icon: IconName; color: s
   REJECTED: { label: t.profile.state.rejected, icon: "x", color: colors.raised, fg: colors.text },
 };
 
+const two = (n: number) => String(n).padStart(2, "0");
+/** "12.12, 18:30" in the phone's time zone. */
+const when = (iso: string) => {
+  const d = new Date(iso);
+  return `${two(d.getDate())}.${two(d.getMonth() + 1)}, ${two(d.getHours())}:${two(d.getMinutes())}`;
+};
+
 export default function Profile() {
-  const { person } = usePerson();
+  const { person, terms, choose } = usePerson();
   const [data, setData] = useState<ProfileData | null>(null);
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [rejected, setRejected] = useState<Video | null>(null);
+  const [open, setOpen] = useState<Video | null>(null);
+  const [showTerms, setShowTerms] = useState(false);
 
   const load = useCallback(async () => {
     if (!person) return;
     try {
       setData(await api.profile(person.id));
       setError(false);
-    } catch {
+    } catch (e) {
+      // The account no longer exists on the server: start over.
+      if (e instanceof ApiError && e.status === 404) return choose(null);
       setError(true);
     }
   }, [person]);
@@ -60,9 +71,9 @@ export default function Profile() {
   };
 
   const filmAgain = () => {
-    if (!rejected) return;
-    const questId = rejected.submission.questId;
-    setRejected(null);
+    if (!open) return;
+    const questId = open.submission.questId;
+    setOpen(null);
     router.push({ pathname: "/camera", params: { questId } });
   };
 
@@ -86,6 +97,7 @@ export default function Profile() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
         ListHeaderComponent={
           <View style={{ gap: 20, marginBottom: 28 }}>
+            <OfflineNote visible={error} />
             <View style={s.who}>
               <View style={s.avatar}>
                 <Text style={s.initial}>{data.user.name.charAt(0).toUpperCase()}</Text>
@@ -110,14 +122,21 @@ export default function Profile() {
             <Button label={t.profile.toQuests} icon="target" onPress={() => router.navigate("/quests")} style={{ alignSelf: "stretch" }} />
           </View>
         }
+        ListFooterComponent={
+          terms ? (
+            <Pressable onPress={() => setShowTerms(true)} style={s.terms} accessibilityRole="button">
+              <Feather name="file-text" size={18} color={colors.muted} />
+              <Text style={[type.label, { color: colors.muted }]}>{t.profile.terms}</Text>
+            </Pressable>
+          ) : undefined
+        }
         renderItem={({ item }) => {
           const st = STATE[item.state];
-          const tappable = item.state === "REJECTED";
           return (
             <Pressable
-              disabled={!tappable}
-              onPress={() => setRejected(item)}
-              accessibilityRole={tappable ? "button" : "text"}
+              onPress={() => setOpen(item)}
+              accessibilityRole="button"
+              accessibilityHint={t.profile.watch}
               accessibilityLabel={`${item.questTitle}. ${st.label}`}
               style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.raised }]}
             >
@@ -127,22 +146,43 @@ export default function Profile() {
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[type.headline, { fontSize: 18, color: colors.text }]} numberOfLines={1}>{item.questTitle}</Text>
                 <Text style={[type.label, { color: colors.text }]}>{st.label}</Text>
-                {!!item.campaignName && (
-                  <Text style={[type.caption, { color: colors.muted }]} numberOfLines={1}>{item.campaignName}</Text>
-                )}
+                <Text style={[type.caption, { color: colors.muted }]} numberOfLines={1}>
+                  {[when(item.submission.createdAt), item.campaignName].filter(Boolean).join("  ")}
+                </Text>
               </View>
-              {tappable && <Feather name="chevron-right" size={22} color={colors.muted} />}
+              <Feather name="play" size={20} color={colors.muted} />
             </Pressable>
           );
         }}
       />
-      <Sheet visible={!!rejected} onClose={() => setRejected(null)}>
-        <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
-          <Badge name="x" color={colors.raised} size={52} />
-          <H level="title" style={{ flex: 1 }}>{t.profile.rejectedTitle}</H>
-        </View>
-        <P>{rejectText(rejected?.submission.rejectReason)}</P>
-        <Button label={t.profile.filmAgain} icon="video" onPress={filmAgain} />
+      <Sheet visible={!!open} onClose={() => setOpen(null)}>
+        {open && (
+          <>
+            <View style={{ gap: 2 }}>
+              <H level="title">{open.questTitle}</H>
+              <Text style={[type.label, { color: colors.muted }]}>{STATE[open.state].label}</Text>
+            </View>
+            <ClipPlayer key={open.submission.id} submissionId={open.submission.id} />
+            {open.state === "REJECTED" && (
+              <>
+                <P>{rejectText(open.submission.rejectReason)}</P>
+                <Button label={t.profile.filmAgain} icon="video" onPress={filmAgain} />
+              </>
+            )}
+          </>
+        )}
+      </Sheet>
+      <Sheet visible={showTerms} onClose={() => setShowTerms(false)}>
+        {terms && (
+          <>
+            <H level="title">{terms.title}</H>
+            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12 }}>
+              {terms.points.map((p, i) => (
+                <P key={i}>{p}</P>
+              ))}
+            </ScrollView>
+          </>
+        )}
       </Sheet>
     </SafeAreaView>
   );
@@ -159,6 +199,7 @@ const s = StyleSheet.create({
   statValue: { ...type.display, color: colors.text },
   statLabel: { ...type.caption, color: colors.muted },
   row: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: colors.surface, borderRadius: 18, padding: 14, minHeight: 80 },
+  terms: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: TOUCH, marginTop: 20 },
   outline: { borderRadius: 22, borderWidth: 1.5, borderColor: colors.text, margin: -1.5 },
   empty: { alignItems: "center", gap: 14, backgroundColor: colors.surface, borderRadius: 20, padding: 24 },
 });

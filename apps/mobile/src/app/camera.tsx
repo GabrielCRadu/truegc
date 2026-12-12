@@ -1,10 +1,11 @@
 import Feather from "@expo/vector-icons/Feather";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import * as Brightness from "expo-brightness";
 import { CameraView, useCameraPermissions, useMicrophonePermissions, type CameraType } from "expo-camera";
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useRef, useState } from "react";
-import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AppState, Linking, PanResponder, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getQuest } from "../api";
 import { setClip } from "../clip";
@@ -23,14 +24,40 @@ export default function Camera() {
   const { questId } = useLocalSearchParams<{ questId: string }>();
   const cam = useRef<CameraView>(null);
   const discard = useRef(false);
-  const [camPerm, askCam] = useCameraPermissions();
-  const [micPerm, askMic] = useMicrophonePermissions();
+  const [camPerm, askCam, getCam] = useCameraPermissions();
+  const [micPerm, askMic, getMic] = useMicrophonePermissions();
   const [quest, setQuest] = useState<Quest | null>(null);
   const [facing, setFacing] = useState<CameraType>("back");
   const [torch, setTorch] = useState(false);
   const [ready, setReady] = useState(false);
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [zoom, setZoom] = useState(0); // 0..1, set by pinching
+
+  const zoomNow = useRef(0);
+  zoomNow.current = zoom;
+  const pinch = useRef({ from: 0, distance: 0 });
+  const pinchZoom = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onPanResponderGrant: () => {
+          pinch.current.distance = 0;
+        },
+        onPanResponderMove: (e) => {
+          const [a, b] = e.nativeEvent.touches;
+          if (!a || !b) {
+            pinch.current.distance = 0;
+            return;
+          }
+          const d = Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
+          if (!pinch.current.distance) pinch.current = { from: zoomNow.current, distance: d };
+          else setZoom(Math.min(1, Math.max(0, pinch.current.from + (d - pinch.current.distance) / 700)));
+        },
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (questId) getQuest(questId).then(setQuest, () => setQuest(null));
@@ -49,6 +76,11 @@ export default function Camera() {
   // still hands back a file, which must not open the send screen.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
+      // Back from Settings: pick up a permission granted there.
+      if (state === "active") {
+        getCam();
+        getMic();
+      }
       if (state !== "background") return;
       discard.current = true;
       cam.current?.stopRecording();
@@ -89,7 +121,7 @@ export default function Camera() {
         <Badge name="camera" color={colors.accent} fg={colors.onAccent} size={72} />
         <H level="title" style={{ textAlign: "center" }}>{t.camera.permissionTitle}</H>
         <Button
-          label={t.camera.allow}
+          label={blocked ? t.camera.openSettings : t.camera.allow}
           style={{ alignSelf: "stretch" }}
           onPress={async () => {
             if (blocked) return Linking.openSettings();
@@ -105,6 +137,7 @@ export default function Camera() {
   const record = async () => {
     if (!cam.current || recording) return;
     discard.current = false;
+    setFailed(false);
     setRecording(true);
     try {
       const res = await cam.current.recordAsync({ maxDuration: MAX_SEC });
@@ -114,7 +147,8 @@ export default function Camera() {
         router.replace({ pathname: "/send", params: { questId } });
       }
     } catch {
-      // Recording failed or was interrupted; stay on the camera.
+      // Stay on the camera and say so.
+      if (!discard.current) setFailed(true);
     } finally {
       setRecording(false);
     }
@@ -140,11 +174,14 @@ export default function Camera() {
         mode="video"
         facing={facing}
         enableTorch={torch && facing === "back"}
+        zoom={zoom}
+        onMountError={() => setFailed(true)}
         // Best-effort: the device may pick a lower quality or ignore the bitrate.
         videoQuality="1080p"
         videoBitrate={8_000_000}
         onCameraReady={() => setReady(true)}
       />
+      <View style={StyleSheet.absoluteFill} {...pinchZoom.panHandlers} />
       <StatusBar style={screenFlash ? "dark" : "light"} />
       {screenFlash && <View pointerEvents="none" style={s.flash} />}
       <SafeAreaView style={s.overlay} pointerEvents="box-none">
@@ -165,17 +202,18 @@ export default function Camera() {
               </Text>
             </View>
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <IconButton name={torch ? "zap" : "zap-off"} label={torch ? t.camera.torchOff : t.camera.torchOn} onPress={() => setTorch((v) => !v)} />
-              <IconButton name="refresh-cw" label={t.camera.flip} disabled={recording} onPress={() => setFacing((f) => (f === "back" ? "front" : "back"))} />
+              <IconButton name="zap" active={torch} label={torch ? t.camera.torchOff : t.camera.torchOn} onPress={() => setTorch((v) => !v)} />
+              <IconButton name="flip" label={t.camera.flip} disabled={recording} onPress={() => setFacing((f) => (f === "back" ? "front" : "back"))} />
             </View>
           </View>
         </View>
 
         <View style={{ gap: 18, paddingHorizontal: 16, paddingBottom: 20 }}>
-          {quest && !recording && (
+          {failed && <Text style={[type.caption, s.minimum, { alignSelf: "center" }]}>{t.camera.failed}</Text>}
+          {quest && (
             <View style={s.panel}>
-              <Text style={[type.headline, { color: W }]} numberOfLines={1}>{quest.title}</Text>
-              <Text style={s.stepText} numberOfLines={4}>{questPrompt(quest)}</Text>
+              {!recording && <Text style={[type.headline, { color: W }]} numberOfLines={1}>{quest.title}</Text>}
+              <Text style={s.stepText} numberOfLines={recording ? 2 : 4}>{questPrompt(quest)}</Text>
             </View>
           )}
           <View style={{ alignItems: "center", gap: 8 }}>
@@ -186,9 +224,12 @@ export default function Camera() {
               accessibilityLabel={recording ? t.camera.stop : t.camera.record}
               style={[s.recOuter, !ready && { opacity: 0.4 }]}
             >
-              <View style={recording ? s.recStop : s.recInner} />
+              {recording && !canStop ? (
+                <Text style={[type.title, { color: W }]}>{MIN_SEC - secs}</Text>
+              ) : (
+                <View style={recording ? s.recStop : s.recInner} />
+              )}
             </Pressable>
-            {recording && !canStop && <Text style={[type.caption, s.minimum]}>{t.camera.minimum}</Text>}
           </View>
         </View>
       </SafeAreaView>
@@ -196,7 +237,8 @@ export default function Camera() {
   );
 }
 
-function IconButton({ name, label, onPress, disabled }: { name: IconName; label: string; onPress: () => void; disabled?: boolean }) {
+function IconButton({ name, label, onPress, disabled, active }: { name: IconName | "flip"; label: string; onPress: () => void; disabled?: boolean; active?: boolean }) {
+  const color = active ? "#000" : W;
   return (
     <Pressable
       onPress={onPress}
@@ -205,9 +247,13 @@ function IconButton({ name, label, onPress, disabled }: { name: IconName; label:
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
-      style={[s.icon, disabled && { opacity: 0.4 }]}
+      style={[s.icon, active && { backgroundColor: W }, disabled && { opacity: 0.4 }]}
     >
-      <Feather name={name} size={22} color={W} />
+      {name === "flip" ? (
+        <MaterialCommunityIcons name="camera-flip-outline" size={24} color={color} />
+      ) : (
+        <Feather name={name} size={22} color={color} />
+      )}
     </Pressable>
   );
 }

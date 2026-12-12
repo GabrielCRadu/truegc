@@ -18,11 +18,13 @@ export default function Welcome() {
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [nudge, setNudge] = useState(false);
 
   if (!terms) return termsFailed ? <ErrorView message={t.common.network} onRetry={loadTerms} /> : <Loading />;
 
   const start = async () => {
-    if (!agreed || busy) return;
+    if (busy) return;
+    if (!agreed) return setNudge(true);
     setBusy(true);
     setError(false);
     try {
@@ -59,7 +61,7 @@ export default function Welcome() {
       <View style={s.footer}>
         <Pressable
           onPress={() => setAgreed((a) => !a)}
-          style={s.check}
+          style={[s.check, nudge && !agreed && s.checkNudge]}
           accessibilityRole="checkbox"
           accessibilityLabel={terms.agree}
           accessibilityState={{ checked: agreed }}
@@ -75,7 +77,7 @@ export default function Welcome() {
             <Text style={[type.caption, { color: colors.text, flex: 1 }]}>{t.common.network}</Text>
           </View>
         )}
-        <Button label={busy ? t.welcome.busy : t.welcome.continue} icon="arrow-right" onPress={start} disabled={!agreed || busy} />
+        <Button label={busy ? t.welcome.busy : t.welcome.continue} icon="arrow-right" onPress={start} disabled={busy} />
       </View>
     </SafeAreaView>
   );
@@ -89,6 +91,7 @@ const s = StyleSheet.create({
   point: { ...type.body, fontSize: 15, lineHeight: 22, color: colors.text, flex: 1 },
   footer: { padding: 20, paddingTop: 12, gap: 14, backgroundColor: colors.bg },
   check: { flexDirection: "row", gap: 12, alignItems: "center", minHeight: TOUCH },
+  checkNudge: { borderWidth: 2, borderColor: colors.text, borderRadius: 14, padding: 10 },
   box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: colors.text, alignItems: "center", justifyContent: "center" },
   checkText: { ...type.caption, fontSize: 14, lineHeight: 19, color: colors.text, flex: 1 },
 });

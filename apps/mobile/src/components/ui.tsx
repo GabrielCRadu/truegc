@@ -1,5 +1,5 @@
 import Feather from "@expo/vector-icons/Feather";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -84,10 +84,25 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
     <Modal visible={visible} transparent statusBarTranslucent animationType={reduced ? "fade" : "slide"} onRequestClose={onClose}>
       <Pressable style={s.backdrop} onPress={onClose} accessible={!!onClose} accessibilityRole="button" accessibilityLabel={t.common.close} />
       <View style={[s.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}>
-        <View style={s.grabber} />
+        {onClose && (
+          <Pressable onPress={onClose} style={s.close} hitSlop={6} accessibilityRole="button" accessibilityLabel={t.common.close}>
+            <Feather name="x" size={22} color={colors.text} />
+          </Pressable>
+        )}
         {children}
       </View>
     </Modal>
+  );
+}
+
+/** Shown when a refresh failed but older data is still on screen. */
+export function OfflineNote({ visible }: { visible: boolean }) {
+  if (!visible) return null;
+  return (
+    <View style={s.offline} accessibilityLiveRegion="polite">
+      <Feather name="wifi-off" size={16} color={colors.onAccent} />
+      <Text style={[type.caption, { color: colors.onAccent, flex: 1 }]}>{t.common.offline}</Text>
+    </View>
   );
 }
 
@@ -99,12 +114,19 @@ export function Loading() {
   );
 }
 
-export function ErrorView({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function ErrorView({ message, onRetry }: { message: string; onRetry: () => unknown }) {
+  const [busy, setBusy] = useState(false);
+  const retry = async () => {
+    setBusy(true);
+    await onRetry();
+    setBusy(false);
+  };
+  if (busy) return <Loading />;
   return (
     <View style={[s.center, { gap: 20, padding: 24 }]}>
       <Badge name="wifi-off" color={colors.raised} fg={colors.text} size={64} />
       <P muted style={{ textAlign: "center" }}>{message}</P>
-      <Button label={t.common.retry} icon="refresh-cw" onPress={onRetry} />
+      <Button label={t.common.retry} icon="refresh-cw" onPress={retry} />
     </View>
   );
 }
@@ -129,6 +151,7 @@ const s = StyleSheet.create({
     gap: 20,
     maxHeight: "88%",
   },
-  grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border },
+  close: { alignSelf: "flex-end", width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, backgroundColor: colors.raised, alignItems: "center", justifyContent: "center", marginBottom: -8 },
+  offline: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.accent, borderRadius: 14, padding: 12, marginBottom: 12 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, minHeight: TOUCH },
 });

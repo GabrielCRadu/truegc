@@ -4,7 +4,7 @@ import { FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../api";
 import { FeedVideo } from "../../components/FeedVideo";
-import { Badge, Button, ErrorView, H, Loading } from "../../components/ui";
+import { Badge, Button, ErrorView, H, Loading, OfflineNote } from "../../components/ui";
 import { t } from "../../i18n";
 import { colors } from "../../theme";
 import type { FeedItem } from "../../types";
@@ -50,6 +50,7 @@ export default function Feed() {
         keyExtractor={(i) => i.cutId}
         contentContainerStyle={s.list}
         ItemSeparatorComponent={() => <View style={{ height: 28 }} />}
+        ListHeaderComponent={<OfflineNote visible={error} />}
         ListEmptyComponent={
           <View style={s.empty}>
             <Badge name="film" color={colors.raised} fg={colors.accent} size={72} />

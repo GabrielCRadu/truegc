@@ -17,8 +17,17 @@ export function fixUrl(url: string): string {
   return url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, API_URL);
 }
 
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+/** Playback address of an attendee's own clip. */
+export const clipUrl = (submissionId: string) => `${API_URL}/submissions/${submissionId}/video`;
+
 // Festival networks are bad: never wait forever.
-const TIMEOUT_MS = 15_000;
+const TIMEOUT_MS = 25_000; // the API itself retries flaky database calls
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const abort = new AbortController();
@@ -36,7 +45,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     clearTimeout(timer);
   }
   const data = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new Error(data?.error ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`);
   return data as T;
 }
 

@@ -58,3 +58,11 @@ film and where".
 ## Contracts
 
 New `Terms` schema (additive): `GET /terms?lang=ro`.
+
+## Same data on web and phone
+
+Both read through the API. To see the same quests and campaigns, the web must
+talk to the API connected to the shared Supabase project: `GET /health` has to
+answer `"store":"supabase"` (an API started without the keys keeps its own data
+in memory). The phone lists only published campaigns in the FILMING stage;
+drafts show in the web only.
