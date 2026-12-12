@@ -4,7 +4,7 @@ Owner: Dev B. Update the checkboxes and the Status line after every sprint.
 Source of truth for scope: CLAUDE.md, docs/P1_DEV_B_INTELLIGENCE.md,
 docs/P2_DEV_B_WEB.md. This file only adds sequencing and sprint breakdown.
 
-Status: Sprint 0 done on code side (see Log). Waiting on: real clips in fixtures/clips, GEMINI_API_KEY + ANTHROPIC_API_KEY in .env. Task 1 DONE. Task 2 in progress, order changed: pure parts first (2.1-2.4), real Gemini client last (2.5) because GEMINI_API_KEY and real clips are missing.
+Status: Sprint 0 done on code side (see Log). Waiting on: real clips in fixtures/clips, GEMINI_API_KEY + ANTHROPIC_API_KEY in .env. Task 1 DONE. Task 2 in progress, order changed: pure parts first (2.1-2.4; 2.1-2.3 done), real Gemini client last (2.5) because GEMINI_API_KEY and real clips are missing.
 Clock: T+0:00 not yet set (write the real start time here: ____). Upstream docs now use numbered checkpoints instead of T+ times; the times below are only our own pacing.
 
 Environment checked: ffmpeg 8.1.2 with blackdetect, blurdetect, ebur128 and
@@ -62,9 +62,9 @@ Output: `analyzeClip(file, quest, submissionId)` in packages/ai/src/analysis/.
 
 | Sprint | Time | What | Done when |
 |---|---|---|---|
-| 2.1 | 10 min | `computeScore()` pure: criteria 60 (passed share), quality 20 (ok, minus blur/silence penalty), hook 20 (roles.hook). Rejected = 0 | unit tests on edge cases (no criteria, all pass, none pass) |
-| 2.2 | 15 min | Zod `GeminiOutput` (safety, criteria, roles, bestSegment, summary) + `toAnalysis()`: passed criteria must carry evidenceSec, clamp segment to duration, drop unknown criterion ids | invalid / partial outputs are rejected or repaired, tested |
-| 2.3 | 15 min | `buildPrompt(quest)`: festival-aware safety policy, criteria list, role definitions, evidence rules | prompt snapshot test contains every criterion id and the policy |
+| 2.1 (done) | 10 min | `computeScore()` pure: criteria 60 (passed share), quality 20 (ok, minus blur/silence penalty), hook 20 (roles.hook). Rejected = 0 | unit tests on edge cases (no criteria, all pass, none pass) |
+| 2.2 (done) | 15 min | Zod `GeminiOutput` (safety, criteria, roles, bestSegment, summary) + `toAnalysis()`: passed criteria must carry evidenceSec, clamp segment to duration, drop unknown criterion ids | invalid / partial outputs are rejected or repaired, tested |
+| 2.3 (done) | 15 min | `buildPrompt(quest)`: festival-aware safety policy, criteria list, role definitions, evidence rules | prompt snapshot test contains every criterion id and the policy |
 | 2.4 | 20 min | `analyzeClip()` orchestration with fake `GeminiPort`: quality gate first (reject = no Gemini call), parse, retry once on invalid JSON, hash cache | tests: rejected clip never calls Gemini; bad JSON retried once; cache hit skips call |
 | 2.5 | 25 min | Real `GeminiPort` with @google/genai: Files API upload, wait ACTIVE, generateContent with JSON schema. `pnpm --filter @truegc/ai analyze <clip>` smoke script | NEEDS KEY + a real clip: one clip returns a valid Analysis |
 | 2.6 | 10 min | Wire into package index behind `AI_MODE=real` (default stays stub so Dev A tests keep passing); note in decisions.md | api tests still green, real mode works with key |
@@ -120,3 +120,4 @@ Prep during phase 1 idle time (optional, only if ahead): scaffold Vite + Tailwin
 - Sprint 1.6: quality/index.ts, checkQuality + QUALITY_THRESHOLDS exported from @truegc/ai (additive), CLI `pnpm --filter @truegc/ai quality <clips>` prints numbers per clip for calibration, decisions.md note for Dev A (reason text, silent flag, thresholds). Whole-repo typecheck green, ai 32 tests + api 4 tests pass. TASK 1 COMPLETE. Open item: recalibrate blur threshold once real clips exist.
 - Sprint 2.1: computeScore in analysis/score.ts (criteria 60 share, quality 20 minus up to 10 for blur 15..35 and 5 for silence, hook 20; gate failed = 0; no criteria = neutral half). 6 tests.
 - Sprint 2.2: analysis/parse.ts: GeminiOutput schema (reuses contract Safety/CriterionResult/Roles/Segment), parseGeminiJson (accepts markdown fences, throws 'invalid Gemini output'), toAnalysis repairs model slips: passed without evidence -> not passed, unknown ids dropped, missing ids = 'not assessed', clamps, segment fitted inside clip (min 1s), safety-rejected -> brandSafe false and score 0. 8 tests, 46 total. Next: 2.3 buildPrompt.
+- Sprint 2.3: analysis/prompt.ts: buildPrompt(quest) + SAFETY_POLICY (festival norms, rejected vs brandSafe), criteria and title/description passed as quoted JSON data, evidence, roles and bestSegment (3-8 s) rules. 4 tests, 50 total. Next: 2.4 analyzeClip with fake GeminiPort.
