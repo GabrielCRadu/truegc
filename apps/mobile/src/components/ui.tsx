@@ -11,6 +11,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { colors, fonts } from "../theme";
+import { t } from "../i18n";
 
 export function Title({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
   return <Text style={[s.title, style]}>{children}</Text>;
@@ -75,7 +76,7 @@ export function ErrorView({ message, onRetry }: { message: string; onRetry: () =
   return (
     <View style={[s.center, { gap: 16, padding: 24 }]}>
       <Body muted style={{ textAlign: "center" }}>{message}</Body>
-      <Button label="Retry" onPress={onRetry} />
+      <Button label={t.common.retry} onPress={onRetry} />
     </View>
   );
 }

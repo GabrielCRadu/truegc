@@ -1,5 +1,6 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { api, fixUrl } from "./api";
+import { t } from "./i18n";
 
 export type UploadHandle = { promise: Promise<string>; cancel: () => void };
 
@@ -13,7 +14,7 @@ export function sendClip(questId: string, attendeeId: string, fileUri: string, o
 
   const promise = (async () => {
     const { submission, uploadUrl } = await api.createSubmission(questId, attendeeId);
-    if (cancelled) throw new Error("Cancelled");
+    if (cancelled) throw new Error(t.send.cancelled);
     task = FileSystem.createUploadTask(
       fixUrl(uploadUrl),
       fileUri,
@@ -27,7 +28,7 @@ export function sendClip(questId: string, attendeeId: string, fileUri: string, o
       },
     );
     const res = await task.uploadAsync();
-    if (cancelled) throw new Error("Cancelled");
+    if (cancelled) throw new Error(t.send.cancelled);
     if (!res || res.status < 200 || res.status >= 300) {
       throw new Error(`Upload failed (${res?.status ?? "no response"})`);
     }

@@ -29,6 +29,7 @@ export default function RootLayout() {
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="welcome" options={{ animation: "fade" }} />
           <Stack.Screen name="who" />
           <Stack.Screen name="camera" options={{ presentation: "fullScreenModal", animation: "fade" }} />
           <Stack.Screen name="send" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />

@@ -8,6 +8,7 @@ import { QuestDetails } from "../../components/QuestDetails";
 import { Body, ErrorView, Loading, Title } from "../../components/ui";
 import { colors, fonts } from "../../theme";
 import type { Campaign, Quest } from "../../types";
+import { describeQuest, t } from "../../i18n";
 
 export default function Quests() {
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
@@ -57,14 +58,14 @@ export default function Quests() {
         keyExtractor={(q) => q.id}
         stickySectionHeadersEnabled={false}
         contentContainerStyle={{ padding: 20, gap: 10 }}
-        ListHeaderComponent={<Title style={{ fontSize: 40 }}>Quests</Title>}
-        ListEmptyComponent={<Body muted>No quests yet</Body>}
+        ListHeaderComponent={<Title style={{ fontSize: 40 }}>{t.quests.title}</Title>}
+        ListEmptyComponent={<Body muted>{t.quests.empty}</Body>}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
         renderSectionHeader={({ section }) => (
           <Poster
             seed={section.id}
             title={section.title}
-            kicker={`${section.data.length} ${section.data.length === 1 ? "quest" : "quests"}`}
+            kicker={t.quests.count(section.data.length)}
             style={{ marginTop: 18, marginBottom: 4 }}
           />
         )}
@@ -73,14 +74,14 @@ export default function Quests() {
             <Text style={s.num}>{String(index + 1).padStart(2, "0")}</Text>
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={s.quest}>{item.title}</Text>
-              {!!(item.visible || item.said) && (
-                <Text style={s.hint} numberOfLines={1}>
-                  {item.visible ?? `"${item.said}"`}
+              {!!describeQuest(item) && (
+                <Text style={s.hint} numberOfLines={2}>
+                  {describeQuest(item)}
                 </Text>
               )}
             </View>
             <View style={s.join}>
-              <Text style={s.joinText}>Join</Text>
+              <Text style={s.joinText}>{t.common.join}</Text>
             </View>
           </Pressable>
         )}
@@ -92,7 +93,7 @@ export default function Quests() {
 
 const s = StyleSheet.create({
   card: { flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: colors.card, borderRadius: 22, padding: 18 },
-  num: { fontFamily: fonts.heading, fontSize: 28, color: colors.orange, width: 40 },
+  num: { fontFamily: fonts.heading, fontSize: 28, color: colors.grey, width: 40 },
   quest: { fontFamily: fonts.headingMedium, fontSize: 19, color: colors.text },
   hint: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
   join: { backgroundColor: colors.text, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },

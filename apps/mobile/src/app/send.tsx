@@ -8,6 +8,7 @@ import { Body, Button, Popup, Title } from "../components/ui";
 import { usePerson } from "../person";
 import { colors } from "../theme";
 import { sendClip, type UploadHandle } from "../upload";
+import { t } from "../i18n";
 
 type Phase = "preview" | "uploading" | "failed" | "sent";
 
@@ -25,7 +26,7 @@ export default function Send() {
 
   const send = async () => {
     if (!person || !questId || !uri) return;
-    if (!hasConsent(person.id)) return router.replace("/who");
+    if (!hasConsent(person.id)) return router.replace("/welcome");
     player.pause();
     setProgress(0);
     setPhase("uploading");
@@ -51,10 +52,10 @@ export default function Send() {
   if (phase === "sent") {
     return (
       <SafeAreaView style={[s.root, { padding: 20, gap: 16, justifyContent: "flex-end" }]}>
-        <Poster seed={questId ?? "sent"} title={"Sent."} kicker="We are checking your clip" style={{ flex: 1 }} titleSize={88} />
+        <Poster seed={questId ?? "sent"} title={t.send.sent} kicker={t.send.checking} style={{ flex: 1 }} titleSize={88} />
         <View style={{ gap: 12 }}>
-          <Button label="See profile" onPress={() => router.replace("/profile")} />
-          <Button label="More quests" kind="dark" onPress={() => router.replace("/quests")} />
+          <Button label={t.send.seeProfile} onPress={() => router.replace("/profile")} />
+          <Button label={t.send.moreQuests} kind="dark" onPress={() => router.replace("/quests")} />
         </View>
       </SafeAreaView>
     );
@@ -64,24 +65,24 @@ export default function Send() {
     <SafeAreaView style={s.root}>
       <VideoView player={player} style={s.video} contentFit="cover" nativeControls={false} />
       <View style={s.actions}>
-        {phase === "failed" && <Body style={{ color: colors.red, textAlign: "center" }}>{error}</Body>}
+        {phase === "failed" && <Body style={{ color: colors.paper, textAlign: "center" }}>{error}</Body>}
         <View style={{ flexDirection: "row", gap: 12 }}>
           <Button
-            label="Retake"
+            label={t.send.retake}
             kind="dark"
             style={{ flex: 1 }}
             onPress={() => router.replace({ pathname: "/camera", params: { questId } })}
           />
-          <Button label={phase === "failed" ? "Retry" : "Send"} style={{ flex: 1 }} onPress={send} />
+          <Button label={phase === "failed" ? t.common.retry : t.send.send} style={{ flex: 1 }} onPress={send} />
         </View>
       </View>
       <Popup visible={phase === "uploading"}>
-        <Title style={{ fontSize: 26 }}>Uploading</Title>
+        <Title style={{ fontSize: 26 }}>{t.send.uploading}</Title>
         <View style={s.bar}>
           <View style={[s.fill, { width: `${Math.round(progress * 100)}%` }]} />
         </View>
         <Body muted>{Math.round(progress * 100)}%</Body>
-        <Button label="Cancel" kind="dark" onPress={cancel} />
+        <Button label={t.common.cancel} kind="dark" onPress={cancel} />
       </Popup>
     </SafeAreaView>
   );
@@ -93,6 +94,6 @@ const s = StyleSheet.create({
   video: { flex: 1, margin: 16, borderRadius: 24, overflow: "hidden", backgroundColor: colors.card },
   actions: { paddingHorizontal: 16, paddingBottom: 16, gap: 12 },
   bar: { height: 10, borderRadius: 5, backgroundColor: colors.line, overflow: "hidden" },
-  fill: { height: "100%", backgroundColor: colors.orange },
-  mark: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.blue, marginBottom: 12 },
+  fill: { height: "100%", backgroundColor: colors.grey },
+  mark: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.graphite, marginBottom: 12 },
 });

@@ -8,6 +8,7 @@ import { getQuest } from "../api";
 import { Body, Button, Chip } from "../components/ui";
 import { colors, fonts } from "../theme";
 import type { Quest } from "../types";
+import { t } from "../i18n";
 
 const MAX_SEC = 30;
 
@@ -42,15 +43,15 @@ export default function Camera() {
   if (!camPerm.granted || !micPerm.granted) {
     return (
       <SafeAreaView style={[s.root, s.center]}>
-        <Body style={{ textAlign: "center" }}>Camera and microphone</Body>
+        <Body style={{ textAlign: "center" }}>{t.camera.permission}</Body>
         <Button
-          label="Allow"
+          label={t.camera.allow}
           onPress={async () => {
             if (!camPerm.granted) await askCam();
             if (!micPerm.granted) await askMic();
           }}
         />
-        <Button label="Close" kind="dark" onPress={() => router.back()} />
+        <Button label={t.common.close} kind="dark" onPress={() => router.back()} />
       </SafeAreaView>
     );
   }
@@ -68,7 +69,7 @@ export default function Camera() {
     }
   };
 
-  const reminders = [quest?.visible, quest?.said ? `Say: ${quest.said}` : null, quest?.vibe].filter(
+  const reminders = [quest?.visible, quest?.said ? `${t.camera.say}: ${quest.said}` : null, quest?.vibe].filter(
     (r): r is string => !!r,
   );
   const mm = `0:${String(left).padStart(2, "0")}`;
@@ -89,7 +90,7 @@ export default function Camera() {
       <SafeAreaView style={s.overlay} pointerEvents="box-none">
         <View style={s.top}>
           <IconButton name="x" onPress={() => (recording ? cam.current?.stopRecording() : router.back())} />
-          <Text style={[s.timer, recording && { color: colors.red }]}>{mm}</Text>
+          <Text style={[s.timer, recording && { color: colors.paper }]}>{mm}</Text>
           <View style={{ flexDirection: "row", gap: 12 }}>
             <IconButton name={torch ? "zap" : "zap-off"} onPress={() => setTorch((t) => !t)} />
             <IconButton
@@ -141,6 +142,6 @@ const s = StyleSheet.create({
   chips: { gap: 8, paddingHorizontal: 16 },
   bottom: { alignItems: "center", paddingBottom: 24 },
   recOuter: { width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: colors.text, alignItems: "center", justifyContent: "center" },
-  recDot: { width: 62, height: 62, borderRadius: 31, backgroundColor: colors.red },
-  recStop: { width: 30, height: 30, borderRadius: 6, backgroundColor: colors.red },
+  recDot: { width: 62, height: 62, borderRadius: 31, backgroundColor: colors.paper },
+  recStop: { width: 30, height: 30, borderRadius: 6, backgroundColor: colors.paper },
 });

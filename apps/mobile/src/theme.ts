@@ -1,15 +1,13 @@
-// Shared look: near-black app, flat poster accents (design version A).
+// Design version C, monochrome: near-black app, greys and white only.
 export const colors = {
   bg: "#09090B",
   card: "#101013",
   line: "#1C1C21",
   text: "#FAFAFA",
-  muted: "#A1A1AA",
-  blue: "#1F3AFF",
-  orange: "#FF7A1A",
-  cream: "#F4EFE6",
-  amber: "#E3AF35",
-  red: "#FF6467",
+  muted: "#A3A3A8",
+  graphite: "#303034", // poster colours
+  grey: "#A3A3A8",
+  paper: "#F2F2F2",
 };
 
 export const fonts = {

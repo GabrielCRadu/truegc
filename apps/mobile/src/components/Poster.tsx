@@ -6,10 +6,10 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-na
 import { colors, fonts } from "../theme";
 
 export const POSTER_PALETTES = [
-  { bg: colors.blue, ink: colors.cream, a: colors.orange, b: colors.cream },
-  { bg: colors.orange, ink: "#09090B", a: colors.blue, b: colors.cream },
-  { bg: colors.cream, ink: "#09090B", a: colors.blue, b: colors.orange },
-  { bg: colors.amber, ink: "#09090B", a: colors.blue, b: colors.red },
+  { bg: colors.graphite, ink: colors.paper, a: colors.grey, b: colors.paper },
+  { bg: colors.grey, ink: "#09090B", a: colors.graphite, b: colors.paper },
+  { bg: colors.paper, ink: "#09090B", a: colors.graphite, b: colors.grey },
+  { bg: colors.graphite, ink: colors.paper, a: colors.paper, b: colors.grey },
 ] as const;
 
 export function seedOf(s: string): number {

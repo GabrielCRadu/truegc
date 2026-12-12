@@ -63,13 +63,17 @@ export function criteriaFromFields(f: QuestFieldValues): Criterion[] {
   return out;
 }
 
-/** The description the analysis prompt sees (includes what to avoid). */
+/**
+ * Plain description shown to attendees (phone) and given to the analysis.
+ * Avoid stays in: the analysis treats it as something that must not appear.
+ */
 export function questDescription(f: QuestFieldValues): string {
+  const sentence = (x: string) => x.charAt(0).toUpperCase() + x.slice(1).replace(/[.!?]+$/, "") + ".";
   const parts = [
-    clean(f.visible) && `Must be visible: ${clean(f.visible)}.`,
-    clean(f.said) && `Must be said: "${clean(f.said)}".`,
-    clean(f.vibe) && `Vibe: ${clean(f.vibe)}.`,
-    clean(f.avoid) && `Avoid: ${clean(f.avoid)}. A clip that shows this should not pass the criteria.`,
+    clean(f.visible) && sentence(`show ${clean(f.visible)}`),
+    clean(f.said) && `Say "${clean(f.said)}".`,
+    clean(f.vibe) && sentence(`keep it ${clean(f.vibe)}`),
+    clean(f.avoid) && sentence(`no ${clean(f.avoid)}`),
   ].filter(Boolean);
   return parts.length ? parts.join(" ") : clean(f.title);
 }

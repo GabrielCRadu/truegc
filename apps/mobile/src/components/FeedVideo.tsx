@@ -47,9 +47,9 @@ const s = StyleSheet.create({
     borderLeftWidth: 36,
     borderTopColor: "transparent",
     borderBottomColor: "transparent",
-    borderLeftColor: colors.cream,
+    borderLeftColor: colors.paper,
     marginLeft: 8,
   },
   campaign: { fontFamily: "BricolageGrotesque_600SemiBold", fontSize: 20, color: colors.text },
-  creators: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.orange },
+  creators: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.grey },
 });

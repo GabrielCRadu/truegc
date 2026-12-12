@@ -2,12 +2,13 @@ import Feather from "@expo/vector-icons/Feather";
 import { Redirect, Tabs } from "expo-router";
 import { usePerson } from "../../person";
 import { colors, fonts } from "../../theme";
+import { t } from "../../i18n";
 
 export default function TabsLayout() {
   const { person, ready, hasConsent } = usePerson();
   if (!ready) return null;
-  // No person, or terms not accepted (for this version): back to Who's filming.
-  if (!person || !hasConsent(person.id)) return <Redirect href="/who" />;
+  // No person, or terms not accepted (for this version): welcome / future auth screen.
+  if (!person || !hasConsent(person.id)) return <Redirect href="/welcome" />;
 
   return (
     <Tabs
@@ -22,15 +23,15 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: "Feed", tabBarIcon: ({ color }) => <Feather name="play-circle" size={22} color={color as string} /> }}
+        options={{ title: t.tabs.feed, tabBarIcon: ({ color }) => <Feather name="play-circle" size={22} color={color as string} /> }}
       />
       <Tabs.Screen
         name="quests"
-        options={{ title: "Quests", tabBarIcon: ({ color }) => <Feather name="flag" size={22} color={color as string} /> }}
+        options={{ title: t.tabs.quests, tabBarIcon: ({ color }) => <Feather name="flag" size={22} color={color as string} /> }}
       />
       <Tabs.Screen
         name="profile"
-        options={{ title: "Profile", tabBarIcon: ({ color }) => <Feather name="user" size={22} color={color as string} /> }}
+        options={{ title: t.tabs.profile, tabBarIcon: ({ color }) => <Feather name="user" size={22} color={color as string} /> }}
       />
     </Tabs>
   );

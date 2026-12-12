@@ -8,14 +8,17 @@ import { Body, Button, Chip, ErrorView, Loading, Popup, Title } from "../../comp
 import { usePerson } from "../../person";
 import { colors, fonts } from "../../theme";
 import type { Profile as ProfileData, ProfileVideoState } from "../../types";
+import { t } from "../../i18n";
 
 type Video = ProfileData["videos"][number];
 
+// The design has three states. A scored clip waits for the organiser's
+// final cut, so it still reads as Checking until it is in the feed.
 const STATE: Record<ProfileVideoState, { label: string; bg: string; text: string }> = {
-  CHECKING: { label: "Checking", bg: colors.amber, text: "#000" },
-  SCORED: { label: "Scored", bg: colors.cream, text: "#000" },
-  IN_FEED: { label: "In feed", bg: colors.blue, text: colors.text },
-  REJECTED: { label: "Rejected", bg: colors.red, text: "#000" },
+  CHECKING: { label: t.profile.state.checking, bg: colors.graphite, text: colors.text },
+  SCORED: { label: t.profile.state.checking, bg: colors.graphite, text: colors.text },
+  IN_FEED: { label: t.profile.state.inFeed, bg: colors.paper, text: "#000" },
+  REJECTED: { label: t.profile.state.rejected, bg: colors.grey, text: "#000" },
 };
 
 export default function Profile() {
@@ -79,17 +82,17 @@ export default function Profile() {
           <Poster
             seed={data.user.id}
             title={data.user.name}
-            kicker={`${data.questCount} ${data.questCount === 1 ? "quest" : "quests"}`}
+            kicker={t.quests.count(data.questCount)}
             height={200}
             titleSize={46}
             style={{ marginBottom: 14 }}
           >
             <Pressable onPress={() => router.push("/who")} hitSlop={12} style={s.switchBtn}>
-              <Text style={s.switch}>Switch</Text>
+              <Text style={s.switch}>{t.profile.switch}</Text>
             </Pressable>
           </Poster>
         }
-        ListEmptyComponent={<Body muted style={{ textAlign: "center", marginTop: 24 }}>No videos yet</Body>}
+        ListEmptyComponent={<Body muted style={{ textAlign: "center", marginTop: 24 }}>{t.profile.empty}</Body>}
         renderItem={({ item }) => {
           const st = STATE[item.state];
           return (
@@ -109,9 +112,9 @@ export default function Profile() {
         }}
       />
       <Popup visible={!!rejected} onClose={() => setRejected(null)}>
-        <Title style={{ fontSize: 26 }}>Rejected</Title>
-        <Body>{rejected?.submission.rejectReason || "This clip could not be used."}</Body>
-        <Button label="Film again" onPress={filmAgain} />
+        <Title style={{ fontSize: 26 }}>{t.profile.rejectedTitle}</Title>
+        <Body>{rejected?.submission.rejectReason || t.profile.rejectedFallback}</Body>
+        <Button label={t.profile.filmAgain} onPress={filmAgain} />
       </Popup>
     </SafeAreaView>
   );
