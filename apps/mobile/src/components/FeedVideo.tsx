@@ -50,7 +50,10 @@ export function FeedVideo({ item, width, maxHeight, active, onPlay }: Props) {
         accessibilityRole="button"
         accessibilityLabel={`${isPlaying ? t.feed.pause : t.feed.play}: ${item.campaignName}`}
       >
-        <VideoView player={player} style={[s.video, { width, height: Math.min((width * 16) / 9, maxHeight) }]} contentFit="cover" nativeControls={false} />
+        {/* The native video view must not take the tap or draw over the button. */}
+        <View pointerEvents="none">
+          <VideoView player={player} style={[s.video, { width, height: Math.min((width * 16) / 9, maxHeight) }]} contentFit="cover" nativeControls={false} surfaceType="textureView" />
+        </View>
         {status === "loading" && (
           <View style={s.playWrap} pointerEvents="none">
             <ActivityIndicator size="large" color={colors.text} />
