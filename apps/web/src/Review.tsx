@@ -2,7 +2,7 @@ import type { BrandKit, Campaign, Cut, Quest, Submission, Timeline as CutTimelin
 import { useEffect, useRef, useState } from "react";
 import { api, usePoll } from "./api";
 import { ROLE_NAME } from "./Campaign";
-import { loadCampaign, type CampaignData } from "./data";
+import { loadCampaign, renderVersion, type CampaignData } from "./data";
 import { SequencePreview, type PreviewClip, type PreviewLook } from "./Preview";
 import { ErrorText, Modal, Progress, useAction } from "./ui";
 
@@ -81,17 +81,10 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
   }
 
   // A new cut each time, so earlier versions stay playable.
-  const renderVersion = () =>
+  const render = () =>
     void run(async () => {
-      let draft = await api.draftCut(c.id);
-      for (const [i, clip] of draft.timeline!.clips.entries()) {
-        const want = parts.find((p) => p.quest.id === clip.questId)?.chosen ?? clip.submissionId;
-        // Keep the trim of the version on screen when the clip is the same.
-        const old = cut?.timeline?.clips.find((x) => x.submissionId === want);
-        if (want === clip.submissionId && !old) continue;
-        draft = await api.swap(draft.id, i, { submissionId: want, ...(old ? { startSec: old.startSec, endSec: old.endSec } : {}) });
-      }
-      await api.render(draft.id);
+      const wanted = Object.fromEntries(sequence.map((x) => [x.quest.id, { submissionId: x.id, startSec: x.startSec, endSec: x.endSec }]));
+      const draft = await renderVersion(c.id, wanted);
       setShownCut(draft.id);
       setView(undefined);
       setPicks({});
@@ -183,7 +176,7 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
               ))}
             </div>
           )}
-          <button className="btn w-full" disabled={busy || rendering || ready === 0} onClick={renderVersion}>
+          <button className="btn w-full" disabled={busy || rendering || ready === 0} onClick={render}>
             {changed ? "Render with these clips" : "Render new version"}
           </button>
           <div className="flex gap-2">

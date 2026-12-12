@@ -21,3 +21,20 @@ export const loadAll = async () => Promise.all((await api.campaigns()).map(loadC
 
 /** A submission the file of which never arrived is not a clip yet. */
 export const clipsOf = (d: CampaignData) => d.subs.flat().filter((s) => s.status !== "UPLOADED");
+
+export interface WantedClip {
+  submissionId: string;
+  startSec?: number;
+  endSec?: number;
+}
+
+/** A new cut with these clips per quest id, then render it. Earlier versions stay. */
+export async function renderVersion(campaignId: string, wanted: Record<string, WantedClip | undefined>): Promise<Cut> {
+  let draft = await api.draftCut(campaignId);
+  for (const [i, clip] of draft.timeline!.clips.entries()) {
+    const want = clip.questId ? wanted[clip.questId] : undefined;
+    if (want) draft = await api.swap(draft.id, i, want);
+  }
+  await api.render(draft.id);
+  return draft;
+}

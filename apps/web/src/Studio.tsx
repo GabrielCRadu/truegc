@@ -1,18 +1,14 @@
+import type { Campaign, Cut } from "@truegc/contracts";
 import { useEffect, useState } from "react";
 import { agentsFor, type Agent } from "./Agents";
 import { api, usePoll } from "./api";
-import { ROLE_NAME } from "./Campaign";
-import { Character, COLOR, type Role } from "./Characters";
-import { clipsOf, loadCampaign, type CampaignData } from "./data";
-import { ErrorText } from "./ui";
+import { Character, type Role } from "./Characters";
+import { clipsOf, loadCampaign, renderVersion, type CampaignData } from "./data";
+import { fontUrl, loadFonts, STYLES, type Style } from "./looks";
+import { SequencePreview, type PreviewClip, type PreviewLook } from "./Preview";
+import { StylePicker } from "./StylePicker";
+import { ErrorText, Poster, useAction } from "./ui";
 
-const JOB: Record<Role, string> = {
-  Quality: "Checks picture and sound",
-  Safety: "Guards the brand",
-  Criteria: "Checks the brief",
-  Ranking: "Picks the best",
-  Editor: "Cuts the video",
-};
 const STEP_MS = 2400;
 
 export function Studio({ id }: { id?: string }) {
@@ -22,26 +18,52 @@ export function Studio({ id }: { id?: string }) {
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-4xl">Studio</h1>
-        <select aria-label="Campaign" className="field max-w-72" value={current?.id ?? ""} onChange={(e) => (location.hash = `#/studio/${e.target.value}`)}>
-          {list.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      <h1 className="sr-only">Studio</h1>
+      <Stories list={list} current={current?.id} />
       <ErrorText>{campaigns.error}</ErrorText>
-      {current && <Room key={current.id} load={() => loadCampaign(current)} id={current.id} />}
+      {current && <Room key={current.id} id={current.id} load={() => loadCampaign(current)} />}
     </>
   );
 }
 
+/** Campaigns as a row of round covers. */
+function Stories({ list, current }: { list: Campaign[]; current?: string }) {
+  return (
+    <nav aria-label="Campaigns" className="mb-6 flex justify-center-safe gap-4 overflow-x-auto pb-1">
+      {list.map((c) => (
+        <a key={c.id} href={`#/studio/${c.id}`} aria-current={c.id === current ? "true" : undefined} className="flex w-20 shrink-0 flex-col items-center gap-1.5">
+          <span className={`rounded-full border-2 p-0.5 ${c.id === current ? "border-ink" : "border-line"}`}>
+            <Poster campaign={c} className="h-14 w-14 rounded-full" />
+          </span>
+          <span className={`w-full truncate text-center text-xs font-semibold ${c.id === current ? "text-ink" : "text-muted"}`}>{c.name}</span>
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/** The clips of the version on screen; before the first render, the best clip of each quest. */
+function sequenceOf(d: CampaignData, cut?: Cut) {
+  return d.campaign.quests.flatMap((quest, i) => {
+    const inCut = cut?.timeline?.clips.find((c) => c.questId === quest.id);
+    const best = [...d.subs[i]!].filter((s) => s.status === "SCORED" && s.brandSafe !== false).sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0];
+    const id = inCut?.submissionId ?? best?.id;
+    if (!id) return [];
+    const seg = inCut ?? best?.analysis?.bestSegment ?? { startSec: 0, endSec: 5 };
+    const clip: PreviewClip = { id, startSec: seg.startSec, endSec: seg.endSec, caption: quest.said?.trim() || quest.title };
+    return [{ ...clip, questId: quest.id }];
+  });
+}
+
 function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
   const live = usePoll(load, id, 3000);
+  const kit = usePoll(api.brandKit, "brand-kit", 10_000);
+  const [style, setStyle] = useState<Style>();
+  const [versionId, setVersionId] = useState<string>();
+  const { busy, error, run } = useAction();
   // Replay walks the agents one by one through the real results; -1 is live.
   const [step, setStep] = useState(-1);
+  useEffect(loadFonts, []);
   useEffect(() => {
     if (step < 0) return;
     const t = setTimeout(() => setStep(step >= 4 ? -1 : step + 1), STEP_MS);
@@ -50,86 +72,136 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
 
   const d = live.data;
   if (!d) return <ErrorText>{live.error}</ErrorText>;
-  const cut = d.cuts[0];
-  const real = agentsFor(clipsOf(d), cut);
+  const c = d.campaign;
+  const versions = d.cuts.filter((x) => x.videoUrl || x.status === "RENDERING").reverse();
+  const rendering = versions.some((x) => x.status === "RENDERING");
+  const playable = versions.filter((x) => x.videoUrl);
+  const cut = playable.find((x) => x.id === versionId) ?? playable.at(-1);
+  const sequence = sequenceOf(d, cut);
+
+  const real = agentsFor(clipsOf(d), d.cuts[0]);
   const agents: Agent[] = real.map((a, i) =>
     step < 0 ? a : i === step ? { ...a, state: "working", note: "replaying" } : i > step ? { ...a, state: "idle", note: "next" } : a,
   );
-  const busy = agents.some((a) => a.state === "working");
+
+  const look: PreviewLook = {
+    font: style?.font ?? kit.data?.font ?? "Arial",
+    primary: style?.primaryColor ?? c.settings.primaryColor,
+    accent: style?.accentColor ?? c.settings.accentColor,
+    logoUrl: kit.data?.logoUrl ?? null,
+    ctaText: c.settings.ctaText,
+    logoOverlay: c.settings.logoOverlay,
+    captions: c.settings.captions,
+    endCard: c.settings.endCard,
+    clipAudio: c.settings.clipAudio,
+  };
+  const activeStyle =
+    style?.name ?? STYLES.find((s) => s.font === kit.data?.font && s.primaryColor === c.settings.primaryColor.toLowerCase() && s.accentColor === c.settings.accentColor.toLowerCase())?.name;
+
+  const render = () =>
+    void run(async () => {
+      if (style) {
+        await api.updateCampaign(c.id, { settings: { primaryColor: style.primaryColor, accentColor: style.accentColor, transition: style.transition } });
+        await api.saveBrandKit({ font: style.font, fontUrl: fontUrl(style.font) });
+      }
+      const wanted = Object.fromEntries(sequence.map((s) => [s.questId, { submissionId: s.id, startSec: s.startSec, endSec: s.endSec }]));
+      await renderVersion(c.id, wanted);
+      setStyle(undefined);
+      setVersionId(undefined);
+      kit.refresh();
+      live.refresh();
+    });
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-muted text-sm font-semibold">{busy ? "Working" : "Standing by"}</p>
-        <button className="btn-ghost" disabled={step >= 0} onClick={() => setStep(0)}>
-          Replay
-        </button>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-        {agents.map((a, i) => (
-          <Station key={a.name} agent={a} wide={i > 2} />
-        ))}
-      </div>
-      <CuttingTable data={d} rendering={agents[4]!.state === "working"} />
-    </div>
-  );
-}
+    <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)_220px]">
+      <article className="bg-card mx-auto w-full max-w-md overflow-hidden rounded-3xl lg:order-2">
+        <header className="flex items-center gap-3 px-4 py-3">
+          <Poster campaign={c} className="h-9 w-9 rounded-full" />
+          <div className="min-w-0">
+            <h2 className="truncate">{c.name}</h2>
+            <p className="text-muted text-xs">{rendering ? "Rendering..." : cut?.status === "APPROVED" ? "Approved" : cut ? "Waiting for approval" : "Not rendered yet"}</p>
+          </div>
+          <a className="text-muted hover:text-ink ml-auto text-sm font-semibold" href={`#/campaign/${c.id}/review`}>
+            Edit
+          </a>
+        </header>
 
-function Station({ agent, wide }: { agent: Agent; wide: boolean }) {
-  const role = agent.name as Role;
-  return (
-    <section
-      className={`card relative overflow-hidden border transition-colors ${wide ? "lg:col-span-3" : "lg:col-span-2"} ${agent.state === "working" ? "" : "border-transparent"}`}
-      style={agent.state === "working" ? { borderColor: COLOR[role] } : undefined}
-    >
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-xl">{role}</h2>
-        <span className={`text-xs font-semibold ${agent.state === "working" ? "text-amber" : agent.state === "error" ? "text-bad" : "text-muted"}`}>{agent.note}</span>
-      </div>
-      <p className="text-muted text-xs">{JOB[role]}</p>
-      <div className="mx-auto mt-2 max-w-56">
-        {/* The key replays the entrance animation on every state change. */}
-        <Character key={agent.state} role={role} state={agent.state} />
-      </div>
-    </section>
-  );
-}
-
-/** The newest cut as the editor sees it: parts on a timeline, then the video. */
-function CuttingTable({ data, rendering }: { data: CampaignData; rendering: boolean }) {
-  const cut = data.cuts[0];
-  const clips = cut?.timeline?.clips ?? [];
-  const total = clips.reduce((s, c) => s + Math.max(0.1, c.endSec - c.startSec), 0);
-
-  return (
-    <section className="card grid gap-4 md:grid-cols-[1fr_180px]">
-      <div className="space-y-3">
-        <h2 className="text-xl">Cutting table</h2>
-        <div className="relative flex h-24 gap-1">
-          {clips.map((c, i) => {
-            const role = data.campaign.quests.find((q) => q.id === c.questId)?.role ?? c.role;
-            const sec = Math.max(0.1, c.endSec - c.startSec);
-            return (
-              <div key={i} className="bg-blue relative overflow-hidden rounded-lg" style={{ width: `${(sec / total) * 100}%` }}>
-                <video src={`${api.videoUrl(c.submissionId)}#t=${c.startSec + 0.5}`} preload="metadata" muted playsInline className="h-full w-full object-cover opacity-70" />
-                <span className="absolute bottom-1 left-2 text-xs font-semibold drop-shadow">
-                  {ROLE_NAME[role]} {sec.toFixed(1)}s
-                </span>
-              </div>
-            );
-          })}
-          {clips.length === 0 && <div className="border-line w-full rounded-lg border border-dashed" />}
-          {rendering && <span className="playhead bg-ink absolute -inset-y-1 w-0.5" />}
+        <div className="px-3">
+          {!style && cut?.videoUrl ? (
+            <video key={cut.videoUrl} src={`${cut.videoUrl}#t=1`} controls playsInline loop className="mx-auto aspect-[9/16] max-h-[56vh] w-full rounded-2xl bg-black" />
+          ) : sequence.length ? (
+            <SequencePreview clips={sequence} look={look} />
+          ) : (
+            <div className="bg-base text-muted grid aspect-[9/16] place-items-center rounded-2xl text-sm">No clips yet</div>
+          )}
         </div>
-        <a className="btn-ghost" href={`#/campaign/${data.campaign.id}/review`}>
-          Open review
-        </a>
-      </div>
-      {cut?.videoUrl ? (
-        <video src={cut.videoUrl} controls playsInline className="aspect-[9/16] w-full rounded-xl bg-black" />
-      ) : (
-        <div className="bg-base text-muted grid aspect-[9/16] place-items-center rounded-xl text-xs">{rendering ? "Rendering..." : "No video yet"}</div>
-      )}
-    </section>
+
+        <div className="space-y-3 px-4 py-4">
+          <div className="flex items-center gap-2">
+            <button className="btn" disabled={busy || cut?.status !== "READY" || !!style} onClick={() => cut && void run(async () => (await api.approve(cut.id), live.refresh()))}>
+              {cut?.status === "APPROVED" ? "Approved" : "Approve"}
+            </button>
+            <button className="btn-ghost" disabled={busy || rendering || !sequence.length} onClick={render}>
+              {style ? `Render ${style.name}` : "Render"}
+            </button>
+            {cut?.videoUrl && (
+              <a className="btn-ghost ml-auto" href={`${cut.videoUrl}${cut.videoUrl.includes("?") ? "&" : "?"}download=cut.mp4`} download="cut.mp4">
+                Download
+              </a>
+            )}
+          </div>
+          {playable.length > 1 && (
+            <div className="flex justify-center gap-2">
+              {playable.map((v, i) => (
+                <button key={v.id} aria-pressed={v.id === cut?.id} onClick={() => (setVersionId(v.id), setStyle(undefined))} className={`text-xs font-semibold ${v.id === cut?.id ? "text-ink" : "text-muted"}`}>
+                  V{i + 1}
+                </button>
+              ))}
+            </div>
+          )}
+          <StylePicker active={activeStyle} onPick={setStyle} />
+          <ErrorText>{error ?? live.error}</ErrorText>
+        </div>
+      </article>
+
+      <aside className="space-y-2 lg:order-1">
+        <h2 className="text-lg">Sidequests</h2>
+        {c.quests.map((q, i) => {
+          const list = d.subs[i]!.filter((s) => s.status !== "UPLOADED");
+          const checked = list.filter((s) => s.status !== "PROCESSING").length;
+          return (
+            <a key={q.id} href={`#/campaign/${c.id}/review`} className="card flex items-center justify-between gap-2 !p-3">
+              <span className="truncate text-sm font-semibold">
+                {i + 1}. {q.title}
+              </span>
+              <span className="text-muted text-xs tabular-nums">
+                {checked}/{list.length}
+              </span>
+            </a>
+          );
+        })}
+      </aside>
+
+      <aside className="space-y-2 lg:order-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg">Team</h2>
+          <button className="text-muted hover:text-ink text-xs font-semibold" disabled={step >= 0} onClick={() => setStep(0)}>
+            Replay
+          </button>
+        </div>
+        {agents.map((a) => (
+          <section key={a.name} className={`card flex items-center gap-3 border !p-2 ${a.state === "working" ? "border-ink" : "border-transparent"}`}>
+            <div className="w-14 shrink-0">
+              {/* The key replays the entrance animation on every state change. */}
+              <Character key={a.state} role={a.name as Role} state={a.state} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm">{a.name}</h3>
+              <p className={`truncate text-xs ${a.state === "error" ? "text-bad" : "text-muted"}`}>{a.note}</p>
+            </div>
+          </section>
+        ))}
+      </aside>
+    </div>
   );
 }

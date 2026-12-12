@@ -1,11 +1,8 @@
 import type { BrandAsset, BrandKit, UpdateBrandKitBody } from "@truegc/contracts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { FONTS, fontUrl, loadFonts } from "./looks";
 import { api, usePoll } from "./api";
 import { ErrorText, FileButton, useAction } from "./ui";
-
-// Fonts the render machine has without an uploaded file. Any other font needs
-// its file (see docs/handoff-campaigns-web.md), so it comes from "Upload font".
-export const FONTS = ["Arial", "Georgia"];
 
 export function BrandAssets() {
   const kit = usePoll(api.brandKit, "brand-kit", 30_000);
@@ -21,6 +18,7 @@ export function BrandAssets() {
 function Sheet({ kit, onChange }: { kit: BrandKit; onChange: () => void }) {
   const [colors, setColors] = useState({ primaryColor: kit.primaryColor, accentColor: kit.accentColor, palette: kit.palette });
   const { busy, error, run } = useAction();
+  useEffect(loadFonts, []);
   const save = (patch: UpdateBrandKitBody) =>
     run(async () => {
       await api.saveBrandKit(patch);
@@ -71,8 +69,17 @@ function Sheet({ kit, onChange }: { kit: BrandKit; onChange: () => void }) {
 
       <section className="card flex flex-col items-center gap-4">
         <h2 className="text-xl">Font</h2>
-        <select className="field" value={kit.font} disabled={busy} onChange={(e) => void save({ font: e.target.value, fontUrl: null })}>
-          {[...new Set([...FONTS, kit.font])].map((f) => (
+        <p className="text-3xl font-extrabold" style={{ fontFamily: `"${kit.font}", sans-serif` }}>
+          Join the quest
+        </p>
+        <select
+          className="field"
+          value={kit.font}
+          disabled={busy}
+          // An uploaded font keeps its own file.
+          onChange={(e) => void save({ font: e.target.value, fontUrl: fontUrl(e.target.value) })}
+        >
+          {[...new Set([...FONTS.map((f) => f.name), kit.font])].map((f) => (
             <option key={f}>{f}</option>
           ))}
         </select>

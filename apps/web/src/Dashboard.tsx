@@ -4,7 +4,8 @@ import { api, usePoll } from "./api";
 import { QUEST_FIELDS, ROLE_NAME } from "./Campaign";
 import { clipsOf, loadAll } from "./data";
 import { ErrorText, FileButton, Modal, Poster, useAction } from "./ui";
-import { FONTS } from "./Brand";
+import { FONTS, fontUrl, type Style } from "./looks";
+import { StylePicker } from "./StylePicker";
 
 const STAGES: { stage: CampaignStage; label: string }[] = [
   { stage: "DRAFT", label: "Draft" },
@@ -189,11 +190,12 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
   const { busy, error, run } = useAction();
   // The brand kit is the organiser's default; colours and call to action can differ per campaign.
   const kit = usePoll(api.brandKit, "brand-kit", 30_000);
-  const [brand, setBrand] = useState<{ primaryColor?: string; accentColor?: string; ctaText?: string; font?: string }>({});
+  const [brand, setBrand] = useState<{ primaryColor?: string; accentColor?: string; ctaText?: string; font?: string; transition?: Style["transition"]; style?: string }>({});
   const setLook = (patch: typeof brand) => setBrand((b) => ({ ...b, ...patch }));
   const primaryColor = brand.primaryColor ?? kit.data?.primaryColor ?? "#000000";
   const accentColor = brand.accentColor ?? kit.data?.accentColor ?? "#ffffff";
   const ctaText = brand.ctaText ?? "Join the quest";
+  const font = brand.font ?? kit.data?.font ?? "Arial";
   const roles = LAYOUTS[count]!;
   const set = (i: number, patch: Partial<typeof EMPTY>) => setQuests((all) => all.map((q, j) => (j === i ? { ...q, ...patch } : q)));
   const ready = !!name.trim() && roles.every((_, i) => quests[i]!.title.trim());
@@ -205,7 +207,11 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
       const c = await api.createCampaign({ name: name.trim(), type: count === 1 ? "single" : "multi", coverUrl });
       try {
         // Without a loaded kit the campaign keeps the defaults the API gave it.
-        if (kit.data) await api.updateCampaign(c.id, { settings: { primaryColor, accentColor, ctaText: ctaText.trim() || "Join the quest" } });
+        if (kit.data) {
+          await api.updateCampaign(c.id, { settings: { primaryColor, accentColor, ctaText: ctaText.trim() || "Join the quest", ...(brand.transition ? { transition: brand.transition } : {}) } });
+          // The font is the organiser's, shared by all campaigns.
+          if (font !== kit.data.font) await api.saveBrandKit({ font, fontUrl: fontUrl(font) });
+        }
         for (const [i, role] of roles.entries()) {
           const q = quests[i]!;
           await api.addQuest(c.id, {
@@ -239,6 +245,10 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
         </div>
         <fieldset className="border-line flex flex-wrap items-end gap-4 rounded-2xl border p-3">
           <legend className="font-display px-2 font-extrabold">Brand kit</legend>
+          <StylePicker
+            active={brand.style}
+            onPick={(s) => setLook({ style: s.name, font: s.font, primaryColor: s.primaryColor, accentColor: s.accentColor, transition: s.transition })}
+          />
           <label className="label">
             Primary
             <input type="color" className="h-9 w-14" value={primaryColor.toLowerCase()} onChange={(e) => setLook({ primaryColor: e.target.value })} />
@@ -249,13 +259,8 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
           </label>
           <label className="label">
             Font
-            <select
-              className="field"
-              value={kit.data?.font ?? ""}
-              disabled={!kit.data || busy}
-              onChange={(e) => void run(async () => (await api.saveBrandKit({ font: e.target.value, fontUrl: null }), kit.refresh()))}
-            >
-              {[...new Set([...FONTS, ...(kit.data ? [kit.data.font] : [])])].map((f) => (
+            <select className="field" value={font} onChange={(e) => setLook({ font: e.target.value, style: undefined })}>
+              {[...new Set([...FONTS.map((f) => f.name), font])].map((f) => (
                 <option key={f}>{f}</option>
               ))}
             </select>
