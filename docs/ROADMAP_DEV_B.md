@@ -4,7 +4,7 @@ Owner: Dev B. Update the checkboxes and the Status line after every sprint.
 Source of truth for scope: CLAUDE.md, docs/P1_DEV_B_INTELLIGENCE.md,
 docs/P2_DEV_B_WEB.md. This file only adds sequencing and sprint breakdown.
 
-Status: Sprint 0 done on code side (see Log). Waiting on: real clips in fixtures/clips, GEMINI_API_KEY + ANTHROPIC_API_KEY in .env. Next: Sprint 1.4.
+Status: Sprint 0 done on code side (see Log). Waiting on: real clips in fixtures/clips, GEMINI_API_KEY + ANTHROPIC_API_KEY in .env. Next: Sprint 1.5.
 Clock: T+0:00 not yet set (write the real start time here: ____). Upstream docs now use numbered checkpoints instead of T+ times; the times below are only our own pacing.
 
 Environment checked: ffmpeg 8.1.2 with blackdetect, blurdetect, ebur128 and
@@ -108,3 +108,4 @@ Prep during phase 1 idle time (optional, only if ahead): scaffold Vite + Tailwin
 - Sprint 1.2: measureBlackRatio(file, durationSec) in quality/black.ts via blackdetect (d=0.1, pix_th=0.10). 5 tests: normal ~0, black ~1, dark-grey night shot ~0, half-black ~0.5, zero duration -> 0. Passes duration in from probe() to avoid probing twice.
 - Repo sync: Dev A moved the repo to node:test (tsx --test) and dropped vitest. Converted our quality tests to node:test; run with `pnpm --filter @truegc/ai test`. Remote repo is now GabrielCRadu/truegc (push access confirmed). apps/api typecheck currently fails on upstream code (renderer renderCut not exported yet) - Dev A's area.
 - Sprint 1.3: measureBlurScore(file) in quality/blur.ts via blurdetect on fps=2 frames, shorter side scaled to 480 so scores compare across resolutions. Higher = blurrier. Synthetic numbers: sharp ~5, sigma4 ~14, sigma15 ~40. Flat colour (no edges) gives nan -> returned as 0. NOTE: reject threshold is NOT set yet; real phone footage may differ, calibrate in 1.5 on fixtures/clips once filmed (start guess: reject above ~35).
+- Sprint 1.4: measureLoudness(file, hasAudio) in quality/loudness.ts via ebur128 integrated I:. Returns { loudnessLufs, silent }. Floor -70 (digital silence), silent when <= -60. No audio stream -> silent at -70 without running ffmpeg (contract needs a number). Silence is only a flag, never a rejection. Synthetic: sine 0.8 vol ~ -23.7, 0.02 vol ~ -55.7 (a very quiet clip is NOT silent by this threshold).
