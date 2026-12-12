@@ -5,7 +5,7 @@ import { usePerson } from "../../person";
 import { colors } from "../../theme";
 
 // Open on Quests: the main action.
-export const unstable_settings = { initialRouteName: "quests" };
+export const unstable_settings = { anchor: "quests" };
 
 export default function TabsLayout() {
   const { person, ready, hasConsent } = usePerson();
