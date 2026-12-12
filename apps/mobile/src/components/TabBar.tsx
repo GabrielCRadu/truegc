@@ -57,10 +57,10 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
         paddingBottom: Math.max(insets.bottom, 12) + 6,
         // Soft upward shadow so the bar sits above the content.
         shadowColor: "#000",
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 12,
-        elevation: 12,
+        shadowOffset: { width: 0, height: -6 },
+        shadowOpacity: 0.18,
+        shadowRadius: 18,
+        elevation: 24,
         zIndex: 1,
       }}
     >
