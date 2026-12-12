@@ -1,6 +1,7 @@
 // Public API of packages/ai. Owned by Dev B. Signatures are the contract.
-// analyzeClip is real (ffmpeg + Gemini) with AI_MODE=real. Otherwise, and for
-// the other three functions, these are STUBS (deterministic, no network).
+// With AI_MODE=real analyzeClip (ffmpeg + Gemini), questToCriteria and
+// rankClips call Gemini. Otherwise they are deterministic stubs with no
+// network. buildTimeline is always deterministic.
 
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -8,6 +9,7 @@ import { createAnalyzer } from "./analysis/analyze";
 import { fileCache } from "./analysis/cache";
 import { createGeminiPort } from "./analysis/gemini";
 import { criteriaFromText } from "./analysis/criteria";
+import { eligibleByScore, rankWithModel } from "./analysis/rank";
 
 export { QUALITY_THRESHOLDS, checkQuality } from "./quality/index";
 import type {
@@ -98,15 +100,23 @@ export async function analyzeClip(
   };
 }
 
-/** Submission ids, best first. Drops rejected and not brand-safe clips. */
-export async function rankClips(
-  analyses: Analysis[],
-  _quest: Quest,
-): Promise<string[]> {
-  return analyses
-    .filter((a) => a.quality.ok && !a.safety.rejected && a.safety.brandSafe)
-    .sort((a, b) => b.score - a.score)
-    .map((a) => a.submissionId);
+/**
+ * Submission ids, best first. Drops rejected and not brand-safe clips.
+ * AI_MODE=real: one Gemini call orders the top 10, score order if it fails.
+ */
+export async function rankClips(analyses: Analysis[], quest: Quest): Promise<string[]> {
+  const eligible = eligibleByScore(analyses);
+  if (process.env.AI_MODE === "real" && eligible.length > 1) {
+    try {
+      return await rankWithModel(eligible, quest, {
+        apiKey: process.env.GEMINI_API_KEY ?? "",
+        model: process.env.GEMINI_MODEL || undefined,
+      });
+    } catch (err) {
+      console.warn(`rankClips fell back to score order: ${(err as Error).message}`);
+    }
+  }
+  return eligible.map((a) => a.submissionId);
 }
 
 /**

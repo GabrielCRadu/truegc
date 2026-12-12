@@ -163,3 +163,12 @@ See docs/review-2026-12-12.md for the full review (Dev B items there).
   1080x1920 footage).
 - Eval 2026-12-12: 5/5 fixture clips pass (`pnpm eval`, Flash-Lite). Small
   set: it says nothing yet about phrase detection or unsafe content.
+
+## Task 4 and 5 - criteria and ranking (Dev B)
+
+- `questToCriteria` and `rankClips` use Gemini, not Claude: no
+  ANTHROPIC_API_KEY. Cost if wrong: swap the one call in each.
+- Ranking sends text only (summaries, scores, passed criteria) for the top 10
+  eligible clips. The order is the order in the video: opening first. Any
+  failure falls back to score order.
+- `buildTimeline` is still deterministic.
