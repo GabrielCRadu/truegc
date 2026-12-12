@@ -70,3 +70,73 @@ Body types for clients: `CreateQuestBody`, `CreateSubmissionBody` (contracts).
 One API process runs the worker (default). It polls the DB every
 WORKER_POLL_SEC for PROCESSING clips and RENDERING cuts, so work created by
 any API instance is picked up. Run other instances with `WORKER=off`.
+
+---
+
+# Campaigns (design decisions 2026-12-12)
+
+See `trueGC design decisions.md`. Types: `Campaign`, `VideoSettings`,
+`BrandKit`, `BrandAsset`, `FeedItem`, `Profile` and the `*Body` request types
+in `packages/contracts`. The quest-only endpoints above keep working.
+
+Stages: `DRAFT` (created) -> `FILMING` (after publish) -> `READY` (a final
+video was approved). Quests in a campaign are `DRAFT` until publish.
+Multi-cut: one quest per part (role `hook`, `content` (1..n, by `position`),
+`cta`). Single video: one quest (role null), the final video is one chosen
+clip with the overlays and song.
+
+Quest criteria are built from the fields, no AI call: `visible` -> visual,
+`said` -> phrase, `vibe` -> action. `avoid` goes into the analysis prompt
+(quest description).
+
+## Campaigns and quests
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | /campaigns | `CreateCampaignBody` `{ name, type, coverUrl? }` | 201 `Campaign` (DRAFT, default settings) |
+| GET | /campaigns?stage=FILMING&published=1 | - | `Campaign[]` newest first; `published=1` keeps only PUBLISHED quests (phone) |
+| GET | /campaigns/:id | - | `Campaign` |
+| PATCH | /campaigns/:id | `UpdateCampaignBody` `{ name?, coverUrl?, settings? }` (settings partial, merged) | `Campaign` |
+| POST | /campaigns/:id/quests | `QuestFieldsBody` | 201 `Quest` (DRAFT) |
+| PATCH | /quests/:id | `QuestFieldsBody` (partial) | `Quest` (409 unless DRAFT) |
+| DELETE | /quests/:id | - | 204 (409 unless DRAFT) |
+| POST | /campaigns/:id/publish | - | `Campaign` FILMING, quests PUBLISHED. 409 when: single without exactly 1 quest, multi without a hook, a content and a cta quest |
+
+## Brand Assets (per organiser)
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | /brand-kit | - | `BrandKit` (defaults if never saved) |
+| PUT | /brand-kit | `UpdateBrandKitBody` (partial) | `BrandKit` |
+| POST | /uploads | `UploadUrlBody` `{ kind, fileName, contentType }` | `{ uploadUrl, url }`: PUT the file to uploadUrl, then use url (public) |
+| POST | /brand-kit/assets | `AddBrandAssetBody` `{ kind, name, url }` | 201 `BrandAsset` |
+| DELETE | /brand-kit/assets/:id | - | 204 |
+
+Upload any file (cover, logo, font, song, sound, reference video) with
+`POST /uploads`, then save the url where it belongs (campaign coverUrl,
+brand-kit logoUrl/fontUrl, quest referenceVideoUrl) and, for the asset
+library, `POST /brand-kit/assets`. Songs and sounds are referenced from
+`VideoSettings.songAssetId` / `transitionSoundAssetId`.
+
+## Review and export
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | /campaigns/:id/cuts | - | 201 `Cut` DRAFT with an automatic timeline (best SCORED brand-safe clip per part; single: best clip). 409 if no part has a clip |
+| GET | /campaigns/:id/cuts | - | `Cut[]` newest first |
+| PUT | /cuts/:id/parts/:index | `SwapPartBody` `{ submissionId, startSec?, endSec? }` | `Cut` (back to DRAFT if it was READY or FAILED). The clip must be SCORED and from that part's quest |
+| POST | /cuts/:id/render | - | 202 `Cut` RENDERING (from DRAFT, READY or FAILED). Poll `GET /cuts/:id` |
+| POST | /cuts/:id/approve | - | `Cut` APPROVED (409 unless READY); campaign stage READY; video goes to the feed |
+| GET | /cuts/:id/export/raw.zip | - | ZIP of the original clips used in the timeline |
+| GET | /cuts/:id/export/resolve.zip | - | ZIP with `timeline.fcpxml` + the clips (DaVinci Resolve: File > Import > Timeline) |
+
+The AI edit (MP4) is `Cut.videoUrl` once READY; add `?download=cut.mp4`
+for a download link.
+
+## Phone
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | /feed | `FeedItem[]` approved videos, newest first |
+| GET | /users/:id/profile | `Profile`: quest count, own videos with state CHECKING / SCORED / IN_FEED / REJECTED |
+| GET | /campaigns?stage=FILMING&published=1 | quests grouped by campaign |
