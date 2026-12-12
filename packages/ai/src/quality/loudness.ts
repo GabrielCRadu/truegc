@@ -13,11 +13,16 @@ export type Loudness = { loudnessLufs: number; silent: boolean };
  * silent at FLOOR_LUFS without starting ffmpeg (the contract needs a number).
  * Silence is a flag, not a rejection: music-only or muted festival clips are fine.
  */
-export async function measureLoudness(filePath: string, hasAudio: boolean): Promise<Loudness> {
+export async function measureLoudness(
+  filePath: string,
+  hasAudio: boolean,
+  opts: { timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<Loudness> {
   if (!hasAudio) return { loudnessLufs: FLOOR_LUFS, silent: true };
 
   const r = await run("ffmpeg", ["-hide_banner", "-nostats", "-i", filePath, "-vn", "-af", "ebur128", "-f", "null", "-"], {
-    timeoutMs: 60_000,
+    timeoutMs: opts.timeoutMs ?? 60_000,
+    signal: opts.signal,
   });
   if (r.code !== 0) throw new Error(`ebur128 failed for ${filePath}: ${r.stderr.trim().split("\n").pop()}`);
 

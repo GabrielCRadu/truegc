@@ -43,6 +43,6 @@ describe("measureBlurScore (higher = blurrier)", () => {
   });
 
   it("rejects when the file is unreadable", async () => {
-    await assert.rejects(measureBlurScore("/definitely/missing.mp4"), /blurdetect failed/i);
+    await assert.rejects(measureBlurScore("/definitely/missing.mp4"), /video checks failed/i);
   });
 });

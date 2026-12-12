@@ -6,7 +6,7 @@ const W_CRITERIA = 60;
 const W_QUALITY = 20;
 const W_HOOK = 20;
 /** Blur below this costs nothing; between this and the reject threshold it costs up to MAX_BLUR_PENALTY. */
-const BLUR_FREE_BELOW = 15;
+const BLUR_FREE_BELOW = 10;
 const MAX_BLUR_PENALTY = 10;
 const SILENT_PENALTY = 5;
 

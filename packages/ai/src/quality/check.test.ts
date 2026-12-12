@@ -78,3 +78,31 @@ describe("checkQuality", () => {
     await assert.rejects(checkQuality("/definitely/missing.mp4"), /ffprobe failed/i);
   });
 });
+
+describe("checkQuality limits", () => {
+  const extra = makeTmpDir();
+  afterAll(() => extra.cleanup());
+
+  it("rejects a clip over the maximum duration without decoding it", async () => {
+    const long = makeClip(extra.dir, { name: "long.mp4", video: "color=c=gray:s=64x64:r=5", durationSec: 61 });
+    const q = await checkQuality(long);
+    assert.equal(q.ok, false);
+    assert.match(q.reason!, /too long/);
+  });
+
+  it("still catches blur when the clip starts with edgeless frames", async () => {
+    const clip = makeClip(extra.dir, {
+      name: "warmup.mp4",
+      video: "testsrc2=s=640x360:r=25",
+      durationSec: 4,
+      extra: ["-vf", "gblur=sigma=15,drawbox=color=black:t=fill:enable='lt(t,1)'"],
+    });
+    const q = await checkQuality(clip);
+    assert.match(q.reason ?? "", /blur/);
+  });
+
+  it("stops when aborted", async () => {
+    const clip = makeClip(extra.dir, { name: "a.mp4", video: "testsrc2=s=64x64:r=5", durationSec: 3 });
+    await assert.rejects(checkQuality(clip, { signal: AbortSignal.abort() }), /aborted/);
+  });
+});

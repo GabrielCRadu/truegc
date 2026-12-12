@@ -1,30 +1,50 @@
 import type { Quality } from "@truegc/contracts";
-import { measureBlackRatio } from "./black";
-import { measureBlurScore } from "./blur";
-import { measureLoudness } from "./loudness";
+import { measureVideo } from "./video";
+import { FLOOR_LUFS, measureLoudness } from "./loudness";
 import { probe } from "./probe";
 
 /**
  * Lenient on purpose: only obvious garbage is rejected. Festival night shots
  * are dark on purpose, and muted or music-only clips are fine.
- * blurScore start value is a guess from synthetic clips (sharp ~5, very blurry
- * ~40): recalibrate on real fixtures/clips.
+ * maxBlurScore measured on 1080x1920 phone footage: sharp ~7, gaussian sigma
+ * 12 ~15-21, sigma 20 ~21-32.
  */
 export const QUALITY_THRESHOLDS = {
   minDurationSec: 2,
+  maxDurationSec: 60,
   maxBlackRatio: 0.85,
-  maxBlurScore: 35,
+  maxBlurScore: 20,
 } as const;
 
-/** Quality gate for one clip. Throws if the file is not readable media. */
-export async function checkQuality(filePath: string): Promise<Quality> {
+/** Quality gate for one clip. Throws if the file is not readable media or on abort. */
+export async function checkQuality(filePath: string, opts: { signal?: AbortSignal } = {}): Promise<Quality> {
   const info = await probe(filePath);
 
-  const [blackRatio, blurScore, loudness] = await Promise.all([
-    measureBlackRatio(filePath, info.durationSec),
-    measureBlurScore(filePath),
-    measureLoudness(filePath, info.hasAudio),
-  ]);
+  // Too long is rejected without decoding: it would cost time and Gemini tokens.
+  if (info.durationSec > QUALITY_THRESHOLDS.maxDurationSec) {
+    return {
+      blackRatio: 0,
+      blurScore: 0,
+      loudnessLufs: FLOOR_LUFS,
+      durationSec: info.durationSec,
+      ok: false,
+      reason: `too long (${info.durationSec.toFixed(0)}s, maximum ${QUALITY_THRESHOLDS.maxDurationSec}s)`,
+    };
+  }
+
+  // One failing ffmpeg kills the other one.
+  const own = new AbortController();
+  const signal = opts.signal ? AbortSignal.any([opts.signal, own.signal]) : own.signal;
+  const run = { signal, timeoutMs: 60_000 + info.durationSec * 3_000 };
+
+  const [video, loudness] = await Promise.all([
+    measureVideo(filePath, info.durationSec, run),
+    measureLoudness(filePath, info.hasAudio, run),
+  ]).catch((err: unknown) => {
+    own.abort();
+    throw err;
+  });
+  const { blackRatio, blurScore } = video;
 
   const problems: string[] = [];
   if (info.durationSec < QUALITY_THRESHOLDS.minDurationSec) {
