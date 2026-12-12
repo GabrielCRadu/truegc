@@ -154,3 +154,19 @@ Both are streamed downloads (`content-disposition: attachment`). Use them as pla
 `{ version, lang, title, agree, points[] }` (contract `Terms`, new, additive).
 The text lives in the `terms` table: publish a change as a new `version` in a
 new migration and attendees are asked to agree again.
+
+## Sign-in (attendee app)
+
+- `POST /auth/code {email}` -> 204, Supabase Auth mails a one-time code.
+- `POST /auth/verify {email, code, name, termsVersion}` -> `User`. Creates the
+  account on the first sign-in; 409 if the terms version is not the current one.
+- `POST /auth/consent {userId, termsVersion}` -> 204, accepts newer terms.
+
+Demo level: no session tokens, the API still trusts the user id it is given.
+
+Supabase dashboard setup (needed once, the built-in mailer only reaches project
+team members, 2 per hour):
+1. Authentication > Emails > SMTP Settings: enable custom SMTP (for example
+   Gmail: smtp.gmail.com, port 465, the address and an app password).
+2. Authentication > Emails > Templates: in both "Magic Link" and "Confirm
+   signup" put `{{ .Token }}` in the body, so the mail contains the code.

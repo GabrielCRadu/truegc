@@ -10,12 +10,14 @@ import { createMemoryStore } from "./store/memory.ts";
 import { createSupabaseStore } from "./store/supabase.ts";
 import { createLocalFiles, createSupabaseFiles } from "./files.ts";
 import { retryFetch } from "./retry-fetch.ts";
+import { createLocalAuth, createSupabaseAuth, type Auth } from "./auth.ts";
 
 export interface Deps {
   store: Store;
   files: Files;
   ai: Ai;
   renderer: Renderer;
+  auth: Auth;
   localFiles?: { pathFor(bucket: string, key: string): string };
 }
 
@@ -39,12 +41,13 @@ export function depsFromEnv(env = process.env): Deps {
       auth: { persistSession: false },
       global: { fetch: retryFetch },
     });
-    return { store: createSupabaseStore(db), files: createSupabaseFiles(db), ai, renderer };
+    const auth = createSupabaseAuth(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+    return { store: createSupabaseStore(db), files: createSupabaseFiles(db), ai, renderer, auth };
   }
 
   const localFiles = createLocalFiles(
     env.LOCAL_FILES_DIR ?? join(tmpdir(), "truegc", "files"),
     baseUrl,
   );
-  return { store: createMemoryStore(), files: localFiles, ai, renderer, localFiles };
+  return { store: createMemoryStore(), files: localFiles, ai, renderer, localFiles, auth: createLocalAuth() };
 }

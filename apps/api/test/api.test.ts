@@ -13,6 +13,7 @@ import { createApp } from "../src/app.ts";
 import { createLocalFiles } from "../src/files.ts";
 import { createPipeline } from "../src/pipeline.ts";
 import { createMemoryStore } from "../src/store/memory.ts";
+import { createLocalAuth } from "../src/auth.ts";
 import type { Ai, Renderer } from "../src/ports.ts";
 
 const BASE = "http://test.local";
@@ -36,7 +37,7 @@ async function setup(aiOverride: Partial<Ai> = {}, o: SetupOpts = {}) {
   };
   const deps = { store, files, ai: { ...ai, ...aiOverride }, renderer };
   const pipeline = createPipeline(deps, { clipTimeoutMs: 2000, ...o.pipeline });
-  const app = createApp({ ...deps, pipeline, localFiles: files });
+  const app = createApp({ ...deps, pipeline, localFiles: files, auth: createLocalAuth() });
 
   const call = async <T = any>(method: string, path: string, body?: unknown) => {
     const res = await app.request(path.replace(BASE, ""), {
@@ -385,4 +386,19 @@ test("terms: served per language, 404 for an unknown one", async () => {
   assert.equal(ok.status, 200);
   assert.ok(ok.body.version && ok.body.points.length > 0);
   assert.equal((await call("GET", "/terms?lang=xx")).status, 404);
+});
+
+test("sign-in: code creates one account per email, only with the current terms", async () => {
+  const { call } = await setup();
+  assert.equal((await call("POST", "/auth/code", { email: "not-an-email" })).status, 400);
+  assert.equal((await call("POST", "/auth/code", { email: "a@b.ro" })).status, 204);
+  const body = { email: "A@b.ro", code: "000000", name: "Ana", termsVersion: "test" };
+  assert.equal((await call("POST", "/auth/verify", { ...body, code: "111111" })).status, 400);
+  assert.equal((await call("POST", "/auth/verify", { ...body, termsVersion: "old" })).status, 409);
+  const first = await call<{ id: string; role: string }>("POST", "/auth/verify", body);
+  assert.equal(first.status, 200);
+  assert.equal(first.body.role, "attendee");
+  const again = await call<{ id: string }>("POST", "/auth/verify", { ...body, email: "a@b.ro" });
+  assert.equal(again.body.id, first.body.id);
+  assert.equal((await call("POST", "/auth/consent", { userId: first.body.id, termsVersion: "test" })).status, 204);
 });

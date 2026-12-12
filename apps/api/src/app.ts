@@ -19,12 +19,15 @@ import type { Pipeline } from "./pipeline.ts";
 import { ApiError, badRequest, conflict, notFound } from "./errors.ts";
 import { registerExportRoutes } from "./export.ts";
 import { registerCampaignRoutes } from "./campaign-routes.ts";
+import { registerAuthRoutes } from "./auth-routes.ts";
+import type { Auth } from "./auth.ts";
 
 export interface AppDeps {
   store: Store;
   files: Files;
   ai: Ai;
   pipeline: Pipeline;
+  auth?: Auth;
   /** Set when files are stored on local disk (no Supabase). */
   localFiles?: { pathFor(bucket: string, key: string): string };
 }
@@ -103,6 +106,10 @@ export function createApp(deps: AppDeps) {
     if (!terms) throw notFound("terms");
     return c.json(terms);
   });
+
+  // ---------- Sign-in ----------
+
+  registerAuthRoutes(app, deps, parseBody);
 
   // ---------- Users ----------
 

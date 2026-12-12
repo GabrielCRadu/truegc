@@ -1,100 +1,199 @@
-// Entry screen. Real sign-in / sign-up goes here later; it must keep the
-// terms step (no account without agreeing to the image-use terms).
-// The terms text comes from the database. Until there is sign-in, the button
-// signs in as the current person, or the first attendee on the server.
+// Sign-in: name, email and agreement to the terms, then the code from the
+// email. One account per phone. No account without agreeing to the terms
+// (their text comes from the database).
 import Feather from "@expo/vector-icons/Feather";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { Button, ErrorView, H, Loading } from "../components/ui";
 import { t } from "../i18n";
 import { usePerson } from "../person";
-import { colors, TOUCH, type } from "../theme";
+import { colors, RADIUS, SHADOW, TOUCH, type } from "../theme";
 
 export default function Welcome() {
   const { person, choose, giveConsent, terms, termsFailed, loadTerms } = usePerson();
+  const [step, setStep] = useState<"form" | "code">("form");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
   const [nudge, setNudge] = useState(false);
 
   if (!terms) return termsFailed ? <ErrorView message={t.common.network} onRetry={loadTerms} /> : <Loading />;
 
-  const start = async () => {
-    if (busy) return;
-    if (!agreed) return setNudge(true);
+  // Signed in already: only the newer terms need a new agreement.
+  const returning = !!person;
+
+  const run = async (work: () => Promise<void>, codeError = t.welcome.mailFailed) => {
     setBusy(true);
-    setError(false);
+    setError("");
     try {
-      let u = person;
-      if (!u) {
-        u = (await api.attendees())[0] ?? null;
-        if (!u) throw new Error("no attendee");
-        await choose(u);
-      }
-      await giveConsent(u.id);
-      router.replace("/quests");
-    } catch {
-      setError(true);
+      await work();
+    } catch (e) {
+      if (!(e instanceof ApiError)) setError(t.common.network);
+      else if (e.status === 429) setError(t.welcome.tooMany);
+      else if (e.status === 409) {
+        // The terms changed while this screen was open.
+        setAgreed(false);
+        setStep("form");
+        loadTerms();
+      } else setError(codeError);
     } finally {
       setBusy(false);
     }
   };
 
+  const sendCode = () => {
+    if (busy) return;
+    if (!name.trim()) return setError(t.welcome.badName);
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError(t.welcome.badEmail);
+    if (!agreed) return setNudge(true);
+    run(async () => {
+      await api.sendCode(email.trim());
+      setCode("");
+      setStep("code");
+    });
+  };
+
+  const enter = () => {
+    if (busy) return;
+    run(async () => {
+      const user = await api.verifyCode({ email: email.trim(), code: code.trim(), name: name.trim(), termsVersion: terms.version });
+      await giveConsent(user.id);
+      await choose(user);
+      router.replace("/quests");
+    }, t.welcome.badCode);
+  };
+
+  const agreeAgain = () => {
+    if (busy || !person) return;
+    if (!agreed) return setNudge(true);
+    run(async () => {
+      await api.consent(person.id, terms.version);
+      await giveConsent(person.id);
+      router.replace("/quests");
+    }, t.common.network);
+  };
+
+  const errorLine = !!error && (
+    <View style={s.error} accessibilityLiveRegion="polite">
+      <Feather name="alert-circle" size={18} color={colors.text} />
+      <Text style={[type.caption, { color: colors.text, flex: 1 }]}>{error}</Text>
+    </View>
+  );
+
+  if (step === "code") {
+    return (
+      <SafeAreaView style={s.root}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+          <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+            <H level="display">{t.welcome.codeTitle}</H>
+            <Text style={[type.bodyStrong, { color: colors.muted }]}>{email.trim()}</Text>
+            <TextInput
+              style={[s.input, s.code]}
+              value={code}
+              onChangeText={(v) => setCode(v.replace(/\D/g, ""))}
+              keyboardType="number-pad"
+              autoComplete="one-time-code"
+              textContentType="oneTimeCode"
+              maxLength={10}
+              autoFocus
+              accessibilityLabel={t.welcome.code}
+              onSubmitEditing={enter}
+            />
+            {errorLine}
+            <Button label={busy ? t.welcome.busy : t.welcome.continue} icon="arrow-right" onPress={enter} disabled={busy || code.length < 6} />
+            <Button label={t.welcome.resend} kind="secondary" onPress={() => run(() => api.sendCode(email.trim()).then(() => setCode("")))} disabled={busy} />
+            <Button
+              label={t.welcome.changeEmail}
+              kind="secondary"
+              onPress={() => {
+                setError("");
+                setStep("form");
+              }}
+            />
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={s.root}>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 28 }}>
-        <View style={s.poster}>
-          <Text style={s.logo} accessibilityRole="header">trueGC</Text>
-        </View>
-        <View style={s.terms}>
-          <H level="headline">{terms.title}</H>
-          {terms.points.map((p, i) => (
-            <View key={i} style={{ flexDirection: "row", gap: 10 }}>
-              <View style={s.bullet} />
-              <Text style={s.point}>{p}</Text>
-            </View>
-          ))}
-        </View>
-      </ScrollView>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+          <View style={s.poster}>
+            <Text style={s.logo} accessibilityRole="header">trueGC</Text>
+          </View>
 
-      <View style={s.footer}>
-        <Pressable
-          onPress={() => setAgreed((a) => !a)}
-          style={[s.check, nudge && !agreed && s.checkNudge]}
-          accessibilityRole="checkbox"
-          accessibilityLabel={terms.agree}
-          accessibilityState={{ checked: agreed }}
-        >
-          <View style={[s.box, agreed && { backgroundColor: colors.accent, borderColor: colors.accent }]}>
-            {agreed && <Feather name="check" size={18} color={colors.onAccent} />}
+          {!returning && (
+            <View style={{ gap: 12 }}>
+              <Field label={t.welcome.name} value={name} onChangeText={setName} autoComplete="name" autoCapitalize="words" maxLength={60} />
+              <Field label={t.welcome.email} value={email} onChangeText={setEmail} autoComplete="email" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+            </View>
+          )}
+
+          <View style={s.terms}>
+            <H level="headline">{terms.title}</H>
+            {terms.points.map((p, i) => (
+              <View key={i} style={{ flexDirection: "row", gap: 10 }}>
+                <View style={s.bullet} />
+                <Text style={s.point}>{p}</Text>
+              </View>
+            ))}
           </View>
-          <Text style={s.checkText}>{terms.agree}</Text>
-        </Pressable>
-        {error && (
-          <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }} accessibilityLiveRegion="polite">
-            <Feather name="alert-circle" size={18} color={colors.text} />
-            <Text style={[type.caption, { color: colors.text, flex: 1 }]}>{t.common.network}</Text>
-          </View>
-        )}
-        <Button label={busy ? t.welcome.busy : t.welcome.continue} icon="arrow-right" onPress={start} disabled={busy} />
-      </View>
+
+          <Pressable
+            onPress={() => setAgreed((a) => !a)}
+            style={[s.check, nudge && !agreed && s.checkNudge]}
+            accessibilityRole="checkbox"
+            accessibilityLabel={terms.agree}
+            accessibilityState={{ checked: agreed }}
+          >
+            <View style={[s.box, agreed && { backgroundColor: colors.accent }]}>
+              {agreed && <Feather name="check" size={18} color={colors.onAccent} />}
+            </View>
+            <Text style={s.checkText}>{terms.agree}</Text>
+          </Pressable>
+          {errorLine}
+          <Button
+            label={busy ? t.welcome.busy : returning ? t.welcome.continue : t.welcome.sendCode}
+            icon={returning ? "arrow-right" : "mail"}
+            onPress={returning ? agreeAgain : sendCode}
+            disabled={busy}
+          />
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+function Field({ label, ...input }: { label: string } & TextInputProps) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={[type.label, { color: colors.text }]}>{label}</Text>
+      <TextInput style={s.input} accessibilityLabel={label} placeholderTextColor={colors.muted} {...input} />
+    </View>
   );
 }
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  poster: { backgroundColor: colors.text, borderRadius: 28, minHeight: 200, justifyContent: "flex-end", padding: 24, marginTop: 8 },
-  logo: { ...type.hero, fontSize: 72, lineHeight: 76, color: colors.onAccent },
-  terms: { backgroundColor: colors.surface, borderRadius: 20, padding: 18, gap: 12 },
+  content: { padding: 20, gap: 20 },
+  poster: { backgroundColor: colors.text, borderRadius: RADIUS.pill, minHeight: 160, justifyContent: "flex-end", padding: 24, marginTop: 8 },
+  logo: { ...type.hero, fontSize: 64, lineHeight: 70, color: colors.onAccent },
+  input: { ...type.body, fontSize: 18, color: colors.text, backgroundColor: colors.surface, borderRadius: RADIUS.small, paddingHorizontal: 16, minHeight: 56, boxShadow: SHADOW },
+  code: { ...type.display, textAlign: "center", letterSpacing: 8, minHeight: 72 },
+  terms: { backgroundColor: colors.surface, borderRadius: RADIUS.block, padding: 18, gap: 12, boxShadow: SHADOW },
   bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.text, marginTop: 9 },
   point: { ...type.body, fontSize: 15, lineHeight: 22, color: colors.text, flex: 1 },
-  footer: { padding: 20, paddingTop: 12, gap: 14, backgroundColor: colors.bg },
+  error: { flexDirection: "row", gap: 8, alignItems: "center" },
   check: { flexDirection: "row", gap: 12, alignItems: "center", minHeight: TOUCH },
-  checkNudge: { borderWidth: 2, borderColor: colors.text, borderRadius: 14, padding: 10 },
+  checkNudge: { borderWidth: 2, borderColor: colors.text, borderRadius: RADIUS.small, padding: 10 },
   box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: colors.text, alignItems: "center", justifyContent: "center" },
   checkText: { ...type.caption, fontSize: 14, lineHeight: 19, color: colors.text, flex: 1 },
 });

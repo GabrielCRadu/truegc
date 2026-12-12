@@ -50,7 +50,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  attendees: () => request<User[]>("/users?role=attendee"),
+  sendCode: (email: string) => request<null>("/auth/code", { method: "POST", body: JSON.stringify({ email }) }),
+  verifyCode: (input: { email: string; code: string; name: string; termsVersion: string }) =>
+    request<User>("/auth/verify", { method: "POST", body: JSON.stringify(input) }),
+  consent: (userId: string, termsVersion: string) =>
+    request<null>("/auth/consent", { method: "POST", body: JSON.stringify({ userId, termsVersion }) }),
   campaigns: () => request<Campaign[]>("/campaigns?stage=FILMING&published=1"),
   quest: (id: string) => request<Quest>(`/quests/${id}`),
   terms: (lang: string) => request<Terms>(`/terms?lang=${lang}`),

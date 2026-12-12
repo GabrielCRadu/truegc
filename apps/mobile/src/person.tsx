@@ -4,7 +4,7 @@ import { api } from "./api";
 import { LANG } from "./i18n";
 import type { Terms, User } from "./types";
 
-const KEY = "truegc.person";
+const KEY = "truegc.account"; // the one account on this phone
 const CONSENT_KEY = "truegc.consent"; // { [userId]: { version, at } }
 
 type Consents = Record<string, { version: string; at: string }>;

@@ -117,6 +117,9 @@ export interface Store {
   kind: "supabase" | "memory";
   listUsers(role?: UserRole): Promise<User[]>;
   getUser(id: string): Promise<User | null>;
+  /** The attendee with this email, created with the given name on first sign-in. */
+  signIn(email: string, name: string, termsVersion: string): Promise<User>;
+  acceptTerms(userId: string, termsVersion: string): Promise<void>;
 
   listQuests(): Promise<Quest[]>;
   getQuest(id: string): Promise<Quest | null>;

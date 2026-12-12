@@ -54,6 +54,7 @@ export function createMemoryStore(): Store {
       { id: "00000000-0000-0000-0000-000000000103", role: "attendee", name: "Ioana" },
     ].map((u) => [u.id, u as User]),
   );
+  const accounts = new Map<string, string>(); // email -> user id
   const quests = new Map<string, Quest>();
   const subs = new Map<string, Submission>();
   const cuts = new Map<string, Cut>();
@@ -84,6 +85,17 @@ export function createMemoryStore(): Store {
     async getUser(id) {
       const u = users.get(id);
       return u ? clone(u) : null;
+    },
+    async signIn(email, name) {
+      const known = users.get(accounts.get(email) ?? "");
+      if (known) return clone(known);
+      const user: User = { id: randomUUID(), role: "attendee", name };
+      users.set(user.id, user);
+      accounts.set(email, user.id);
+      return clone(user);
+    },
+    async acceptTerms(userId) {
+      if (!users.has(userId)) throw notFound("user");
     },
 
     async listQuests() {

@@ -193,6 +193,23 @@ export function createSupabaseStore(db: SupabaseClient): Store {
     async getUser(id) {
       return must(await db.from("users").select("id, role, name").eq("id", id).maybeSingle(), "user") as User | null;
     },
+    async signIn(email, name, termsVersion) {
+      const terms = { terms_version: termsVersion, terms_accepted_at: new Date().toISOString() };
+      const known = must(await db.from("users").select("id, role, name").eq("email", email).maybeSingle(), "account");
+      if (known) {
+        must(await db.from("users").update(terms).eq("id", known.id), "accept terms");
+        return known as User;
+      }
+      return must(
+        await db.from("users").insert({ role: "attendee", name, email, ...terms }).select("id, role, name").single(),
+        "create account",
+      ) as User;
+    },
+    async acceptTerms(userId, termsVersion) {
+      const row = { terms_version: termsVersion, terms_accepted_at: new Date().toISOString() };
+      const r = must(await db.from("users").update(row).eq("id", userId).select("id").maybeSingle(), "accept terms");
+      if (!r) throw notFound("user");
+    },
 
     async listQuests() {
       const rows = must(
