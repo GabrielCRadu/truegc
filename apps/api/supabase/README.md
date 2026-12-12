@@ -5,3 +5,9 @@ This directory holds the local configuration for your Supabase project, along wi
 Run `supabase --help` to see what the CLI can do, or read the [local development guide](https://supabase.com/docs/guides/local-development).
 
 [Supabase](https://supabase.com) is an open source Postgres development platform.
+
+## trueGC
+
+Migrations deploy to production on push to main (Supabase GitHub
+integration, working directory `apps/api`). Test them first:
+`pnpm --filter @truegc/api db:test`.
