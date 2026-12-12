@@ -143,6 +143,8 @@ async function logoReachable(url: string, signal?: AbortSignal): Promise<boolean
  * Render a Timeline to a branded 1080x1920 30 fps H.264 mp4 with loudness
  * normalized to -14 LUFS. Returns the absolute path of the mp4.
  * Clip urls must be http(s) urls reachable from this machine.
+ * Logo, music, transition sound and brand font are optional: if one cannot
+ * be downloaded the render goes on without it (with a warning).
  * If `opts.signal` aborts, rejects with RenderCancelledError and leaves no
  * temp or partial output files behind.
  */

@@ -6,10 +6,18 @@
 //                             the clip end, overlapping captions, logo url
 //                             without extension
 //   ... -- --cancel-after 5   abort the render after 5 s (must reject fast)
+//   ... -- --campaign         campaign cut: 4 parts, song, slide transition
+//                             with a whoosh sound, custom brand font, end card
+//   ... -- --single           single template: one clip, song, brand font,
+//                             no corner logo, no end card
+//   ... -- --transition zoom  with --campaign: cut, fade, slide (default) or zoom
+//   ... -- --font FILE        font file for --campaign / --single (default:
+//                             C:/Windows/Fonts/comicbd.ttf when it exists)
 //
 // DIR must hold at least one .mp4. Without --clips, three synthetic clips
-// are generated with ffmpeg into the temp dir. Clips and a logo are served
-// by a tiny local http server because Remotion needs http(s) urls.
+// are generated with ffmpeg into the temp dir, and so are a 20 s song (mp3)
+// and a 0.3 s whoosh (wav). Clips, logo, song, sound and font are served by
+// a tiny local http server because Remotion needs http(s) urls.
 
 import { spawnSync } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
@@ -55,7 +63,54 @@ function ensureClips(): string {
   return dir;
 }
 
-function startServer(dir: string, host: string): Promise<http.Server> {
+function ffmpeg(args: string[], file: string) {
+  const r = spawnSync("ffmpeg", ["-y", "-v", "error", ...args, file], { stdio: "inherit" });
+  if (r.status !== 0) throw new Error(`ffmpeg failed to generate ${file}`);
+}
+
+// A 20 s song (three sines with a tremolo) and a 0.3 s pink noise whoosh.
+function ensureAudio(): { song: string; whoosh: string } {
+  const dir = path.join(os.tmpdir(), "truegc-sample-media");
+  mkdirSync(dir, { recursive: true });
+  const song = path.join(dir, "song.mp3");
+  const whoosh = path.join(dir, "whoosh.wav");
+  if (!existsSync(song)) {
+    ffmpeg(
+      [
+        "-f", "lavfi", "-i", "sine=frequency=220:duration=20",
+        "-f", "lavfi", "-i", "sine=frequency=277:duration=20",
+        "-f", "lavfi", "-i", "sine=frequency=330:duration=20",
+        "-filter_complex", "amix=inputs=3,tremolo=f=2:d=0.6,volume=2",
+        "-c:a", "libmp3lame", "-b:a", "128k",
+      ],
+      song,
+    );
+  }
+  if (!existsSync(whoosh)) {
+    ffmpeg(
+      [
+        "-f", "lavfi",
+        "-i", "anoisesrc=color=pink:duration=0.3:amplitude=0.9,afade=t=in:d=0.08,afade=t=out:st=0.08:d=0.22",
+        "-c:a", "pcm_s16le",
+      ],
+      whoosh,
+    );
+  }
+  return { song, whoosh };
+}
+
+const SAMPLE_TYPES: Record<string, string> = {
+  ".mp4": "video/mp4",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+};
+
+// Serves the clips in `dir` by name, plus `extra` (served name -> file).
+function startServer(dir: string, host: string, extra: Record<string, string> = {}): Promise<http.Server> {
   const server = http.createServer((req, res) => {
     const name = decodeURIComponent((req.url ?? "/").split("?")[0]!.slice(1));
     if (name === "logo.svg" || name === "logo") {
@@ -63,14 +118,14 @@ function startServer(dir: string, host: string): Promise<http.Server> {
       res.end(LOGO_SVG);
       return;
     }
-    const file = path.join(dir, path.basename(name));
+    const file = extra[name] ?? path.join(dir, path.basename(name));
     if (!name || !existsSync(file)) {
       res.writeHead(404).end();
       return;
     }
     const size = statSync(file).size;
     const headers = {
-      "Content-Type": "video/mp4",
+      "Content-Type": SAMPLE_TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream",
       "Accept-Ranges": "bytes",
       "Access-Control-Allow-Origin": "*",
     };
@@ -101,11 +156,23 @@ async function main() {
   const files = readdirSync(dir).filter((f) => f.toLowerCase().endsWith(".mp4")).sort();
   if (files.length === 0) throw new Error(`no .mp4 files in ${dir}`);
 
-  // In edge mode the server is on 127.0.0.2, which the renderer treats as
-  // remote, so the download path (retries, content-type ext) runs too.
   const edge = process.argv.includes("--edge");
-  const host = edge ? "127.0.0.2" : "127.0.0.1";
-  const server = await startServer(dir, host);
+  const campaign = process.argv.includes("--campaign");
+  const single = process.argv.includes("--single");
+  const withAssets = campaign || single;
+  const audio = withAssets ? ensureAudio() : null;
+  const defaultFont = "C:/Windows/Fonts/comicbd.ttf";
+  const fontFile = arg("--font") ?? (existsSync(defaultFont) ? defaultFont : undefined);
+  const extra: Record<string, string> = {};
+  if (audio) Object.assign(extra, { "song.mp3": audio.song, "whoosh.wav": audio.whoosh });
+  if (withAssets && fontFile) extra[`brand${path.extname(fontFile).toLowerCase()}`] = fontFile;
+  const fontName = Object.keys(extra).find((n) => n.startsWith("brand."));
+
+  // In edge and campaign mode the server is on 127.0.0.2, which the renderer
+  // treats as remote, so the download path (retries, content-type ext) runs
+  // too. Single mode uses 127.0.0.1: media is read in place.
+  const host = edge || campaign ? "127.0.0.2" : "127.0.0.1";
+  const server = await startServer(dir, host, extra);
   const base = `http://${host}:${(server.address() as AddressInfo).port}`;
 
   const segments: Array<[number, number, "hook" | "content" | "cta"]> = edge
@@ -115,11 +182,20 @@ async function main() {
         [2, 2.5, "content"], // 15 frames
         [4, 9, "cta"], // past the end of a 6 s clip
       ]
-    : [
-        [0.5, 3.5, "hook"],
-        [1, 5, "content"],
-        [2, 5, "cta"],
-      ];
+    : campaign
+      ? [
+          [0.5, 3.5, "hook"],
+          [1, 4, "content"],
+          [0, 3, "content"],
+          [2, 5, "cta"],
+        ]
+      : single
+        ? [[0.5, 5.5, "content"]]
+        : [
+            [0.5, 3.5, "hook"],
+            [1, 5, "content"],
+            [2, 5, "cta"],
+          ];
   const clips = segments.map(([startSec, endSec, role], i) => {
     const f = files[i % files.length]!;
     return { submissionId: `sample-${i + 1}`, url: `${base}/${encodeURIComponent(f)}`, startSec, endSec, role };
@@ -127,7 +203,7 @@ async function main() {
 
   const timeline: Timeline = {
     questId: "sample",
-    template: "hook-content-cta",
+    template: single ? "single" : "hook-content-cta",
     clips,
     captions: edge
       ? [
@@ -135,19 +211,33 @@ async function main() {
           { text: "Overlaps the first", startSec: 2, endSec: 4.5 },
           { text: "Runs over the CTA", startSec: 4, endSec: 20 },
         ]
-      : [
-          { text: "Main stage, 9 PM", startSec: 0.2, endSec: 3 },
-          { text: "Show us your best dance move", startSec: 3.2, endSec: 7 },
-          { text: "Tag your crew", startSec: 7.2, endSec: 10 },
-        ],
+      : single
+        ? [{ text: "One take, main stage", startSec: 0.3, endSec: 4.5 }]
+        : [
+            { text: "Main stage, 9 PM", startSec: 0.2, endSec: 3 },
+            { text: "Show us your best dance move", startSec: 3.2, endSec: 7 },
+            { text: "Tag your crew", startSec: 7.2, endSec: 10 },
+          ],
     brand: {
       logoUrl: edge ? `${base}/logo` : `${base}/logo.svg`,
       primaryColor: "#111111",
       accentColor: "#ffcc00",
-      font: "Inter",
+      // A family that is not installed: text only shows the font if the
+      // file at fontUrl was loaded.
+      font: withAssets && fontName ? "Festival Display" : "Inter",
+      ...(withAssets && fontName ? { fontUrl: `${base}/${fontName}` } : {}),
+      // Edge: a font that 404s must be skipped, not fail the render.
+      ...(edge ? { fontUrl: `${base}/missing.woff2` } : {}),
       ctaText: "Join the quest at trueGC",
     },
   };
+  if (withAssets) timeline.music = { url: `${base}/song.mp3`, volume: 0.6 };
+  if (edge) timeline.music = { url: `${base}/missing.mp3`, volume: 0.6 }; // 404: dropped
+  if (campaign) {
+    const kind = (arg("--transition") ?? "slide") as "cut" | "fade" | "slide" | "zoom";
+    timeline.transition = { kind, soundUrl: `${base}/whoosh.wav` };
+  }
+  if (single) timeline.options = { logoOverlay: false, captions: true, endCard: false, clipAudio: true };
 
   const t0 = Date.now();
   let lastPct = -10;

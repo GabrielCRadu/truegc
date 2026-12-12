@@ -1,4 +1,4 @@
-import type { Timeline } from "@truegc/contracts";
+import type { Timeline, TimelineClip, TimelineOptions, TransitionKind } from "@truegc/contracts";
 
 // Pure timing helpers shared by the composition and the Node side.
 
@@ -8,17 +8,87 @@ export const HEIGHT = 1920;
 export const FPS = 30;
 export const CTA_SEC = 3;
 export const FADE_FRAMES = 8;
+/** Length of a slide or zoom transition (into a clip or the end card). */
+export const TRANSITION_FRAMES = 12;
+/** Music fade in at the start and fade out at the end of the video. */
+export const MUSIC_FADE_IN_FRAMES = 15;
+export const MUSIC_FADE_OUT_FRAMES = 30;
+/** Music level under the clips when clip audio is on (end card gets full level). */
+export const MUSIC_DUCK = 0.5;
+export const MUSIC_DUCK_RAMP_FRAMES = 10;
+/** A transition sound plays for at most this long. */
+export const SOUND_MAX_FRAMES = 2 * FPS;
+export const SOUND_VOLUME = 0.8;
+
+export const DEFAULT_OPTIONS: TimelineOptions = {
+  logoOverlay: true,
+  captions: true,
+  endCard: true,
+  clipAudio: true,
+};
+
+// The parts of a Timeline that decide the frame layout. template and options
+// are optional so callers with an older timeline shape keep working.
+export type TimingInput = Pick<Timeline, "clips"> & Partial<Pick<Timeline, "template" | "options">>;
+
+export function timelineOptions(t: Partial<Pick<Timeline, "options">>): TimelineOptions {
+  return { ...DEFAULT_OPTIONS, ...(t.options ?? {}) };
+}
+
+export function transitionKind(t: Partial<Pick<Timeline, "transition">>): TransitionKind {
+  return t.transition?.kind ?? "fade";
+}
+
+/** Clips actually rendered: the single template uses only the first clip. */
+export function renderedClips(t: TimingInput): TimelineClip[] {
+  return t.template === "single" ? t.clips.slice(0, 1) : t.clips;
+}
 
 export function clipFrames(clip: { startSec: number; endSec: number }): number {
   return Math.max(1, Math.round((clip.endSec - clip.startSec) * FPS));
 }
 
-export function ctaFrames(): number {
-  return CTA_SEC * FPS;
+/** End card frames: 0 when options.endCard is false. */
+export function ctaFrames(t?: Partial<Pick<Timeline, "options">>): number {
+  return t && !timelineOptions(t).endCard ? 0 : CTA_SEC * FPS;
 }
 
-export function totalFrames(timeline: Pick<Timeline, "clips">): number {
-  return timeline.clips.reduce((sum, c) => sum + clipFrames(c), 0) + ctaFrames();
+export type ClipSlot = { clip: TimelineClip; from: number; len: number };
+
+export type Layout = {
+  clips: ClipSlot[];
+  clipsTotal: number;
+  ctaFrom: number;
+  ctaLen: number; // 0 = no end card
+  total: number; // always >= 1 (Remotion needs at least one frame)
+  /** Frames where one part ends and the next begins (clip -> clip, last clip -> end card). */
+  boundaries: number[];
+};
+
+export function layout(t: TimingInput): Layout {
+  const clips: ClipSlot[] = [];
+  let cursor = 0;
+  for (const clip of renderedClips(t)) {
+    const len = clipFrames(clip);
+    clips.push({ clip, from: cursor, len });
+    cursor += len;
+  }
+  const clipsTotal = cursor;
+  const ctaLen = ctaFrames(t);
+  const boundaries = clips.slice(1).map((c) => c.from);
+  if (ctaLen > 0 && clips.length > 0) boundaries.push(clipsTotal);
+  return {
+    clips,
+    clipsTotal,
+    ctaFrom: clipsTotal,
+    ctaLen,
+    total: Math.max(1, clipsTotal + ctaLen),
+    boundaries,
+  };
+}
+
+export function totalFrames(t: TimingInput): number {
+  return layout(t).total;
 }
 
 // Frames of fade in (and out) for a sequence of `len` frames, at most `max`.
@@ -34,6 +104,52 @@ export function fadeLength(len: number, max: number = FADE_FRAMES): number {
 export function fadeInputRange(len: number, max: number = FADE_FRAMES): number[] | null {
   const fade = fadeLength(len, max);
   return fade > 0 ? [0, fade, len - fade, len] : null;
+}
+
+/** Input range for a fade out only at the end of `len` frames, or null. */
+export function fadeOutInputRange(len: number, max: number = FADE_FRAMES): number[] | null {
+  const fade = Math.min(max, len - 1);
+  return fade >= 1 ? [len - fade, len] : null;
+}
+
+/**
+ * Frames of a slide or zoom transition at the start of a part of `len`
+ * frames: at most `max`, and at most half the part so it is mostly seen
+ * settled. 0 means a hard cut.
+ */
+export function transitionLength(len: number, max: number = TRANSITION_FRAMES): number {
+  const t = Math.min(max, Math.floor(len / 2));
+  return t >= 1 ? t : 0;
+}
+
+/**
+ * 0..1 progress of a transition of `len` frames at `frame` (eased out).
+ * The incoming part is fully in on frame len - 1, so a 1-frame transition is
+ * a hard cut. Never throws; 1 for len <= 0.
+ */
+export function transitionProgress(frame: number, len: number): number {
+  if (!(len > 0)) return 1;
+  const p = Math.min(1, Math.max(0, (frame + 1) / len));
+  return 1 - Math.pow(1 - p, 3);
+}
+
+/**
+ * Music gain 0..1 at `frame` of a video of `total` frames: a short fade in,
+ * a fade out over the last second, and (when `duck`) a lower level while the
+ * clips play, back to full level over the end card.
+ */
+export function musicGain(frame: number, total: number, clipsTotal: number, duck: boolean): number {
+  if (total <= 0 || frame < 0 || frame >= total) return 0;
+  const fadeIn = Math.min(MUSIC_FADE_IN_FRAMES, Math.floor(total / 3));
+  const fadeOut = Math.min(MUSIC_FADE_OUT_FRAMES, Math.floor(total / 2));
+  const inGain = fadeIn >= 1 ? Math.min(1, (frame + 1) / fadeIn) : 1;
+  const outGain = fadeOut >= 1 ? Math.min(1, (total - 1 - frame) / fadeOut) : 1;
+  let level = 1;
+  if (duck) {
+    const ramp = Math.min(1, Math.max(0, (frame - clipsTotal + 1) / MUSIC_DUCK_RAMP_FRAMES));
+    level = MUSIC_DUCK + (1 - MUSIC_DUCK) * ramp;
+  }
+  return Math.max(0, Math.min(1, inGain * outGain * level));
 }
 
 export type CaptionSlot = { index: number; from: number; len: number };

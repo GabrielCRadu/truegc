@@ -1,7 +1,7 @@
-// Downloads the clips (and logo) of a timeline to a temp dir and serves them
-// from a local http server during the render. Remotion then reads clips from
-// localhost instead of the network, so a slow or flaky connection cannot
-// time out a render halfway.
+// Downloads the media of a timeline (clips, logo, music, transition sound,
+// brand font) to a temp dir and serves them from a local http server during
+// the render. Remotion then reads them from localhost instead of the
+// network, so a slow or flaky connection cannot time out a render halfway.
 
 import { spawn } from "node:child_process";
 import { createReadStream, createWriteStream } from "node:fs";
@@ -79,28 +79,50 @@ const TYPE_EXT: Array<[RegExp, string]> = [
   [/^video\/mp4/, ".mp4"],
   [/^video\/quicktime/, ".mov"],
   [/^video\/webm/, ".webm"],
+  [/^audio\/(mpeg|mp3)\b/, ".mp3"],
+  [/^audio\/(mp4|x-m4a|m4a)\b/, ".m4a"],
+  [/^audio\/(aac|x-aac|aacp)\b/, ".aac"],
+  [/^audio\/(wav|x-wav|wave|vnd\.wave)\b/, ".wav"],
+  [/^(font|application\/(x-)?font)[-\/]woff2\b/, ".woff2"],
+  [/^(font|application\/(x-)?font)[-\/]woff\b/, ".woff"],
+  [/^(font\/(ttf|sfnt)|application\/(x-)?font-(ttf|truetype))\b/, ".ttf"],
+  [/^(font\/otf|application\/(x-)?font-(otf|opentype)|application\/vnd\.ms-opentype)\b/, ".otf"],
 ];
-const KNOWN_EXT = new Set([".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".mov", ".webm"]);
+const KNOWN_EXT = new Set([
+  ".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".mov", ".webm",
+  ".mp3", ".m4a", ".aac", ".wav", ".ttf", ".otf", ".woff", ".woff2",
+]);
 
 // Extension for a downloaded file: from the content-type when it is a known
 // media type, else from the url, else a default.
-function pickExt(type: string, url: string, fallback: string): string {
+export function pickExt(type: string, url: string, fallback: string): string {
   const t = type.toLowerCase().trim();
   for (const [re, ext] of TYPE_EXT) if (re.test(t)) return ext;
   const urlExt = path.extname(new URL(url).pathname).toLowerCase();
   return KNOWN_EXT.has(urlExt) ? urlExt : fallback;
 }
 
-function contentType(file: string): string {
-  const ext = path.extname(file).toLowerCase();
-  if (ext === ".mov") return "video/quicktime";
-  if (ext === ".webm") return "video/webm";
-  if (ext === ".svg") return "image/svg+xml";
-  if (ext === ".png") return "image/png";
-  if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
-  if (ext === ".webp") return "image/webp";
-  if (ext === ".gif") return "image/gif";
-  return "video/mp4";
+const EXT_TYPE: Record<string, string> = {
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+  ".wav": "audio/wav",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+};
+
+export function contentType(file: string): string {
+  return EXT_TYPE[path.extname(file).toLowerCase()] ?? "video/mp4";
 }
 
 // Parses a single "bytes=a-b", "bytes=a-" or "bytes=-n" range.
@@ -210,12 +232,88 @@ export function clampSegment(
   return { startSec: start, endSec: end };
 }
 
+/** True when the file has an audio stream ffprobe can read. */
+function probeHasAudio(input: string, signal?: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    const child = spawn(
+      "ffprobe",
+      ["-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", input],
+      { windowsHide: true, signal },
+    );
+    let out = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.on("error", () => resolve(false));
+    child.on("close", (code) => resolve(code === 0 && out.trim().length > 0));
+  });
+}
+
 const isRemote = (url: string) => /^https?:/i.test(url) && !/^https?:\/\/(localhost|127\.0\.0\.1)[:/]/i.test(url);
+
+// What a downloaded url is used for. Clips are required (a failed clip fails
+// the render); the others are optional: on failure the feature is dropped.
+type MediaKind = "clip" | "logo" | "music" | "sound" | "font";
+
+const DEFAULT_EXT: Record<MediaKind, string> = {
+  clip: ".mp4",
+  logo: ".png",
+  music: ".mp3",
+  sound: ".wav",
+  font: ".ttf",
+};
+
+/** The remote urls of a timeline to download, each with what it is used for. */
+export function mediaToDownload(timeline: Timeline): Map<string, MediaKind> {
+  const media = new Map<string, MediaKind>();
+  const add = (url: string | undefined, kind: MediaKind) => {
+    if (!url || !isRemote(url)) return;
+    // A url used as a clip stays required even if also used for something else.
+    if (!media.has(url) || kind === "clip") media.set(url, kind);
+  };
+  for (const c of timeline.clips) add(c.url, "clip");
+  add(timeline.brand.logoUrl, "logo");
+  add(timeline.music?.url, "music");
+  add(timeline.transition?.soundUrl, "sound");
+  add(timeline.brand.fontUrl, "font");
+  return media;
+}
+
+/**
+ * Point the optional media of `local` at their local copies, or drop the
+ * feature when the download failed (`localUrl` has no entry). Urls that were
+ * not downloaded (already local) are kept.
+ */
+export function applyOptionalMedia(local: Timeline, localUrl: ReadonlyMap<string, string>): void {
+  const resolve = (url: string | undefined, what: string): string | undefined => {
+    if (!url || !isRemote(url)) return url;
+    const found = localUrl.get(url);
+    if (!found) console.warn(`renderCut: ${what} not available, rendering without it`);
+    return found;
+  };
+  const logo = resolve(local.brand.logoUrl, "logo");
+  if (logo) local.brand.logoUrl = logo;
+  else delete local.brand.logoUrl;
+  const font = resolve(local.brand.fontUrl, "brand font");
+  if (font) local.brand.fontUrl = font;
+  else delete local.brand.fontUrl;
+  if (local.music) {
+    const music = resolve(local.music.url, "music");
+    if (music) local.music = { ...local.music, url: music };
+    else delete local.music;
+  }
+  if (local.transition?.soundUrl) {
+    const sound = resolve(local.transition.soundUrl, "transition sound");
+    if (sound) local.transition = { ...local.transition, soundUrl: sound };
+    else local.transition = { kind: local.transition.kind };
+  }
+}
 
 /**
  * Run `fn` with a copy of the timeline whose urls point at local files and
  * whose clip segments are clamped to the real clip durations. The temp dir
- * is removed afterwards, also on error or cancel.
+ * is removed afterwards, also on error or cancel. Clips are required; the
+ * logo, music, transition sound and brand font are optional: if one cannot
+ * be downloaded (or a song / sound has no audio) it is left out with a
+ * warning.
  */
 export async function withLocalMedia<T>(
   timeline: Timeline,
@@ -231,26 +329,28 @@ export async function withLocalMedia<T>(
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const localUrl = new Map<string, string>(); // remote url -> local url
     const localFile = new Map<string, string>(); // remote url -> file path
-    const urls = [...new Set(timeline.clips.map((c) => c.url))].filter(isRemote);
-    const logo = timeline.brand.logoUrl;
-    if (logo && isRemote(logo) && !urls.includes(logo)) urls.push(logo);
+    const media = [...mediaToDownload(timeline)];
 
     // One failed clip fails the render: stop the other downloads too, and
     // wait for all of them to settle before the temp dir is removed.
     const stopAll = new AbortController();
     const dlSignal = signal ? AbortSignal.any([signal, stopAll.signal]) : stopAll.signal;
     const results = await Promise.allSettled(
-      urls.map(async (url, i) => {
+      media.map(async ([url, kind], i) => {
         const tmp = path.join(dir, `m${i}.part`);
         try {
           const type = await download(url, tmp, dlSignal);
-          const name = `m${i}${pickExt(type, url, url === logo ? ".png" : ".mp4")}`;
-          await rename(tmp, path.join(dir, name));
+          const name = `m${i}${pickExt(type, url, DEFAULT_EXT[kind])}`;
+          const file = path.join(dir, name);
+          await rename(tmp, file);
+          if ((kind === "music" || kind === "sound") && !(await probeHasAudio(file, dlSignal))) {
+            throw new Error(`no audio stream in ${url.split("?")[0]}`);
+          }
           localUrl.set(url, `${base}/${name}`);
-          localFile.set(url, path.join(dir, name));
+          localFile.set(url, file);
         } catch (err) {
-          if (url === logo && !dlSignal.aborted) {
-            console.warn(`renderCut: logo download failed, skipping: ${err}`);
+          if (kind !== "clip" && !dlSignal.aborted) {
+            console.warn(`renderCut: ${kind} download failed, skipping: ${err}`);
             return;
           }
           stopAll.abort();
@@ -266,10 +366,7 @@ export async function withLocalMedia<T>(
 
     const local: Timeline = structuredClone(timeline);
     for (const c of local.clips) c.url = localUrl.get(c.url) ?? c.url;
-    if (logo && isRemote(logo)) {
-      if (localUrl.has(logo)) local.brand.logoUrl = localUrl.get(logo);
-      else delete local.brand.logoUrl;
-    }
+    applyOptionalMedia(local, localUrl);
 
     // Clamp segments to the real durations (probe each source once).
     const durations = new Map<string, Promise<number | null>>();
