@@ -24,7 +24,7 @@ const ro = {
     ],
   },
   settings: { title: "Setări", theme: "Temă" },
-  feed: { title: "Feed", emptyTitle: "Cele mai bune\nclipuri ajung aici", emptyKicker: "În curând" },
+  feed: { title: "Feed", emptyTitle: "Încă nimic aici", emptyKicker: "Cele mai bune clipuri de la festival apar aici după ce organizatorii le aleg." },
   quests: {
     title: "Provocări",
     empty: "Nicio provocare încă",
@@ -78,7 +78,7 @@ const en: Strings = {
     ],
   },
   settings: { title: "Settings", theme: "Theme" },
-  feed: { title: "Feed", emptyTitle: "The best clips\nland here", emptyKicker: "Coming soon" },
+  feed: { title: "Feed", emptyTitle: "Nothing here yet", emptyKicker: "The best festival clips show up here once the organisers pick them." },
   quests: {
     title: "Quests",
     empty: "No quests yet",

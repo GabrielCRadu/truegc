@@ -7,7 +7,6 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../api";
-import { Poster } from "../components/Poster";
 import { Body, Button, Title } from "../components/ui";
 import { usePerson } from "../person";
 import { TERMS_POINTS, TERMS_TITLE } from "../terms";
@@ -46,7 +45,7 @@ export default function Welcome() {
   return (
     <SafeAreaView style={s.root}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}>
-        <Poster seed="who-is-filming" title={t.welcome.poster} height={260} titleSize={52} />
+        <Title style={{ fontSize: 56, lineHeight: 58, marginTop: 24, marginBottom: 12 }}>{t.welcome.poster}</Title>
         <Title style={{ marginTop: 8 }}>{TERMS_TITLE}</Title>
         <View style={{ gap: 10 }}>
           {TERMS_POINTS.map((t, i) => (

@@ -3,7 +3,6 @@ import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, cacheQuests } from "../../api";
-import { Poster } from "../../components/Poster";
 import { QuestDetails } from "../../components/QuestDetails";
 import { Body, ErrorView, Loading, Title } from "../../components/ui";
 import { colors, fonts, type } from "../../theme";
@@ -64,14 +63,10 @@ export default function Quests() {
         ListEmptyComponent={<Body muted>{t.quests.empty}</Body>}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
         renderSectionHeader={({ section }) => (
-          <Poster
-            seed={section.id}
-            title={section.title}
-            kicker={t.quests.count(section.data.length)}
-            height={176}
-            titleSize={34}
-            style={s.poster}
-          />
+          <View style={s.campaign}>
+            <Text style={s.campaignName} accessibilityRole="header">{section.title}</Text>
+            <Text style={s.count}>{t.quests.count(section.data.length)}</Text>
+          </View>
         )}
         renderItem={({ item }) => (
           <Pressable
@@ -102,8 +97,10 @@ export default function Quests() {
 
 const s = StyleSheet.create({
   page: { ...type.display, color: colors.text, marginBottom: 4 },
-  poster: { marginTop: 24, marginBottom: 10 },
-  card: { flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: colors.card, borderRadius: 20, padding: 16, marginBottom: 8, minHeight: 72 },
+  campaign: { marginTop: 28, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: colors.line, gap: 2 },
+  campaignName: { ...type.title, color: colors.text },
+  count: { ...type.caption, color: colors.muted },
+  card: { flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line, minHeight: 72 },
   quest: { ...type.headline, color: colors.text },
   hint: { ...type.caption, fontFamily: fonts.body, color: colors.muted },
   join: { borderRadius: 999, paddingHorizontal: 16, minHeight: 36, justifyContent: "center" },

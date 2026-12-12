@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../api";
-import { Mark, Poster } from "../../components/Poster";
 import { Body, Button, Chip, ErrorView, Loading, Popup, Title } from "../../components/ui";
 import { usePerson } from "../../person";
 import { colors, fonts, TOUCH, type } from "../../theme";
@@ -79,14 +78,12 @@ export default function Profile() {
       <FlatList
         data={data.videos}
         keyExtractor={(v) => v.submission.id}
-        contentContainerStyle={{ padding: 20, gap: 8 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
         ListHeaderComponent={
-          <View style={{ marginBottom: 14 }}>
-            <Poster seed={data.user.id} title={data.user.name} kicker={t.quests.count(data.questCount)} height={200} titleSize={46} />
-            <Pressable onPress={() => router.push("/settings")} hitSlop={12} style={s.gear} accessibilityLabel={t.settings.title}>
-              <Feather name="settings" size={20} color={colors.text} />
-            </Pressable>
+          <View style={s.head}>
+            <Text style={s.name} accessibilityRole="header">{data.user.name}</Text>
+            <Text style={s.count}>{t.quests.count(data.questCount)}</Text>
           </View>
         }
         ListEmptyComponent={
@@ -105,7 +102,6 @@ export default function Profile() {
               accessibilityLabel={`${item.questTitle}, ${st.label}`}
               style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}
             >
-              <Mark seed={item.submission.questId} size={40} />
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={s.quest}>{item.questTitle}</Text>
                 {!!item.campaignName && <Body muted style={{ fontSize: 14 }}>{item.campaignName}</Body>}
@@ -125,8 +121,10 @@ export default function Profile() {
 }
 
 const s = StyleSheet.create({
-  gear: { position: "absolute", top: 12, right: 12, width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, backgroundColor: "rgba(9,9,11,0.75)", alignItems: "center", justifyContent: "center" },
-  card: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.card, borderRadius: 20, padding: 16, minHeight: 72 },
+  head: { gap: 2, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
+  name: { ...type.display, color: colors.text },
+  count: { ...type.caption, color: colors.muted },
+  card: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line, minHeight: 72 },
   quest: { ...type.headline, fontSize: 18, color: colors.text },
-  empty: { gap: 16, marginTop: 8 },
+  empty: { gap: 16, marginTop: 20 },
 });

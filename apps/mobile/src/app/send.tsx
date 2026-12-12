@@ -3,7 +3,6 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Poster } from "../components/Poster";
 import { Body, Button, Popup, Title } from "../components/ui";
 import { usePerson } from "../person";
 import { colors } from "../theme";
@@ -54,7 +53,10 @@ export default function Send() {
   if (phase === "sent") {
     return (
       <SafeAreaView style={[s.root, { padding: 20, gap: 16, justifyContent: "flex-end" }]}>
-        <Poster seed={questId ?? "sent"} title={t.send.sent} kicker={t.send.checking} style={{ flex: 1 }} titleSize={88} />
+        <View style={{ flex: 1, justifyContent: "flex-end", gap: 8, paddingBottom: 24 }}>
+          <Title style={{ fontSize: 72, lineHeight: 76 }}>{t.send.sent}</Title>
+          <Body muted>{t.send.checking}</Body>
+        </View>
         <View style={{ gap: 12 }}>
           <Button label={t.send.seeProfile} onPress={() => router.replace("/profile")} />
           <Button label={t.send.moreQuests} kind="dark" onPress={() => router.replace("/quests")} />

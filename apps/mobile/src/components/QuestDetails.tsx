@@ -1,16 +1,17 @@
-import { ScrollView } from "react-native";
-import type { Quest } from "../types";
-import { Poster } from "./Poster";
-import { Body, Button, Popup } from "./ui";
+import { ScrollView, StyleSheet, Text } from "react-native";
 import { describeQuest, t } from "../i18n";
+import { colors, type } from "../theme";
+import type { Quest } from "../types";
+import { Body, Button, Popup, Title } from "./ui";
 
-/** Quest details popup: the quest's description, then Join. */
+/** Quest details popup: title, length, the quest's description, then Join. */
 export function QuestDetails({ quest, onClose, onJoin }: { quest: Quest | null; onClose: () => void; onJoin: () => void }) {
   return (
     <Popup visible={!!quest} onClose={onClose}>
       {quest && (
         <>
-          <Poster seed={quest.campaignId ?? quest.id} title={quest.title} kicker={t.quests.duration} height={170} titleSize={34} />
+          <Title>{quest.title}</Title>
+          <Text style={s.meta}>{t.quests.duration}</Text>
           {!!describeQuest(quest) && (
             <ScrollView style={{ maxHeight: 320 }}>
               <Body style={{ fontSize: 18, lineHeight: 26 }}>{describeQuest(quest)}</Body>
@@ -22,3 +23,7 @@ export function QuestDetails({ quest, onClose, onJoin }: { quest: Quest | null; 
     </Popup>
   );
 }
+
+const s = StyleSheet.create({
+  meta: { ...type.caption, color: colors.muted, marginTop: -8 },
+});
