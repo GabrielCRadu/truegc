@@ -26,7 +26,7 @@ const answer = JSON.stringify({
   summary: "Stage shot",
 });
 
-/** Answers in order; the last answer repeats. */
+/** Answers in order; the last answer repeats. One good answer serves both agents. */
 function fakeGemini(...answers: string[]) {
   const calls: string[] = [];
   const port: GeminiPort = {
@@ -58,7 +58,7 @@ describe("createAnalyzer", () => {
     Analysis.parse(a);
     assert.equal(a.submissionId, "s1");
     assert.ok(a.score > 0);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2);
   });
 
   it("never calls Gemini for a clip that fails the quality gate", async () => {
@@ -72,10 +72,21 @@ describe("createAnalyzer", () => {
     assert.equal(a.criteria[0]!.passed, false);
   });
 
+  it("does not ask the Criteria agent about a rejected clip", async () => {
+    const rejected = JSON.stringify({ safety: { rejected: true, brandSafe: false, reason: "weapon" } });
+    const { port, calls } = fakeGemini(rejected);
+    const a = await make(port)(clip, quest, "s1");
+    Analysis.parse(a);
+    assert.equal(calls.length, 1);
+    assert.equal(a.safety.rejected, true);
+    assert.equal(a.score, 0);
+    assert.equal(a.criteria[0]!.passed, false);
+  });
+
   it("retries once on invalid output", async () => {
     const { port, calls } = fakeGemini("not json", answer);
     const a = await make(port)(clip, quest, "s1");
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
     assert.ok(a.score > 0);
   });
 
@@ -105,7 +116,7 @@ describe("createAnalyzer", () => {
     const analyze = make(port);
     await analyze(clip, quest, "s1");
     const second = await analyze(clip, quest, "s2");
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2);
     assert.equal(second.submissionId, "s2");
   });
 
@@ -117,7 +128,8 @@ describe("createAnalyzer", () => {
     await analyze(clip, quest, "s1");
     await analyze(other, quest, "s2");
     await analyze(clip, { ...quest, criteria: [{ id: "c1", type: "action", description: "Jumps" }] }, "s3");
-    assert.equal(calls.length, 3);
+    // The Safety prompt does not list criteria, so s3 reuses its answer.
+    assert.equal(calls.length, 5);
   });
 
   it("keeps the file cache across analyzers and ignores a corrupt entry", async () => {
@@ -130,6 +142,6 @@ describe("createAnalyzer", () => {
 
     for (const f of await readdir(cacheDir)) await writeFile(join(cacheDir, f), "{broken");
     await make(second.port, good, fileCache(cacheDir))(clip, quest, "s1");
-    assert.equal(second.calls.length, 1);
+    assert.equal(second.calls.length, 2);
   });
 });

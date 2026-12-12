@@ -125,7 +125,7 @@ export function createGeminiPort(options: GeminiOptions): GeminiPort {
           media = { file_data: { mime_type: mimeType, file_uri: file.uri } };
         }
 
-        const { $schema: _, ...schema } = z.toJSONSchema(GeminiResponse);
+        const { $schema: _, ...schema } = z.toJSONSchema(opts.schema ?? GeminiResponse);
         const res = await call(`${API}/v1beta/models/${model}:generateContent`, {
           method: "POST",
           signal,

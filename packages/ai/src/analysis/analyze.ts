@@ -1,11 +1,19 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import type { Analysis, Quality, Quest } from "@truegc/contracts";
+import type { z } from "zod";
 import { checkQuality as ffmpegQuality } from "../quality/check";
 import type { AnswerCache } from "./cache";
 import type { GeminiPort } from "./gemini-port";
-import { parseGeminiJson, toAnalysis, type GeminiOutput } from "./parse";
-import { buildPrompt } from "./prompt";
+import {
+  CriteriaResponse,
+  SafetyResponse,
+  parseCriteriaJson,
+  parseSafetyJson,
+  toAnalysis,
+  type GeminiOutput,
+} from "./parse";
+import { buildCriteriaPrompt, buildSafetyPrompt } from "./prompt";
 
 export interface AnalyzerDeps {
   gemini: GeminiPort;
@@ -19,9 +27,9 @@ async function cacheKey(filePath: string, model: string, prompt: string): Promis
   return hash.digest("hex");
 }
 
-function tryParse(text: string): GeminiOutput | undefined {
+function tryParse<T>(parse: (text: string) => T, text: string): T | undefined {
   try {
-    return parseGeminiJson(text);
+    return parse(text);
   } catch {
     return undefined;
   }
@@ -47,13 +55,46 @@ function gateRejected(submissionId: string, quest: Quest, quality: Quality): Ana
   };
 }
 
+/** A clip the Safety agent rejected is never checked against the criteria. */
+const REJECTED: Omit<GeminiOutput, "safety"> = {
+  criteria: [],
+  roles: { hook: 0, content: 0, cta: 0 },
+  bestSegment: { startSec: 0, endSec: 0 },
+  summary: "Rejected by the safety check",
+};
+
 /**
- * Quality gate -> Gemini (cached by file, prompt and model) -> Analysis.
- * Retries once when the model answer is invalid. Port errors are not retried
- * here: they go to the job runner.
+ * Quality gate -> Safety agent -> Criteria agent -> Analysis. Each agent is one
+ * Gemini call, cached by file, prompt and model, and retried once when the
+ * answer is invalid. Port errors are not retried here: they go to the job runner.
  */
 export function createAnalyzer(deps: AnalyzerDeps) {
   const { gemini, cache, checkQuality = ffmpegQuality } = deps;
+
+  async function ask<T>(
+    filePath: string,
+    prompt: string,
+    schema: z.ZodType,
+    parse: (text: string) => T,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    const key = await cacheKey(filePath, gemini.model, prompt);
+    const cached = await cache.get(key);
+    const hit = cached === undefined ? undefined : tryParse(parse, cached);
+    if (hit) return hit;
+
+    signal?.throwIfAborted();
+    let text = await gemini.generate(filePath, prompt, { signal, schema });
+    let output = tryParse(parse, text);
+    if (!output) {
+      signal?.throwIfAborted();
+      text = await gemini.generate(filePath, prompt, { signal, schema });
+      output = parse(text);
+    }
+    // A cache that cannot be written must not fail a scored clip.
+    await cache.set(key, text).catch(() => {});
+    return output;
+  }
 
   return async function analyzeClip(
     filePath: string,
@@ -64,22 +105,11 @@ export function createAnalyzer(deps: AnalyzerDeps) {
     const quality = await checkQuality(filePath, opts);
     if (!quality.ok) return gateRejected(submissionId, quest, quality);
 
-    const prompt = buildPrompt(quest);
-    const key = await cacheKey(filePath, gemini.model, prompt);
-    const cached = await cache.get(key);
-    let output = cached === undefined ? undefined : tryParse(cached);
-
-    if (!output) {
-      opts.signal?.throwIfAborted();
-      let text = await gemini.generate(filePath, prompt, opts);
-      output = tryParse(text);
-      if (!output) {
-        opts.signal?.throwIfAborted();
-        text = await gemini.generate(filePath, prompt, opts);
-        output = parseGeminiJson(text);
-      }
-      // A cache that cannot be written must not fail a scored clip.
-      await cache.set(key, text).catch(() => {});
+    const { safety } = await ask(filePath, buildSafetyPrompt(quest), SafetyResponse, parseSafetyJson, opts.signal);
+    let output: GeminiOutput = { ...REJECTED, safety };
+    if (!safety.rejected) {
+      const checked = await ask(filePath, buildCriteriaPrompt(quest), CriteriaResponse, parseCriteriaJson, opts.signal);
+      output = { ...checked, safety: checked.safety?.rejected ? checked.safety : safety };
     }
 
     return toAnalysis({ submissionId, quest, quality, output });

@@ -34,8 +34,7 @@ export const GeminiOutput = z.object({
 });
 export type GeminiOutput = z.infer<typeof GeminiOutput>;
 
-/** Parse the model text. Accepts plain JSON or JSON inside a markdown fence. Throws "invalid Gemini output". */
-export function parseGeminiJson(text: string): GeminiOutput {
+function parseJson<T>(text: string, schema: z.ZodType<T>): T {
   const stripped = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   let raw: unknown;
   try {
@@ -43,12 +42,25 @@ export function parseGeminiJson(text: string): GeminiOutput {
   } catch {
     throw new Error("invalid Gemini output: not JSON");
   }
-  const parsed = GeminiOutput.safeParse(raw);
+  const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     throw new Error(`invalid Gemini output: ${parsed.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`);
   }
   return parsed.data;
 }
+
+/** What each agent is asked for (sent as the response schema). */
+export const SafetyResponse = GeminiResponse.pick({ safety: true });
+export const CriteriaResponse = GeminiResponse.omit({ safety: true });
+
+const SafetyOutput = GeminiOutput.pick({ safety: true });
+// safety is only present when Gemini blocked the clip (see gemini.ts).
+const CriteriaOutput = GeminiOutput.partial({ safety: true });
+
+/** Parse the model text. Accepts plain JSON or JSON inside a markdown fence. Throws "invalid Gemini output". */
+export const parseGeminiJson = (text: string): GeminiOutput => parseJson(text, GeminiOutput);
+export const parseSafetyJson = (text: string) => parseJson(text, SafetyOutput);
+export const parseCriteriaJson = (text: string) => parseJson(text, CriteriaOutput);
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : lo));
 const unit = (n: number) => clamp(n, 0, 1);

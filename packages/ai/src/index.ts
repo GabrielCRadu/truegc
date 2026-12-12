@@ -1,7 +1,7 @@
 // Public API of packages/ai. Owned by Dev B. Signatures are the contract.
-// With AI_MODE=real analyzeClip (ffmpeg + Gemini), questToCriteria and
-// rankClips call Gemini. Otherwise they are deterministic stubs with no
-// network. buildTimeline is always deterministic.
+// Four agents. Safety, Criteria and Ranking call Gemini; the Editor calls
+// Claude and only with ANTHROPIC_API_KEY (no other provider, no fallback).
+// That is AI_MODE=real. Otherwise all are stubs with no network.
 
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -9,6 +9,7 @@ import { createAnalyzer } from "./analysis/analyze";
 import { fileCache } from "./analysis/cache";
 import { createGeminiPort } from "./analysis/gemini";
 import { criteriaFromText } from "./analysis/criteria";
+import { editTimeline } from "./editor/editor";
 import { eligibleByScore, rankWithModel } from "./analysis/rank";
 
 export { QUALITY_THRESHOLDS, checkQuality } from "./quality/index";
@@ -120,16 +121,25 @@ export async function rankClips(analyses: Analysis[], quest: Quest): Promise<str
 }
 
 /**
- * Build the renderer input. `analyses` are already ranked (best first).
- * `clipUrls` maps submissionId -> playable url.
- * Stub: top = hook, next 2 = content, last = cta.
+ * Editor agent: build the renderer input. `analyses` are already ranked (best
+ * first). `clipUrls` maps submissionId -> playable url.
+ * AI_MODE=real: Claude with ANTHROPIC_API_KEY, throws if it cannot run.
+ * Stub (no model): top = hook, next 2 = content, last = cta.
  */
 export async function buildTimeline(
   quest: Quest,
   analyses: Analysis[],
   brand: Brand,
   clipUrls: Record<string, string>,
+  opts: { inOrder?: boolean } = {},
 ): Promise<Timeline> {
+  if (process.env.AI_MODE === "real") {
+    return editTimeline(
+      { quest, analyses, brand, clipUrls },
+      { apiKey: process.env.ANTHROPIC_API_KEY ?? "", model: process.env.ANTHROPIC_MODEL || undefined, inOrder: opts.inOrder },
+    );
+  }
+
   const picked = analyses.filter((a) => clipUrls[a.submissionId]).slice(0, 4);
   const roles: TimelineClip["role"][] =
     picked.length === 1
