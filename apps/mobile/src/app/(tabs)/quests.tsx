@@ -3,8 +3,9 @@ import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, cacheQuests } from "../../api";
-import { QuestDetails, ROLE_COLORS } from "../../components/QuestDetails";
-import { Body, Chip, ErrorView, Loading, Title } from "../../components/ui";
+import { Poster } from "../../components/Poster";
+import { QuestDetails } from "../../components/QuestDetails";
+import { Body, ErrorView, Loading, Title } from "../../components/ui";
 import { colors, fonts } from "../../theme";
 import type { Campaign, Quest } from "../../types";
 
@@ -47,7 +48,7 @@ export default function Quests() {
   if (error && !campaigns) return <ErrorView message={error} onRetry={load} />;
   if (!campaigns) return <Loading />;
 
-  const sections = campaigns.map((c) => ({ title: c.name, data: c.quests }));
+  const sections = campaigns.map((c) => ({ id: c.id, title: c.name, data: c.quests }));
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -56,22 +57,33 @@ export default function Quests() {
         keyExtractor={(q) => q.id}
         stickySectionHeadersEnabled={false}
         contentContainerStyle={{ padding: 20, gap: 10 }}
-        ListHeaderComponent={<Title>Quests</Title>}
+        ListHeaderComponent={<Title style={{ fontSize: 40 }}>Quests</Title>}
         ListEmptyComponent={<Body muted>No quests yet</Body>}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
-        renderSectionHeader={({ section }) => <Text style={s.campaign}>{section.title}</Text>}
-        renderItem={({ item }) => {
-          const role = item.role ? ROLE_COLORS[item.role] : undefined;
-          return (
-            <Pressable onPress={() => setOpen(item)} style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
-              <View style={{ flex: 1, gap: 8 }}>
-                {role && <Chip label={role.label} color={role.bg} textColor={role.text} />}
-                <Text style={s.quest}>{item.title}</Text>
-              </View>
-              <Text style={s.arrow}>{">"}</Text>
-            </Pressable>
-          );
-        }}
+        renderSectionHeader={({ section }) => (
+          <Poster
+            seed={section.id}
+            title={section.title}
+            kicker={`${section.data.length} ${section.data.length === 1 ? "quest" : "quests"}`}
+            style={{ marginTop: 18, marginBottom: 4 }}
+          />
+        )}
+        renderItem={({ item, index }) => (
+          <Pressable onPress={() => setOpen(item)} style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
+            <Text style={s.num}>{String(index + 1).padStart(2, "0")}</Text>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={s.quest}>{item.title}</Text>
+              {!!(item.visible || item.said) && (
+                <Text style={s.hint} numberOfLines={1}>
+                  {item.visible ?? `"${item.said}"`}
+                </Text>
+              )}
+            </View>
+            <View style={s.join}>
+              <Text style={s.joinText}>Join</Text>
+            </View>
+          </Pressable>
+        )}
       />
       <QuestDetails quest={open} onClose={() => setOpen(null)} onJoin={join} />
     </SafeAreaView>
@@ -79,8 +91,10 @@ export default function Quests() {
 }
 
 const s = StyleSheet.create({
-  campaign: { fontFamily: fonts.headingMedium, fontSize: 20, color: colors.text, marginTop: 20, marginBottom: 4 },
-  card: { flexDirection: "row", alignItems: "center", backgroundColor: colors.card, borderRadius: 20, padding: 18 },
-  quest: { fontFamily: fonts.bodyBold, fontSize: 17, color: colors.text },
-  arrow: { fontFamily: fonts.bodyBold, fontSize: 18, color: colors.muted, marginLeft: 12 },
+  card: { flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: colors.card, borderRadius: 22, padding: 18 },
+  num: { fontFamily: fonts.heading, fontSize: 28, color: colors.orange, width: 40 },
+  quest: { fontFamily: fonts.headingMedium, fontSize: 19, color: colors.text },
+  hint: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
+  join: { backgroundColor: colors.text, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  joinText: { fontFamily: fonts.bodyBold, fontSize: 14, color: "#000" },
 });

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../api";
+import { Mark, Poster } from "../../components/Poster";
 import { Body, Button, Chip, ErrorView, Loading, Popup, Title } from "../../components/ui";
 import { usePerson } from "../../person";
 import { colors, fonts } from "../../theme";
@@ -75,20 +76,20 @@ export default function Profile() {
         contentContainerStyle={{ padding: 20, gap: 10 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
         ListHeaderComponent={
-          <View style={s.header}>
-            <View style={s.avatar} />
-            <View style={{ flex: 1 }}>
-              <Title>{data.user.name}</Title>
-              <Body muted>
-                {data.questCount} {data.questCount === 1 ? "quest" : "quests"}
-              </Body>
-            </View>
-            <Pressable onPress={() => router.push("/who")} hitSlop={12}>
+          <Poster
+            seed={data.user.id}
+            title={data.user.name}
+            kicker={`${data.questCount} ${data.questCount === 1 ? "quest" : "quests"}`}
+            height={200}
+            titleSize={46}
+            style={{ marginBottom: 14 }}
+          >
+            <Pressable onPress={() => router.push("/who")} hitSlop={12} style={s.switchBtn}>
               <Text style={s.switch}>Switch</Text>
             </Pressable>
-          </View>
+          </Poster>
         }
-        ListEmptyComponent={<Body muted>No videos yet</Body>}
+        ListEmptyComponent={<Body muted style={{ textAlign: "center", marginTop: 24 }}>No videos yet</Body>}
         renderItem={({ item }) => {
           const st = STATE[item.state];
           return (
@@ -97,6 +98,7 @@ export default function Profile() {
               onPress={() => setRejected(item)}
               style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}
             >
+              <Mark seed={item.submission.questId} size={40} />
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={s.quest}>{item.questTitle}</Text>
                 {!!item.campaignName && <Body muted style={{ fontSize: 14 }}>{item.campaignName}</Body>}
@@ -116,9 +118,8 @@ export default function Profile() {
 }
 
 const s = StyleSheet.create({
-  header: { flexDirection: "row", alignItems: "center", gap: 16, marginBottom: 20 },
-  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.orange },
-  switch: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.muted },
+  switchBtn: { alignSelf: "flex-start", backgroundColor: "#09090B", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, marginTop: 6 },
+  switch: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.text },
   card: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.card, borderRadius: 20, padding: 18 },
-  quest: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.text },
+  quest: { fontFamily: fonts.headingMedium, fontSize: 18, color: colors.text },
 });

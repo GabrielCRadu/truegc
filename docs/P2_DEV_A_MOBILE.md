@@ -60,6 +60,7 @@ Then together: e2e rehearsal on real phones, backup demo video, pitch.
       gallery upload disabled for authenticity
 - [ ] Rewards / leaderboard, push notifications (new quest nearby, clip
       featured)
-- [ ] Real auth
+- [ ] Real auth: sign-up requires accepting the image-use terms; consent
+      stored server-side and checked on upload (see docs/decisions.md)
 - [ ] Battery test on low-end Android, throttled-network testing, TestFlight
       and internal Android track builds

@@ -3,6 +3,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Poster } from "../components/Poster";
 import { Body, Button, Popup, Title } from "../components/ui";
 import { usePerson } from "../person";
 import { colors } from "../theme";
@@ -12,7 +13,7 @@ type Phase = "preview" | "uploading" | "failed" | "sent";
 
 export default function Send() {
   const { questId, uri } = useLocalSearchParams<{ questId: string; uri: string }>();
-  const { person } = usePerson();
+  const { person, hasConsent } = usePerson();
   const [phase, setPhase] = useState<Phase>("preview");
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
@@ -24,6 +25,7 @@ export default function Send() {
 
   const send = async () => {
     if (!person || !questId || !uri) return;
+    if (!hasConsent(person.id)) return router.replace("/who");
     player.pause();
     setProgress(0);
     setPhase("uploading");
@@ -48,11 +50,9 @@ export default function Send() {
 
   if (phase === "sent") {
     return (
-      <SafeAreaView style={[s.root, s.center]}>
-        <View style={s.mark} />
-        <Title>Sent</Title>
-        <Body muted style={{ textAlign: "center" }}>We are checking your clip</Body>
-        <View style={{ alignSelf: "stretch", gap: 12, marginTop: 24 }}>
+      <SafeAreaView style={[s.root, { padding: 20, gap: 16, justifyContent: "flex-end" }]}>
+        <Poster seed={questId ?? "sent"} title={"Sent."} kicker="We are checking your clip" style={{ flex: 1 }} titleSize={88} />
+        <View style={{ gap: 12 }}>
           <Button label="See profile" onPress={() => router.replace("/profile")} />
           <Button label="More quests" kind="dark" onPress={() => router.replace("/quests")} />
         </View>

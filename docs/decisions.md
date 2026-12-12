@@ -203,3 +203,17 @@ CLAUDE.md for: music bed, FCPXML export, phone feed.
 - "Upload clip" on published quests is not in the design: it stands in for the
   phone app until that exists.
 - The old quest-only flow is no longer shown in the web app.
+
+## Attendee consent to image use (2026-12-12, Dev A)
+
+- Nobody films without agreeing to the terms that their clips, including
+  their image and voice, can be used as marketing material (edited, cut
+  together, published in ads and on screens).
+- Demo now: the phone app asks on "Who's filming" (checkbox, Continue
+  disabled until ticked), stored per person + terms version on the phone.
+  Changing `TERMS_VERSION` (apps/mobile/src/terms.ts) asks everyone again.
+- REQUIRED when real auth lands: sign-up cannot complete without accepting
+  the terms. Store consent server-side (user id, terms version, timestamp)
+  and have `POST /submissions` refuse users without consent for the current
+  version. The terms text needs a legal review before launch (open: minimum
+  age, withdrawal of a used clip, people filmed in the background).

@@ -4,9 +4,10 @@ import { usePerson } from "../../person";
 import { colors, fonts } from "../../theme";
 
 export default function TabsLayout() {
-  const { person, ready } = usePerson();
+  const { person, ready, hasConsent } = usePerson();
   if (!ready) return null;
-  if (!person) return <Redirect href="/who" />;
+  // No person, or terms not accepted (for this version): back to Who's filming.
+  if (!person || !hasConsent(person.id)) return <Redirect href="/who" />;
 
   return (
     <Tabs
