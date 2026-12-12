@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { createAnalyzer } from "./analysis/analyze";
 import { fileCache } from "./analysis/cache";
 import { createGeminiPort } from "./analysis/gemini";
+import { criteriaFromText } from "./analysis/criteria";
 
 export { QUALITY_THRESHOLDS, checkQuality } from "./quality/index";
 import type {
@@ -18,8 +19,18 @@ import type {
   TimelineClip,
 } from "@truegc/contracts";
 
-/** Organiser free text -> criteria. Real version: one Claude call. */
+/** Organiser free text -> criteria. AI_MODE=real: one Gemini call, stub if it fails. */
 export async function questToCriteria(text: string): Promise<Criterion[]> {
+  if (process.env.AI_MODE === "real") {
+    try {
+      return await criteriaFromText(text, {
+        apiKey: process.env.GEMINI_API_KEY ?? "",
+        model: process.env.GEMINI_MODEL || undefined,
+      });
+    } catch (err) {
+      console.warn(`questToCriteria fell back to the stub: ${(err as Error).message}`);
+    }
+  }
   const short = text.trim().slice(0, 80) || "the quest";
   return [
     { id: "c1", type: "visual", description: `Shows ${short}` },

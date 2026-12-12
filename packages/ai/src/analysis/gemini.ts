@@ -36,12 +36,9 @@ const blocked = (reason: string) =>
     summary: "Blocked by the model safety filter",
   });
 
-export function createGeminiPort(options: GeminiOptions): GeminiPort {
-  const { apiKey, model = DEFAULT_MODEL, inlineMaxBytes = INLINE_MAX_BYTES, pollMs = 1000, retryMs = 5000 } = options;
-  const http = options.fetch ?? fetch;
-  if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
-
-  async function call(url: string, init: RequestInit): Promise<Response> {
+/** Authenticated request with a short retry on overload. */
+export function createCaller(apiKey: string, http: typeof fetch = fetch, retryMs = 5000) {
+  return async function call(url: string, init: RequestInit): Promise<Response> {
     const send = () => http(url, { ...init, headers: { "x-goog-api-key": apiKey, ...init.headers } });
     let res = await send();
     // Overload (500, 503) is usually brief. A quota error (429) is never retried.
@@ -52,7 +49,32 @@ export function createGeminiPort(options: GeminiOptions): GeminiPort {
     if (res.status === 429) throw new Error("gemini quota exceeded");
     if (!res.ok) throw new Error(`gemini HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
     return res;
-  }
+  };
+}
+
+/** One text-only call that must answer with JSON matching `schema`. */
+export async function generateJson(prompt: string, schema: z.ZodType, options: GeminiOptions): Promise<unknown> {
+  const { apiKey, model = DEFAULT_MODEL, fetch: http, retryMs = 2000 } = options;
+  const { $schema: _, ...json } = z.toJSONSchema(schema);
+  const res = await createCaller(apiKey, http, retryMs)(`${API}/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    signal: AbortSignal.timeout(30_000),
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: "application/json", responseJsonSchema: json },
+    }),
+  });
+  const data = (await res.json()) as Generated;
+  return JSON.parse(data.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? "").join("") ?? "");
+}
+
+export function createGeminiPort(options: GeminiOptions): GeminiPort {
+  const { apiKey, model = DEFAULT_MODEL, inlineMaxBytes = INLINE_MAX_BYTES, pollMs = 1000, retryMs = 5000 } = options;
+  const http = options.fetch ?? fetch;
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
+
+  const call = createCaller(apiKey, http, retryMs);
 
   async function upload(bytes: Buffer<ArrayBuffer>, mimeType: string, signal: AbortSignal): Promise<UploadedFile> {
     const start = await call(`${API}/upload/v1beta/files`, {
