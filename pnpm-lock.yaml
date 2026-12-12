@@ -63,6 +63,9 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@expo-google-fonts/anton':
+        specifier: ^0.4.2
+        version: 0.4.2
       '@expo-google-fonts/bricolage-grotesque':
         specifier: ^0.4.2
         version: 0.4.2
@@ -936,6 +939,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@expo-google-fonts/anton@0.4.2':
+    resolution: {integrity: sha512-VXxS6ZppH1W/0ch06c52iVpZhVwHX9sXEctyFy/NiF/gb3i697R4va+qpiDQHB71NI8pLyecdBjNrc5FA9qKrw==}
 
   '@expo-google-fonts/bricolage-grotesque@0.4.2':
     resolution: {integrity: sha512-3GubQsba64icub09CnJJgpgMGjHKRfUuGNzeGZfX9TNLDJMiMXxt6FpeqkbRq5PuizFUHDBwKgsnRp4zxff4iA==}
@@ -5250,6 +5256,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@expo-google-fonts/anton@0.4.2': {}
 
   '@expo-google-fonts/bricolage-grotesque@0.4.2': {}
 

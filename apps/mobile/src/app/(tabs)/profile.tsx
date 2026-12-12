@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../api";
-import { Mark, Poster } from "../../components/Poster";
+import { Sticker } from "../../components/Sticker";
 import { Body, Button, Chip, ErrorView, Loading, Popup, Title } from "../../components/ui";
 import { usePerson } from "../../person";
 import { colors, fonts } from "../../theme";
@@ -79,31 +79,33 @@ export default function Profile() {
       <FlatList
         data={data.videos}
         keyExtractor={(v) => v.submission.id}
-        contentContainerStyle={{ padding: 20, gap: 10 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
         ListHeaderComponent={
-          <View style={{ marginBottom: 14 }}>
-            <Poster seed={data.user.id} title={data.user.name} kicker={t.quests.count(data.questCount)} height={200} titleSize={46} />
+          <View style={s.head}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.name}>{data.user.name}</Text>
+              <Text style={s.count}>{t.quests.count(data.questCount)}</Text>
+            </View>
             <Pressable onPress={() => router.push("/settings")} hitSlop={12} style={s.gear} accessibilityLabel={t.settings.title}>
               <Feather name="settings" size={20} color={colors.text} />
             </Pressable>
           </View>
         }
-        ListEmptyComponent={<Body muted style={{ textAlign: "center", marginTop: 24 }}>{t.profile.empty}</Body>}
-        renderItem={({ item }) => {
+        ListEmptyComponent={<Body muted style={{ marginTop: 12 }}>{t.profile.empty}</Body>}
+        renderItem={({ item, index }) => {
           const st = item.state === "IN_FEED" ? { ...STATE.IN_FEED, bg: A.accent, text: A.onAccent } : STATE[item.state];
           return (
             <Pressable
               disabled={item.state !== "REJECTED"}
               onPress={() => setRejected(item)}
-              style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}
+              style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]}
             >
-              <Mark seed={item.submission.questId} size={40} />
-              <View style={{ flex: 1, gap: 4 }}>
+              <View style={{ flex: 1, gap: 2 }}>
                 <Text style={s.quest}>{item.questTitle}</Text>
-                {!!item.campaignName && <Body muted style={{ fontSize: 14 }}>{item.campaignName}</Body>}
+                {!!item.campaignName && <Text style={s.campaign}>{item.campaignName}</Text>}
               </View>
-              <Chip label={st.label} color={st.bg} textColor={st.text} />
+              <Sticker label={st.label} bg={st.bg} fg={st.text} tilt={index % 2 ? 3 : -4} />
             </Pressable>
           );
         }}
@@ -118,7 +120,11 @@ export default function Profile() {
 }
 
 const s = StyleSheet.create({
-  gear: { position: "absolute", top: 14, right: 14, width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(9,9,11,0.75)", alignItems: "center", justifyContent: "center" },
-  card: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.card, borderRadius: 20, padding: 18 },
-  quest: { fontFamily: fonts.headingMedium, fontSize: 18, color: colors.text },
+  head: { flexDirection: "row", alignItems: "flex-start", marginTop: 8, marginBottom: 18 },
+  name: { fontFamily: fonts.display, fontSize: 60, lineHeight: 68, color: colors.text, textTransform: "uppercase" },
+  count: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.muted },
+  gear: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.card, alignItems: "center", justifyContent: "center", marginTop: 10 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
+  quest: { fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color: colors.text, textTransform: "uppercase" },
+  campaign: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
 });

@@ -1,15 +1,20 @@
+// Quests set like a festival lineup: each campaign is a bill, its quests the
+// acts, in big condensed type that steps down line by line. Tap a line to
+// open its ticket.
+import Feather from "@expo/vector-icons/Feather";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useAccent } from "../../accent";
 import { api, cacheQuests } from "../../api";
-import { Poster } from "../../components/Poster";
 import { QuestDetails } from "../../components/QuestDetails";
-import { Body, ErrorView, Loading, Title } from "../../components/ui";
+import { Body, ErrorView, Loading } from "../../components/ui";
+import { describeQuest, t } from "../../i18n";
 import { colors, fonts } from "../../theme";
 import type { Campaign, Quest } from "../../types";
-import { describeQuest, t } from "../../i18n";
-import { useAccent } from "../../accent";
+
+const SIZES = [54, 44, 38, 34];
 
 export default function Quests() {
   const A = useAccent();
@@ -54,39 +59,39 @@ export default function Quests() {
   const sections = campaigns.map((c) => ({ id: c.id, title: c.name, data: c.quests }));
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top"]} style={s.root}>
       <SectionList
         sections={sections}
         keyExtractor={(q) => q.id}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={{ padding: 20, gap: 10 }}
-        ListHeaderComponent={<Title style={{ fontSize: 40 }}>{t.quests.title}</Title>}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
+        ListHeaderComponent={<Text style={s.page}>{t.quests.title}</Text>}
         ListEmptyComponent={<Body muted>{t.quests.empty}</Body>}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
         renderSectionHeader={({ section }) => (
-          <Poster
-            seed={section.id}
-            title={section.title}
-            kicker={t.quests.count(section.data.length)}
-            style={{ marginTop: 18, marginBottom: 4 }}
-          />
+          <View style={s.bill}>
+            <View style={[s.billBar, { backgroundColor: A.accent }]} />
+            <Text style={s.billName}>{section.title}</Text>
+            <Text style={s.billCount}>{t.quests.count(section.data.length)}</Text>
+          </View>
         )}
-        renderItem={({ item, index }) => (
-          <Pressable onPress={() => setOpen(item)} style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
-            <Text style={[s.num, { color: A.accent }]}>{String(index + 1).padStart(2, "0")}</Text>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={s.quest}>{item.title}</Text>
-              {!!describeQuest(item) && (
-                <Text style={s.hint} numberOfLines={2}>
+        renderSectionFooter={() => <View style={{ height: 28 }} />}
+        renderItem={({ item, index }) => {
+          const size = SIZES[Math.min(index, SIZES.length - 1)]!;
+          return (
+            <Pressable onPress={() => setOpen(item)} style={({ pressed }) => [s.act, pressed && { opacity: 0.6 }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.actName, { fontSize: size, lineHeight: size * 1.1 }]}>{item.title}</Text>
+                <Text style={s.actDesc} numberOfLines={2}>
                   {describeQuest(item)}
                 </Text>
-              )}
-            </View>
-            <View style={s.join}>
-              <Text style={s.joinText}>{t.common.join}</Text>
-            </View>
-          </Pressable>
-        )}
+              </View>
+              <View style={[s.plus, { backgroundColor: A.accent }]}>
+                <Feather name="plus" size={22} color={A.onAccent} />
+              </View>
+            </Pressable>
+          );
+        }}
       />
       <QuestDetails quest={open} onClose={() => setOpen(null)} onJoin={join} />
     </SafeAreaView>
@@ -94,10 +99,14 @@ export default function Quests() {
 }
 
 const s = StyleSheet.create({
-  card: { flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: colors.card, borderRadius: 22, padding: 18 },
-  num: { fontFamily: fonts.heading, fontSize: 28, width: 40 },
-  quest: { fontFamily: fonts.headingMedium, fontSize: 19, color: colors.text },
-  hint: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
-  join: { backgroundColor: colors.text, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  joinText: { fontFamily: fonts.bodyBold, fontSize: 14, color: "#000" },
+  root: { flex: 1, backgroundColor: colors.bg },
+  page: { fontFamily: fonts.display, fontSize: 64, lineHeight: 72, color: colors.text, textTransform: "uppercase", marginTop: 8, marginBottom: 18 },
+  bill: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 6 },
+  billBar: { width: 22, height: 6, borderRadius: 3 },
+  billName: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 16, color: colors.text },
+  billCount: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
+  act: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
+  actName: { fontFamily: fonts.display, color: colors.text, textTransform: "uppercase" },
+  actDesc: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: colors.muted, marginTop: 2 },
+  plus: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
 });

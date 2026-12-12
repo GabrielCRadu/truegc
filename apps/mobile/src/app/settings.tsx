@@ -16,7 +16,7 @@ export default function Settings() {
         <Pressable onPress={() => router.back()} hitSlop={12} style={s.back}>
           <Feather name="arrow-left" size={22} color={colors.text} />
         </Pressable>
-        <Title style={{ fontSize: 30 }}>{t.settings.title}</Title>
+        <Text style={s.page}>{t.settings.title}</Text>
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
         <Poster seed="settings-preview" title={theme.name[LANG]} kicker={t.settings.theme} height={150} titleSize={36} />
@@ -41,6 +41,7 @@ export default function Settings() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  page: { fontFamily: fonts.display, fontSize: 40, lineHeight: 46, color: colors.text, textTransform: "uppercase" },
   top: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 20, paddingTop: 12 },
   back: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
   row: {

@@ -82,7 +82,7 @@ export function ErrorView({ message, onRetry }: { message: string; onRetry: () =
 }
 
 const s = StyleSheet.create({
-  title: { fontFamily: fonts.heading, fontSize: 30, color: colors.text, letterSpacing: -0.5 },
+  title: { fontFamily: fonts.display, fontSize: 34, lineHeight: 40, color: colors.text, textTransform: "uppercase" },
   body: { fontFamily: fonts.body, fontSize: 16, color: colors.text, lineHeight: 22 },
   btn: { height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 },
   btnText: { fontFamily: fonts.bodyBold, fontSize: 16 },

@@ -1,12 +1,12 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { FlatList, RefreshControl, useWindowDimensions } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, Text, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../api";
 import { FeedVideo } from "../../components/FeedVideo";
 import { Poster } from "../../components/Poster";
 import { ErrorView, Loading, Title } from "../../components/ui";
-import { colors } from "../../theme";
+import { colors, fonts } from "../../theme";
 import type { FeedItem } from "../../types";
 import { t } from "../../i18n";
 
@@ -46,7 +46,7 @@ export default function Feed() {
         data={items}
         keyExtractor={(i) => i.cutId}
         contentContainerStyle={{ padding: 20, gap: 32 }}
-        ListHeaderComponent={<Title style={{ fontSize: 40 }}>{t.feed.title}</Title>}
+        ListHeaderComponent={<Text style={s.page}>{t.feed.title}</Text>}
         ListEmptyComponent={<Poster seed="feed-empty" title={t.feed.emptyTitle} kicker={t.feed.emptyKicker} height={300} />}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
         renderItem={({ item }) => <FeedVideo item={item} width={width - 40} />}
@@ -54,3 +54,7 @@ export default function Feed() {
     </SafeAreaView>
   );
 }
+
+const s = StyleSheet.create({
+  page: { fontFamily: fonts.display, fontSize: 64, lineHeight: 72, color: colors.text, textTransform: "uppercase", marginTop: 8 },
+});
