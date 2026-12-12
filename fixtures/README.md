@@ -10,9 +10,9 @@ Clips we have:
 |---|---|
 | IMG_8043.mp4 | People at laptops talking, with sound |
 | 13138648_1080_1920_50fps.mp4 | Window and curtains, no audio (off topic) |
+| dark-1.mp4, blurry-1.mp4, short-1.mp4 | Made with ffmpeg from the window clip; must be rejected by the quality gate |
 
-Still useful to add: a clip saying the quest phrase (`phrase-1.mp4`), an
-almost black one (`dark-1.mp4`), a very blurry one (`blurry-1.mp4`) and one
-under 2 seconds (`short-1.mp4`). Add each to `expected.json` with the same name.
+Run `pnpm eval` to check them all. Still useful to add: a clip saying the
+quest phrase (`phrase-1.mp4`). Add new clips to `expected.json` too.
 
 Keep each file small (under 10 MB) so the repo stays light.

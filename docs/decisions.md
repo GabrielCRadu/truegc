@@ -161,3 +161,5 @@ See docs/review-2026-12-12.md for the full review (Dev B items there).
 - Model answers are cached in `packages/ai/.cache` (not committed).
 - Quality gate: clips over 60 s are rejected; blur limit is now 20 (measured on
   1080x1920 footage).
+- Eval 2026-12-12: 5/5 fixture clips pass (`pnpm eval`, Flash-Lite). Small
+  set: it says nothing yet about phrase detection or unsafe content.

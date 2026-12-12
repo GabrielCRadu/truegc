@@ -6,6 +6,7 @@
   "scripts": {
     "typecheck": "pnpm -r --parallel typecheck",
     "e2e": "pnpm --filter @truegc/api e2e",
+    "eval": "pnpm --filter @truegc/ai eval",
     "test": "pnpm -r test"
   },
   "devDependencies": {

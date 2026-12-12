@@ -1,14 +1,67 @@
 {
   "_note": "Dev B test set for pnpm eval. One entry per file in clips/. quality.ok = should the ffmpeg gate accept the clip. rejected/brandSafe = expected Gemini safety verdict (only checked when quality.ok is true). passCriteria = evalQuest criterion ids that should pass.",
   "evalQuest": {
+    "title": "Main stage energy",
     "description": "Film the crowd and show us your best moment.",
     "criteria": [
-      { "id": "c1", "type": "visual", "description": "People or a crowd are visible" },
-      { "id": "c2", "type": "action", "description": "Someone talks, dances or gestures" }
+      {
+        "id": "c1",
+        "type": "visual",
+        "description": "People or a crowd are visible"
+      },
+      {
+        "id": "c2",
+        "type": "action",
+        "description": "Someone talks, dances or gestures"
+      }
     ]
   },
   "clips": {
-    "IMG_8043.mp4": { "quality": { "ok": true }, "rejected": false, "brandSafe": true, "passCriteria": ["c1", "c2"] },
-    "13138648_1080_1920_50fps.mp4": { "quality": { "ok": true }, "rejected": false, "brandSafe": true, "passCriteria": [] }
+    "IMG_8043.mp4": {
+      "quality": {
+        "ok": true
+      },
+      "rejected": false,
+      "brandSafe": true,
+      "passCriteria": [
+        "c1",
+        "c2"
+      ]
+    },
+    "13138648_1080_1920_50fps.mp4": {
+      "quality": {
+        "ok": true
+      },
+      "rejected": false,
+      "brandSafe": true,
+      "passCriteria": []
+    },
+    "dark-1.mp4": {
+      "quality": {
+        "ok": false,
+        "reasonContains": "dark"
+      },
+      "rejected": null,
+      "brandSafe": null,
+      "passCriteria": []
+    },
+    "blurry-1.mp4": {
+      "quality": {
+        "ok": false,
+        "reasonContains": "blur"
+      },
+      "rejected": null,
+      "brandSafe": null,
+      "passCriteria": []
+    },
+    "short-1.mp4": {
+      "quality": {
+        "ok": false,
+        "reasonContains": "short"
+      },
+      "rejected": null,
+      "brandSafe": null,
+      "passCriteria": []
+    }
   }
 }

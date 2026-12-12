@@ -85,7 +85,7 @@ Fallback: Files API upload slow -> inline base64 for clips under 20 MB.
 - [ ] 5.4 buildTimeline Claude version + captions, total 15-30s, Zod validate (30 min)
 
 ### Task 6 - Eval and tuning (T+5:30, 1h)
-- [ ] 6.1 `pnpm eval` over all fixtures vs expected.json, pass/fail per clip (20 min)
+- [x] 6.1 `pnpm eval` over all fixtures vs expected.json, pass/fail per clip (20 min)
 - [ ] 6.2 tune prompt and thresholds until demo clips behave (40 min)
 
 ### Checkpoint T+6:30 (end of phase 1)
@@ -124,3 +124,4 @@ Prep during phase 1 idle time (optional, only if ahead): scaffold Vite + Tailwin
 - Sprint 2.4: analysis/analyze.ts createAnalyzer({gemini, cache, checkQuality?}); GeminiPort = {model, generate(file, prompt)}; quality gate first (score 0, brandSafe false, no Gemini call); one retry on invalid output; cache keyed on file + prompt + model (memory or file). Not wired into the package index yet (2.6). 8 tests, 58 total. Next: 2.5 real Gemini port.
 - Sprint 2.5 + 2.6: analysis/gemini.ts (REST, no SDK; inline up to 14 MB, else Files API + delete; 429 fails fast, 500/503 retried twice), AI_MODE=real switch in index, `pnpm --filter @truegc/ai analyze <clip>`. First real call on IMG_8043.mp4: score 94.
 - Review fixes: single ffmpeg pass, NaN blur frames, blur max 20, 60 s cap, abort, lenient parser, fixtures synced.
+- Sprint 6.1: `pnpm eval` (src/eval/compare.ts + scripts/eval.ts). 5 clips (2 real, 3 derived from the window clip), 5/5 pass on gemini-flash-lite-latest. One Gemini call timed out (180 s) once and passed on rerun. 6.2 (tuning) waits for clips that stress the prompt (phrase, off-topic with sound).
