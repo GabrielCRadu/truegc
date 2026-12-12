@@ -5,7 +5,8 @@
   "scripts": {
     "typecheck": "tsc -p .",
     "studio": "remotion studio src/remotion/index.ts",
-    "render:sample": "tsx scripts/render-sample.ts"
+    "render:sample": "tsx scripts/render-sample.ts",
+    "check:timing": "tsx scripts/check-timing.ts"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.549",

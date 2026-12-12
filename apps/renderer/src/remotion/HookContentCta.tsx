@@ -9,22 +9,30 @@ import {
   useCurrentFrame,
 } from "remotion";
 import type { Brand, Caption, Timeline, TimelineClip } from "@truegc/contracts";
-import { clipFrames, ctaFrames, FADE_FRAMES, FPS } from "./timing";
+import { captionSlots, clipFrames, ctaFrames, FADE_FRAMES, fadeInputRange, FPS } from "./timing";
 
-const fontStack = (font: string) =>
-  `"${font}", "Helvetica Neue", Arial, sans-serif`;
+// brand.font is used by name only (no web font is loaded), so it must be
+// installed on the render machine; otherwise the next font in the stack is
+// used. Segoe UI ships with Windows, Arial/Helvetica almost everywhere.
+const fontStack = (font: string) => {
+  const name = font.replace(/["\\]/g, "").trim();
+  return `${name ? `"${name}", ` : ""}"Segoe UI", Arial, Helvetica, sans-serif`;
+};
+
+// 0..1 fade in at the start and out at the end of `len` frames. Short
+// sequences get a shorter fade or none (see fadeInputRange).
+function fadeAt(frame: number, len: number, max: number = FADE_FRAMES): number {
+  const range = fadeInputRange(len, max);
+  if (!range) return 1;
+  return interpolate(frame, range, [0, 1, 1, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+}
 
 // Fade in at the start and out at the end of a sequence (through black).
 function useFade(durationInFrames: number): number {
-  const frame = useCurrentFrame();
-  const fade = Math.min(FADE_FRAMES, Math.floor(durationInFrames / 2));
-  if (fade < 1) return 1;
-  return interpolate(
-    frame,
-    [0, fade, durationInFrames - fade, durationInFrames],
-    [0, 1, 1, 0],
-    { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
-  );
+  return fadeAt(useCurrentFrame(), durationInFrames);
 }
 
 function ClipView({ clip, durationInFrames }: { clip: TimelineClip; durationInFrames: number }) {
@@ -34,14 +42,7 @@ function ClipView({ clip, durationInFrames }: { clip: TimelineClip; durationInFr
       <OffthreadVideo
         src={clip.url}
         trimBefore={Math.max(0, Math.round(clip.startSec * FPS))}
-        volume={(f) => {
-          const fade = Math.min(FADE_FRAMES, Math.floor(durationInFrames / 2));
-          if (fade < 1) return 1;
-          return interpolate(f, [0, fade, durationInFrames - fade, durationInFrames], [0, 1, 1, 0], {
-            extrapolateLeft: "clamp",
-            extrapolateRight: "clamp",
-          });
-        }}
+        volume={(f) => fadeAt(f, durationInFrames)}
         style={{ width: "100%", height: "100%", objectFit: "cover", opacity }}
       />
     </AbsoluteFill>
@@ -62,17 +63,8 @@ function Logo({ url, style }: { url?: string; style: CSSProperties }) {
   );
 }
 
-function CaptionView({ caption, brand }: { caption: Caption; brand: Brand }) {
-  const frame = useCurrentFrame();
-  const len = Math.max(1, Math.round((caption.endSec - caption.startSec) * FPS));
-  const fade = Math.min(5, Math.floor(len / 2));
-  const opacity =
-    fade < 1
-      ? 1
-      : interpolate(frame, [0, fade, len - fade, len], [0, 1, 1, 0], {
-          extrapolateLeft: "clamp",
-          extrapolateRight: "clamp",
-        });
+function CaptionView({ caption, brand, len }: { caption: Caption; brand: Brand; len: number }) {
+  const opacity = fadeAt(useCurrentFrame(), len, 5);
   return (
     <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 380 }}>
       <div
@@ -169,16 +161,12 @@ export function HookContentCta(props: Timeline) {
         </Sequence>
       )}
 
-      {captions.map((c, i) => {
-        const from = Math.max(0, Math.round(c.startSec * FPS));
-        const len = Math.round((c.endSec - c.startSec) * FPS);
-        if (len < 1) return null;
-        return (
-          <Sequence key={i} from={from} durationInFrames={len}>
-            <CaptionView caption={c} brand={brand} />
-          </Sequence>
-        );
-      })}
+      {/* Captions only over the clips, one at a time (see captionSlots). */}
+      {captionSlots(captions, clipsTotal).map(({ index, from, len }) => (
+        <Sequence key={index} from={from} durationInFrames={len}>
+          <CaptionView caption={captions[index]!} brand={brand} len={len} />
+        </Sequence>
+      ))}
     </AbsoluteFill>
   );
 }

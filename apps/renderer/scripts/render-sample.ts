@@ -2,6 +2,10 @@
 //
 //   pnpm --filter @truegc/renderer render:sample
 //   pnpm --filter @truegc/renderer render:sample -- --clips DIR [--out FILE]
+//   ... -- --edge             edge cases: 0.1 s and 0.5 s segments, endSec past
+//                             the clip end, overlapping captions, logo url
+//                             without extension
+//   ... -- --cancel-after 5   abort the render after 5 s (must reject fast)
 //
 // DIR must hold at least one .mp4. Without --clips, three synthetic clips
 // are generated with ffmpeg into the temp dir. Clips and a logo are served
@@ -51,10 +55,10 @@ function ensureClips(): string {
   return dir;
 }
 
-function startServer(dir: string): Promise<http.Server> {
+function startServer(dir: string, host: string): Promise<http.Server> {
   const server = http.createServer((req, res) => {
     const name = decodeURIComponent((req.url ?? "/").split("?")[0]!.slice(1));
-    if (name === "logo.svg") {
+    if (name === "logo.svg" || name === "logo") {
       res.writeHead(200, { "Content-Type": "image/svg+xml", "Access-Control-Allow-Origin": "*" });
       res.end(LOGO_SVG);
       return;
@@ -89,7 +93,7 @@ function startServer(dir: string): Promise<http.Server> {
     res.writeHead(200, { ...headers, "Content-Length": size });
     createReadStream(file).pipe(res);
   });
-  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
+  return new Promise((resolve) => server.listen(0, host, () => resolve(server)));
 }
 
 async function main() {
@@ -97,14 +101,25 @@ async function main() {
   const files = readdirSync(dir).filter((f) => f.toLowerCase().endsWith(".mp4")).sort();
   if (files.length === 0) throw new Error(`no .mp4 files in ${dir}`);
 
-  const server = await startServer(dir);
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  // In edge mode the server is on 127.0.0.2, which the renderer treats as
+  // remote, so the download path (retries, content-type ext) runs too.
+  const edge = process.argv.includes("--edge");
+  const host = edge ? "127.0.0.2" : "127.0.0.1";
+  const server = await startServer(dir, host);
+  const base = `http://${host}:${(server.address() as AddressInfo).port}`;
 
-  const segments: Array<[number, number, "hook" | "content" | "cta"]> = [
-    [0.5, 3.5, "hook"],
-    [1, 5, "content"],
-    [2, 5, "cta"],
-  ];
+  const segments: Array<[number, number, "hook" | "content" | "cta"]> = edge
+    ? [
+        [0.5, 3.5, "hook"],
+        [1, 1.1, "content"], // 3 frames
+        [2, 2.5, "content"], // 15 frames
+        [4, 9, "cta"], // past the end of a 6 s clip
+      ]
+    : [
+        [0.5, 3.5, "hook"],
+        [1, 5, "content"],
+        [2, 5, "cta"],
+      ];
   const clips = segments.map(([startSec, endSec, role], i) => {
     const f = files[i % files.length]!;
     return { submissionId: `sample-${i + 1}`, url: `${base}/${encodeURIComponent(f)}`, startSec, endSec, role };
@@ -114,13 +129,19 @@ async function main() {
     questId: "sample",
     template: "hook-content-cta",
     clips,
-    captions: [
-      { text: "Main stage, 9 PM", startSec: 0.2, endSec: 3 },
-      { text: "Show us your best dance move", startSec: 3.2, endSec: 7 },
-      { text: "Tag your crew", startSec: 7.2, endSec: 10 },
-    ],
+    captions: edge
+      ? [
+          { text: "Main stage, 9 PM", startSec: 0.2, endSec: 3 },
+          { text: "Overlaps the first", startSec: 2, endSec: 4.5 },
+          { text: "Runs over the CTA", startSec: 4, endSec: 20 },
+        ]
+      : [
+          { text: "Main stage, 9 PM", startSec: 0.2, endSec: 3 },
+          { text: "Show us your best dance move", startSec: 3.2, endSec: 7 },
+          { text: "Tag your crew", startSec: 7.2, endSec: 10 },
+        ],
     brand: {
-      logoUrl: `${base}/logo.svg`,
+      logoUrl: edge ? `${base}/logo` : `${base}/logo.svg`,
       primaryColor: "#111111",
       accentColor: "#ffcc00",
       font: "Inter",
@@ -130,9 +151,18 @@ async function main() {
 
   const t0 = Date.now();
   let lastPct = -10;
+  const cancelAfter = arg("--cancel-after");
+  const ctl = new AbortController();
+  const timer = cancelAfter
+    ? setTimeout(() => {
+        console.error(`aborting after ${cancelAfter} s`);
+        ctl.abort();
+      }, Number(cancelAfter) * 1000)
+    : undefined;
   try {
     const out = await renderCut(timeline, {
       outPath: arg("--out"),
+      signal: ctl.signal,
       onProgress: (p) => {
         const pct = Math.floor(p * 100);
         if (pct >= lastPct + 10) {
@@ -143,7 +173,11 @@ async function main() {
     });
     console.error(`done in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     console.log(out);
+  } catch (err) {
+    if (ctl.signal.aborted) console.error(`rejected ${((Date.now() - t0) / 1000).toFixed(1)} s after start`);
+    throw err;
   } finally {
+    clearTimeout(timer);
     server.close();
   }
 }

@@ -2,19 +2,23 @@
 // module, and the heavy Remotion packages are loaded lazily on first render.
 
 import { spawn } from "node:child_process";
-import { mkdir, rename, rm } from "node:fs/promises";
+import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Timeline } from "@truegc/contracts";
 import { COMPOSITION_ID } from "./remotion/timing";
-import { withLocalMedia } from "./local-media";
+import { RenderCancelledError, throwIfCancelled, withLocalMedia } from "./local-media";
 
 export { COMPOSITION_ID, totalFrames, FPS, WIDTH, HEIGHT, CTA_SEC } from "./remotion/timing";
+export { RenderCancelledError } from "./local-media";
 
 export type RenderCutOptions = {
   outPath?: string;
-  onProgress?: (progress: number) => void; // 0..1, Remotion render only
+  onProgress?: (p: number) => void; // 0..1, Remotion render only
+  // Abort to cancel: downloads, Remotion and ffmpeg stop, temp files are
+  // removed and renderCut rejects with RenderCancelledError.
+  signal?: AbortSignal;
 };
 
 // Per delayRender (e.g. a video frame); generous for big phone clips.
@@ -38,6 +42,40 @@ function getBundle(): Promise<string> {
   return bundlePromise;
 }
 
+// Remotion keeps downloaded copies of the clips in a temp dir per render
+// and removes it on success, but not when the render is cancelled or fails.
+// Renders run one at a time, so asset dirs that appear during a failed
+// render are its own and can be removed.
+const REMOTION_ASSETS_DIR = /^remotion-v[\d.]+-assets/;
+
+async function remotionAssetDirs(): Promise<Set<string>> {
+  try {
+    return new Set((await readdir(os.tmpdir())).filter((n) => REMOTION_ASSETS_DIR.test(n)));
+  } catch {
+    return new Set();
+  }
+}
+
+async function removeNewRemotionAssetDirs(before: Set<string>): Promise<void> {
+  for (const name of await remotionAssetDirs()) {
+    if (before.has(name)) continue;
+    await rm(path.join(os.tmpdir(), name), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(
+      () => {},
+    );
+  }
+}
+
+// Resolves like `p`, or rejects with RenderCancelledError once `signal` aborts.
+function untilAborted<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return p;
+  if (signal.aborted) return Promise.reject(new RenderCancelledError());
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new RenderCancelledError());
+    signal.addEventListener("abort", onAbort, { once: true });
+    p.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
+
 // Optional: use an installed Chrome instead of downloading Chrome Headless Shell.
 function browserOptions() {
   const exe = process.env.REMOTION_BROWSER_EXECUTABLE;
@@ -45,34 +83,37 @@ function browserOptions() {
   return { browserExecutable: exe, chromeMode: "chrome-for-testing" as const };
 }
 
-function run(cmd: string, args: string[]): Promise<{ stdout: string; stderr: string }> {
+// Runs a command; aborting `signal` kills the child.
+function run(cmd: string, args: string[], signal?: AbortSignal): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { windowsHide: true });
+    if (signal?.aborted) return reject(new RenderCancelledError());
+    const child = spawn(cmd, args, { windowsHide: true, signal });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (d) => (stdout += d));
     child.stderr.on("data", (d) => (stderr += d));
-    child.on("error", reject);
+    child.on("error", (err) => reject(signal?.aborted ? new RenderCancelledError() : err));
     child.on("close", (code) => {
-      if (code === 0) resolve({ stdout, stderr });
+      if (signal?.aborted) reject(new RenderCancelledError());
+      else if (code === 0) resolve({ stdout, stderr });
       else reject(new Error(`${cmd} exited with ${code}: ${stderr.slice(-2000)}`));
     });
   });
 }
 
-async function hasAudio(file: string): Promise<boolean> {
+async function hasAudio(file: string, signal?: AbortSignal): Promise<boolean> {
   const { stdout } = await run("ffprobe", [
     "-v", "error",
     "-select_streams", "a",
     "-show_entries", "stream=index",
     "-of", "csv=p=0",
     file,
-  ]);
+  ], signal);
   return stdout.trim().length > 0;
 }
 
 // Single-pass loudnorm to -14 LUFS, video stream copied.
-async function normalizeLoudness(input: string, output: string): Promise<void> {
+async function normalizeLoudness(input: string, output: string, signal?: AbortSignal): Promise<void> {
   await run("ffmpeg", [
     "-y", "-v", "error",
     "-i", input,
@@ -82,14 +123,15 @@ async function normalizeLoudness(input: string, output: string): Promise<void> {
     "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
     "-movflags", "+faststart",
     output,
-  ]);
+  ], signal);
 }
 
 // A dead logo url would make every render tab retry it; drop it up front.
-async function logoReachable(url: string): Promise<boolean> {
+async function logoReachable(url: string, signal?: AbortSignal): Promise<boolean> {
   if (!/^https?:/i.test(url)) return true;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    const timeout = AbortSignal.timeout(5000);
+    const res = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
     await res.body?.cancel();
     return res.ok;
   } catch {
@@ -101,10 +143,18 @@ async function logoReachable(url: string): Promise<boolean> {
  * Render a Timeline to a branded 1080x1920 30 fps H.264 mp4 with loudness
  * normalized to -14 LUFS. Returns the absolute path of the mp4.
  * Clip urls must be http(s) urls reachable from this machine.
+ * If `opts.signal` aborts, rejects with RenderCancelledError and leaves no
+ * temp or partial output files behind.
  */
-export async function renderCut(timeline: Timeline, opts: RenderCutOptions = {}): Promise<string> {
+export async function renderCut(
+  timeline: Timeline,
+  opts: RenderCutOptions = {},
+): Promise<string> {
+  const { signal } = opts;
   const inputProps = Timeline.parse(timeline);
-  if (inputProps.brand.logoUrl && !(await logoReachable(inputProps.brand.logoUrl))) {
+  throwIfCancelled(signal);
+  if (inputProps.brand.logoUrl && !(await logoReachable(inputProps.brand.logoUrl, signal))) {
+    throwIfCancelled(signal);
     console.warn(`renderCut: logo not reachable, rendering without it: ${inputProps.brand.logoUrl}`);
     delete inputProps.brand.logoUrl;
   }
@@ -116,47 +166,68 @@ export async function renderCut(timeline: Timeline, opts: RenderCutOptions = {})
   await mkdir(path.dirname(outPath), { recursive: true });
   const rawPath = outPath.replace(/\.mp4$/i, "") + ".raw.mp4";
 
-  const serveUrl = await getBundle();
-  const { selectComposition, renderMedia } = await import("@remotion/renderer");
+  // Bundling is shared by all renders and not cancellable: stop waiting for
+  // it on abort (it finishes in the background for the next render).
+  const serveUrl = await untilAborted(getBundle(), signal);
+  const { selectComposition, renderMedia, makeCancelSignal } = await import("@remotion/renderer");
   const browser = browserOptions();
 
-  // Clips are downloaded first and served from localhost (see local-media).
-  await withLocalMedia(inputProps, async (local) => {
-    const composition = await selectComposition({
-      serveUrl,
-      id: COMPOSITION_ID,
-      inputProps: local,
-      timeoutInMilliseconds: RENDER_TIMEOUT_MS,
-      ...browser,
-    });
-
-    await renderMedia({
-      composition,
-      serveUrl,
-      codec: "h264",
-      // Tagged limited-range BT.709 plays correctly on phones and QuickTime
-      // (the default gives full-range yuvj420p).
-      colorSpace: "bt709",
-      outputLocation: rawPath,
-      inputProps: local,
-      overwrite: true,
-      onProgress: opts.onProgress ? ({ progress }) => opts.onProgress?.(progress) : undefined,
-      timeoutInMilliseconds: RENDER_TIMEOUT_MS,
-      ...browser,
-    });
-  });
+  const assetDirsBefore = await remotionAssetDirs();
+  const remotionCancel = makeCancelSignal();
+  const onAbort = () => remotionCancel.cancel();
+  signal?.addEventListener("abort", onAbort, { once: true });
 
   try {
-    if (await hasAudio(rawPath)) {
-      await normalizeLoudness(rawPath, outPath);
+    // Clips are downloaded first and served from localhost (see local-media).
+    await withLocalMedia(
+      inputProps,
+      async (local) => {
+        const composition = await selectComposition({
+          serveUrl,
+          id: COMPOSITION_ID,
+          inputProps: local,
+          timeoutInMilliseconds: RENDER_TIMEOUT_MS,
+          cancelSignal: remotionCancel.cancelSignal,
+          ...browser,
+        });
+        throwIfCancelled(signal);
+
+        await renderMedia({
+          composition,
+          serveUrl,
+          codec: "h264",
+          // Tagged limited-range BT.709 plays correctly on phones and QuickTime
+          // (the default gives full-range yuvj420p).
+          colorSpace: "bt709",
+          outputLocation: rawPath,
+          inputProps: local,
+          overwrite: true,
+          onProgress: opts.onProgress ? ({ progress }) => opts.onProgress?.(progress) : undefined,
+          timeoutInMilliseconds: RENDER_TIMEOUT_MS,
+          cancelSignal: remotionCancel.cancelSignal,
+          ...browser,
+        });
+      },
+      signal,
+    );
+    throwIfCancelled(signal);
+
+    if (await hasAudio(rawPath, signal)) {
+      await normalizeLoudness(rawPath, outPath, signal);
       await rm(rawPath, { force: true });
     } else {
       await rm(outPath, { force: true });
       await rename(rawPath, outPath);
     }
+    return outPath;
   } catch (err) {
-    await rm(rawPath, { force: true });
+    // No partial files: neither the raw render nor a half-written output.
+    await rm(rawPath, { force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
+    await rm(outPath, { force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
+    await removeNewRemotionAssetDirs(assetDirsBefore);
+    if (signal?.aborted) throw new RenderCancelledError();
     throw err;
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
   }
-  return outPath;
 }
