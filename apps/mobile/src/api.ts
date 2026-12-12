@@ -55,7 +55,7 @@ export const api = {
     request<User>("/auth/verify", { method: "POST", body: JSON.stringify(input) }),
   consent: (userId: string, termsVersion: string) =>
     request<null>("/auth/consent", { method: "POST", body: JSON.stringify({ userId, termsVersion }) }),
-  campaigns: () => request<Campaign[]>("/campaigns?stage=FILMING&published=1"),
+  campaigns: () => request<Campaign[]>("/campaigns?published=1"),
   quest: (id: string) => request<Quest>(`/quests/${id}`),
   terms: (lang: string) => request<Terms>(`/terms?lang=${lang}`),
   feed: () => request<FeedItem[]>("/feed"),
