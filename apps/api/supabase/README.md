@@ -6,7 +6,7 @@ Run `supabase --help` to see what the CLI can do, or read the [local development
 
 [Supabase](https://supabase.com) is an open source Postgres development platform.
 
-## trueGC
+## trUeGC
 
 Migrations deploy to production on push to main (Supabase GitHub
 integration, working directory `apps/api`). Test them first:

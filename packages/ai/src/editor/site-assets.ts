@@ -21,7 +21,7 @@ function publicUrl(raw: string, base?: string): URL {
 }
 
 const get = (url: URL, fetchFn: typeof fetch) =>
-  fetchFn(url, { signal: AbortSignal.timeout(10_000), headers: { "user-agent": "trueGC" } });
+  fetchFn(url, { signal: AbortSignal.timeout(10_000), headers: { "user-agent": "trUeGC" } });
 
 const attr = (tag: string, name: string) => new RegExp(`\\b${name}\\s*=\\s*["']([^"']+)["']`, "i").exec(tag)?.[1];
 

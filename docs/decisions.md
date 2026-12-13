@@ -121,7 +121,7 @@ Format: what we decided - why - what it costs if wrong.
 
 ## Review fixes 2026-12-12 (Dev A)
 
-See docs/review-2026-12-12.md for the full review (Dev B items there).
+The full review was in docs/review-2026-12-12.md (removed, see git history).
 - One worker against the shared DB: the API polls for PROCESSING clips and
   RENDERING cuts every WORKER_POLL_SEC (default 5). Other machines run
   `WORKER=off`; their `/done` and `POST /cuts` only write status and the
@@ -175,7 +175,7 @@ See docs/review-2026-12-12.md for the full review (Dev B items there).
 
 ## Campaigns (design decisions 2026-12-12, Dev A)
 
-Source: `trueGC design decisions.md` (repo root). Overrides the "later" list in
+Source: `trUeGC design decisions.md` (repo root). Overrides the "later" list in
 CLAUDE.md for: music bed, FCPXML export, phone feed.
 
 - Campaign = single (one quest, one chosen clip with overlays + song) or
@@ -198,7 +198,7 @@ CLAUDE.md for: music bed, FCPXML export, phone feed.
 - apps/web replaced: Dashboard, Campaigns, campaign page (quests, publish,
   final video settings), review with timeline and clip swap, export, Brand
   Assets. Colour version A by default, C from the account popup.
-- Built from `trueGC design decisions.md` only; the mockup could not be
+- Built from `trUeGC design decisions.md` only; the mockup could not be
   opened. Check the screens against it.
 - "Upload clip" on published quests is not in the design: it stands in for the
   phone app until that exists.

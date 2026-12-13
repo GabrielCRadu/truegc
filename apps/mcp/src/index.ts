@@ -1,6 +1,6 @@
 import { createHttpServer, listen } from "./server.ts";
 
-// MCP server for trueGC over Streamable HTTP. Wraps the HTTP API.
+// MCP server for trUeGC over Streamable HTTP. Wraps the HTTP API.
 
 const port = Number(process.env.MCP_PORT || 8788);
 const apiBaseUrl = process.env.API_BASE_URL || "http://localhost:8787";

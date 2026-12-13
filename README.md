@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/assets/readme-banner.svg" alt="trueGC" width="100%">
+  <img src="docs/assets/readme-banner.svg" alt="trUeGC" width="100%">
 </p>
 
-# trueGC
+# trUeGC
 
-trueGC turns what festival attendees film into branded video. Organisers and
+trUeGC turns what festival attendees film into branded video. Organisers and
 brands publish quests, attendees film short clips on their phones, an AI
 pipeline checks and scores every clip, and the best ones are assembled into a
 vertical video that the organiser reviews and approves.
@@ -85,7 +85,7 @@ file. In Resolve: File > Import > Timeline. Tested with Resolve Studio on Mac.
 
 ## Advanced: run it from Claude (MCP)
 
-trueGC also works without opening the web app. An MCP server (`apps/mcp`,
+trUeGC also works without opening the web app. An MCP server (`apps/mcp`,
 Streamable HTTP) lets Claude do the organiser's main flow in plain language:
 
 - create and publish a campaign with its quests,
@@ -154,7 +154,6 @@ TypeScript monorepo (pnpm) with shared Zod contracts.
 
 - [docs/api.md](docs/api.md) - API reference and sign-in setup
 - [docs/decisions.md](docs/decisions.md) - decisions taken along the way
-- [docs/STATUS.md](docs/STATUS.md) - what is left to do
 - [docs/stress-test.md](docs/stress-test.md) - what the API withstands
 - [docs/research-davinci-export.md](docs/research-davinci-export.md) - the Resolve export
 - [CLAUDE.md](CLAUDE.md) - shared rules, contracts, folder ownership

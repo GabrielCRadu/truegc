@@ -1,4 +1,4 @@
-# trueGC - shared rules for Claude Code
+# trUeGC - shared rules for Claude Code
 
 Two developers (Dev A, Dev B) work in this one repo, each with Claude Code.
 This file is read by both sessions. Keep it short and current.

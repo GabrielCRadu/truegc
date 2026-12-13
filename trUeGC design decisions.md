@@ -1,8 +1,8 @@
-# trueGC design decisions
+# trUeGC design decisions
 
 Dec 12, 2026 · @Someone
 
-trueGC has a web app where festivals, artists and sponsors run campaigns, and a phone app where the crowd films them. This document records what was decided for the design, and where it differs from the [GitHub repository](https://github.com/GabrielCRadu/trueGC) (commit 88af31a).
+trUeGC has a web app where festivals, artists and sponsors run campaigns, and a phone app where the crowd films them. This document records what was decided for the design, and where it differs from the [GitHub repository](https://github.com/GabrielCRadu/trUeGC) (commit 88af31a).
 
 The screens are in the [design mockup](https://claude.ai/artifact/EDC6mZwQqAK1f7PMGgxRVJ). Versions A (blue and orange) and C (monochrome) are both current choices; B is kept for reference.
 

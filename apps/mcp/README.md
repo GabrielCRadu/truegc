@@ -1,6 +1,6 @@
 # @truegc/mcp
 
-MCP server over the trueGC HTTP API (docs/api.md). Streamable HTTP, stateless,
+MCP server over the trUeGC HTTP API (docs/api.md). Streamable HTTP, stateless,
 no auth (demo only).
 
 ## Run
@@ -18,7 +18,7 @@ Endpoints: `POST /mcp` (MCP), `GET /health`.
 | Var | Default | |
 |---|---|---|
 | `MCP_PORT` | `8788` | port of this server |
-| `API_BASE_URL` | `http://localhost:8787` | trueGC API, used for all API calls |
+| `API_BASE_URL` | `http://localhost:8787` | trUeGC API, used for all API calls |
 | `PUBLIC_API_BASE_URL` | `API_BASE_URL` | optional; base for links shown to the user (clip watch urls). Set it to a url reachable from where Claude runs (e.g. the API tunnel url) when using claude.ai or another machine |
 
 API requests time out after 20 s.

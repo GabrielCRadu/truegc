@@ -118,7 +118,7 @@ export function buildFcpxml(name: string, clips: ExportClip[], music?: ExportMus
 ${assets.join("\n")}
   </resources>
   <library>
-    <event name="trueGC">
+    <event name="trUeGC">
       <project name="${xml(name)}">
         <sequence format="r1" duration="${t(total)}" tcStart="0s" tcFormat="NDF" audioLayout="stereo" audioRate="48k">
           <spine>
@@ -292,7 +292,7 @@ export function registerExportRoutes(app: Hono, { store, files, idParam, media =
     }
 
     const lines = [
-      `trueGC export: ${name}`,
+      `trUeGC export: ${name}`,
       "",
       ...clips.map((c) => `${c.file}  in ${c.startSec.toFixed(2)}s  out ${c.endSec.toFixed(2)}s  (${c.role})`),
       "",

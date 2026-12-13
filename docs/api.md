@@ -75,7 +75,7 @@ any API instance is picked up. Run other instances with `WORKER=off`.
 
 # Campaigns (design decisions 2026-12-12)
 
-See `trueGC design decisions.md`. Types: `Campaign`, `VideoSettings`,
+See `trUeGC design decisions.md`. Types: `Campaign`, `VideoSettings`,
 `BrandKit`, `BrandAsset`, `FeedItem`, `Profile` and the `*Body` request types
 in `packages/contracts`. The quest-only endpoints above keep working.
 

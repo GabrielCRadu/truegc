@@ -140,7 +140,7 @@ export default function Welcome() {
         <View style={s.form}>
           {!typing && (
             <View style={s.poster}>
-              <Image source={require("../../assets/logo-lockup.png")} style={s.logo} resizeMode="contain" accessibilityRole="header" accessibilityLabel="trueGC" />
+              <Image source={require("../../assets/logo-lockup.png")} style={s.logo} resizeMode="contain" accessibilityRole="header" accessibilityLabel="trUeGC" />
             </View>
           )}
 

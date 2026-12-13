@@ -86,7 +86,7 @@ async function main() {
     { id: "c3", type: "brand", description: "The festival logo or a branded item is visible" },
   ];
   const q2Criteria: Criterion[] = [
-    { id: "c1", type: "phrase", description: 'Says "trueGC, let\'s go!" out loud' },
+    { id: "c1", type: "phrase", description: 'Says "trUeGC, let\'s go!" out loud' },
     { id: "c2", type: "visual", description: "The speaker's face is visible" },
   ];
   must(
@@ -103,7 +103,7 @@ async function main() {
         id: SEED.questIds[1],
         organiser_id: SEED.organiserId,
         title: "Say the magic words",
-        description: 'Look into the camera and shout "trueGC, let\'s go!"',
+        description: 'Look into the camera and shout "trUeGC, let\'s go!"',
         criteria: q2Criteria,
       },
     ]),
@@ -118,7 +118,7 @@ async function main() {
         primary_color: "#111111",
         accent_color: "#ff3366",
         font: "Inter",
-        cta_text: "Join the quest at trueGC",
+        cta_text: "Join the quest at trUeGC",
       })),
     ),
     "brands",

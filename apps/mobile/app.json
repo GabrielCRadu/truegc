@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "trueGC",
+    "name": "trUeGC",
     "slug": "truegc",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -29,8 +29,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "trueGC folosește camera ca să filmezi clipurile pentru provocări.",
-          "microphonePermission": "trueGC înregistrează sunetul clipurilor tale.",
+          "cameraPermission": "trUeGC folosește camera ca să filmezi clipurile pentru provocări.",
+          "microphonePermission": "trUeGC înregistrează sunetul clipurilor tale.",
           "recordAudioAndroid": true
         }
       ],

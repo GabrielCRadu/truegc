@@ -8,7 +8,7 @@ import type {
   Submission,
 } from "@truegc/contracts";
 
-// Thin fetch client over the trueGC HTTP API (see docs/api.md).
+// Thin fetch client over the trUeGC HTTP API (see docs/api.md).
 
 export class ApiError extends Error {
   constructor(

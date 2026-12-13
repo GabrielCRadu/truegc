@@ -228,7 +228,7 @@ async function main() {
       ...(withAssets && fontName ? { fontUrl: `${base}/${fontName}` } : {}),
       // Edge: a font that 404s must be skipped, not fail the render.
       ...(edge ? { fontUrl: `${base}/missing.woff2` } : {}),
-      ctaText: "Join the quest at trueGC",
+      ctaText: "Join the quest at trUeGC",
     },
   };
   if (withAssets) timeline.music = { url: `${base}/song.mp3`, volume: 0.6 };

@@ -215,7 +215,7 @@ export function Loader({ label = "Loading" }: { label?: string }) {
 /** Mark and wordmark, from the design kit. */
 export function Logo() {
   return (
-    <svg width="116" height="24" viewBox="36 26 914 189" role="img" aria-label="TrueGC" fill="currentColor">
+    <svg width="116" height="24" viewBox="36 26 914 189" role="img" aria-label="trUeGC" fill="currentColor">
       <path d={MARK} />
       <g transform="translate(243.38 19.12) scale(0.3576)">
         {WORD.map((d) => (
