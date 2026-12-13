@@ -53,13 +53,28 @@ export function exportFileName(s: string): string {
 }
 
 /** FCPXML 1.10, vertical 1080x1920 at 30 fps; media files sit beside the XML. */
-export function buildFcpxml(name: string, clips: ExportClip[], music?: ExportMusic): string {
+export function buildFcpxml(name: string, clips: ExportClip[], music?: ExportMusic, captions: Caption[] = []): string {
   const assets: string[] = [];
   const spine: string[] = [];
   let offset = 0;
   const clipFrames = clips.map((c) => Math.max(1, frames(c.endSec) - frames(c.startSec)));
   const total = clipFrames.reduce((a, b) => a + b, 0);
   const songFrames = music ? Math.max(1, Math.min(total, Math.floor(music.durationSec * FPS))) : 0;
+
+  /** Titles hanging on the clip under their first frame, in that clip's own time. */
+  const titlesOn = (from: number, length: number, clipStart: number) =>
+    captions
+      .map((c, n) => {
+        const start = frames(c.startSec);
+        const len = Math.min(total, frames(c.endSec)) - start;
+        if (start < from || start >= from + length || len <= 0) return "";
+        return (
+          `\n        <title ref="rt" lane="1" offset="${t(clipStart + start - from)}" name="caption ${n + 1}" start="0s" duration="${t(len)}">` +
+          `<text><text-style ref="ts${n + 1}">${xml(c.text)}</text-style></text>` +
+          `<text-style-def id="ts${n + 1}"><text-style font="Helvetica" fontSize="72" fontColor="1 1 1 1" bold="1" alignment="center"/></text-style-def></title>`
+        );
+      })
+      .join("");
 
   clips.forEach((c, i) => {
     const id = `r${i + 2}`;
@@ -74,10 +89,11 @@ export function buildFcpxml(name: string, clips: ExportClip[], music?: ExportMus
     const connected =
       i === 0 && music
         ? `\n        <asset-clip ref="rm" lane="-1" offset="${t(start)}" name="music" start="0s" duration="${t(songFrames)}" audioRole="music">` +
-          `<adjust-volume amount="${volumeDb(music.volume)}dB"/></asset-clip>\n      `
+          `<adjust-volume amount="${volumeDb(music.volume)}dB"/></asset-clip>`
         : "";
+    const anchored = connected + titlesOn(offset, clipFrames[i]!, start);
     spine.push(
-      `      <asset-clip ref="${id}" offset="${t(offset)}" name="${xml(`${c.role}: ${c.name}`)}" start="${t(start)}" duration="${t(clipFrames[i]!)}" format="r1" tcFormat="NDF">${connected}</asset-clip>`,
+      `      <asset-clip ref="${id}" offset="${t(offset)}" name="${xml(`${c.role}: ${c.name}`)}" start="${t(start)}" duration="${t(clipFrames[i]!)}" format="r1" tcFormat="NDF">${anchored}${anchored ? "\n      " : ""}</asset-clip>`,
     );
     offset += clipFrames[i]!;
   });
@@ -88,6 +104,10 @@ export function buildFcpxml(name: string, clips: ExportClip[], music?: ExportMus
         `      <media-rep kind="original-media" src="${xml(music.file)}"/>\n` +
         `    </asset>`,
     );
+  }
+
+  if (captions.length) {
+    assets.push('    <effect id="rt" name="Basic Title" uid=".../Titles.localized/Bumper:Opener.localized/Basic Title.localized/Basic Title.moti"/>');
   }
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -282,6 +302,9 @@ export function registerExportRoutes(app: Hono, { store, files, idParam, media =
       entries.push({ name: `${name}.fcpxml`, data: new TextEncoder().encode(buildFcpxml(name, clips, music)) });
       if (timeline.captions.length && (timeline.options?.captions ?? true)) {
         entries.push({ name: "captions.srt", data: new TextEncoder().encode(buildSrt(timeline.captions)) });
+        // A second timeline to try: the plain one is the file known to import.
+        const titled = buildFcpxml(name, clips, music, timeline.captions);
+        entries.push({ name: `${name}-with-captions.fcpxml`, data: new TextEncoder().encode(titled) });
       }
       lines.push(
         "DaVinci Resolve: keep all files in one folder. File > Import > Timeline and pick the .fcpxml.",

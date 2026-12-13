@@ -483,3 +483,19 @@ test("resolve export: a song shorter than the video is not declared longer than 
   assert.match(xml, /<asset id="rm" name="music" start="0s" duration="45\/30s"/);
   assert.match(xml, /lane="-1" offset="0s" name="music" start="0s" duration="45\/30s"/);
 });
+
+test("resolve export: captions can sit in the timeline as titles", () => {
+  const clip = (n: number) => ({ file: `0${n}.mp4`, name: `0${n}`, role: "hook", startSec: 1, endSec: 9, sourceDurationSec: 10 });
+  const captions = [
+    { text: "Sala & plină", startSec: 0, endSec: 8 },
+    { text: "Vino", startSec: 8, endSec: 20 },
+  ];
+  assert.ok(!buildFcpxml("x", [clip(1), clip(2)]).includes("<title"));
+  const xml = buildFcpxml("x", [clip(1), clip(2)], undefined, captions);
+  assert.equal(xml.match(/<effect id="rt" name="Basic Title"/g)?.length, 1);
+  assert.equal(xml.match(/<title ref="rt"/g)?.length, 2);
+  // Each title hangs on the clip under it, timed in that clip's own time (in point 1 s = 30).
+  assert.match(xml, /<title ref="rt" lane="1" offset="30\/30s" name="caption 1" start="0s" duration="240\/30s">/);
+  assert.match(xml, /<title ref="rt" lane="1" offset="30\/30s" name="caption 2" start="0s" duration="240\/30s">/);
+  assert.match(xml, />Sala &amp; plină<\/text-style>/);
+});
