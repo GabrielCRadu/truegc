@@ -98,3 +98,8 @@ Start every Claude Code session with:
 - [ ] Load test for upload bursts (headliner moment), autoscaling, queue
       backpressure
 - [ ] CI smoke render of fixture timelines, CODEOWNERS + PR review flow
+- [ ] Move the API to the cloud so the app works with no laptop on (Railway
+      suggested, about 5 USD a month): Dockerfile with ffmpeg and Chrome for
+      the renderer, an access key on the API (it has none), WORKER=off on the
+      laptops, new APK and web pointing at the cloud url. Test a render there
+      first: it needs a lot of memory
