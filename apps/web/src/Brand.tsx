@@ -2,13 +2,14 @@ import type { BrandAsset, BrandKit, UpdateBrandKitBody } from "@truegc/contracts
 import { useEffect, useState } from "react";
 import { FONTS, fontUrl, loadFonts } from "./looks";
 import { api, usePoll } from "./api";
-import { ErrorText, FileButton, useAction } from "./ui";
+import { ErrorText, FileButton, Loader, useAction } from "./ui";
 
 export function BrandAssets() {
   const kit = usePoll(api.brandKit, "brand-kit", 30_000);
+  if (!kit.data && !kit.error) return <Loader />;
   return (
     <>
-      <h1 className="mb-8 text-center text-4xl">Brand Assets</h1>
+      <h1 className="title">Brand Assets</h1>
       <ErrorText>{kit.error}</ErrorText>
       {kit.data && <Sheet kit={kit.data} onChange={kit.refresh} />}
     </>
@@ -26,13 +27,13 @@ function Sheet({ kit, onChange }: { kit: BrandKit; onChange: () => void }) {
     });
   const dirty = JSON.stringify(colors) !== JSON.stringify({ primaryColor: kit.primaryColor, accentColor: kit.accentColor, palette: kit.palette });
   const swatch = (value: string, set: (v: string) => void, label: string) => (
-    <input type="color" aria-label={label} className="h-14 w-14" value={value} onChange={(e) => set(e.target.value)} />
+    <input type="color" aria-label={label} className="h-12 w-12 cursor-pointer rounded-lg" value={value} onChange={(e) => set(e.target.value)} />
   );
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <section className="card flex flex-col items-center gap-4">
-        <h2 className="text-xl">Logo</h2>
+      <section className="card flex flex-col items-start gap-4">
+        <h2 className="eyebrow">Logo</h2>
         {kit.logoUrl && <img src={kit.logoUrl} alt="Logo" className="max-h-32" />}
         <FileButton
           ghost
@@ -48,16 +49,16 @@ function Sheet({ kit, onChange }: { kit: BrandKit; onChange: () => void }) {
         />
       </section>
 
-      <section className="card flex flex-col items-center gap-4">
-        <h2 className="text-xl">Colours</h2>
-        <div className="flex flex-wrap items-center justify-center gap-2">
+      <section className="card flex flex-col items-start gap-4">
+        <h2 className="eyebrow">Colours</h2>
+        <div className="flex flex-wrap items-center gap-2">
           {swatch(colors.primaryColor, (v) => setColors((c) => ({ ...c, primaryColor: v })), "Primary")}
           {swatch(colors.accentColor, (v) => setColors((c) => ({ ...c, accentColor: v })), "Accent")}
           {colors.palette.map((p, i) => (
             <span key={i}>{swatch(p, (v) => setColors((c) => ({ ...c, palette: c.palette.map((x, j) => (j === i ? v : x)) })), `Colour ${i + 3}`)}</span>
           ))}
           {colors.palette.length < 4 && (
-            <button className="border-line text-muted h-14 w-14 rounded-xl border border-dashed text-xl" aria-label="Add colour" onClick={() => setColors((c) => ({ ...c, palette: [...c.palette, "#f4efe6"] }))}>
+            <button className="border-line text-muted h-12 w-12 rounded-lg border border-dashed text-xl" aria-label="Add colour" onClick={() => setColors((c) => ({ ...c, palette: [...c.palette, "#f4efe6"] }))}>
               +
             </button>
           )}
@@ -67,9 +68,9 @@ function Sheet({ kit, onChange }: { kit: BrandKit; onChange: () => void }) {
         </button>
       </section>
 
-      <section className="card flex flex-col items-center gap-4">
-        <h2 className="text-xl">Font</h2>
-        <p className="text-3xl font-extrabold" style={{ fontFamily: `"${kit.font}", sans-serif` }}>
+      <section className="card flex flex-col items-start gap-4">
+        <h2 className="eyebrow">Font</h2>
+        <p className="text-4xl font-extrabold" style={{ fontFamily: `"${kit.font}", sans-serif` }}>
           Join the quest
         </p>
         <select
@@ -100,7 +101,7 @@ function Sheet({ kit, onChange }: { kit: BrandKit; onChange: () => void }) {
 
       <Library kit={kit} kind="song" title="Songs" onChange={onChange} />
       <Library kit={kit} kind="sound" title="Sound effects" onChange={onChange} />
-      <div className="md:col-span-2 md:text-center">
+      <div className="md:col-span-2">
         <ErrorText>{error}</ErrorText>
       </div>
     </div>
@@ -110,8 +111,8 @@ function Sheet({ kit, onChange }: { kit: BrandKit; onChange: () => void }) {
 function Library({ kit, kind, title, onChange }: { kit: BrandKit; kind: BrandAsset["kind"]; title: string; onChange: () => void }) {
   const { busy, error, run } = useAction();
   return (
-    <section className="card flex flex-col items-center gap-3">
-      <h2 className="text-xl">{title}</h2>
+    <section className="card flex flex-col items-start gap-3">
+      <h2 className="eyebrow">{title}</h2>
       {kit.assets
         .filter((a) => a.kind === kind)
         .map((a) => (

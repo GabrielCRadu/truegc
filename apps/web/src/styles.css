@@ -1,62 +1,107 @@
 @import "tailwindcss";
-@import "./studio.css";
 
 @theme {
-  --font-sans: "Instrument Sans", system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
-  --color-base: #09090b;
-  --color-card: #101013;
-  --color-ink: #fafafa;
-  --color-muted: #8f8f99;
-  --color-line: #26262b;
-  --color-blue: var(--poster-1);
-  --color-orange: var(--poster-2);
-  --color-cream: var(--poster-3);
-  --color-amber: var(--accent-1);
-  --color-bad: var(--accent-2);
+  --font-sans: "Inter Tight", system-ui, sans-serif;
+  --font-display: "Inter Tight", system-ui, sans-serif;
+  /* numbers: light and geometric, close to the wordmark */
+  --font-num: "Outfit", "Inter Tight", sans-serif;
+  --color-base: #0a0a0a;
+  --color-navy: #1b264f;
+  --color-card: #1b264f;
+  --color-ink: #ffffff;
+  --color-muted: #b7bdd4;
+  --color-line: rgb(255 255 255 / 0.13);
+  --color-track: #2c3a6e;
 }
 
-/* The app is monochrome: colour belongs to the brand, inside its videos. */
+/* One accent family: navy. Colour belongs to the brand, inside its videos. */
 :root {
-  --poster-1: #303034;
-  --poster-2: #a3a3a8;
-  --poster-3: #f2f2f2;
-  --accent-1: #d4d4d8;
-  --accent-2: #8f8f99;
   color-scheme: dark;
 }
 
 @layer base {
   body {
-    @apply bg-base text-ink font-sans antialiased;
+    @apply bg-base text-ink font-sans text-sm antialiased;
+    min-height: 100vh;
   }
   h1,
   h2,
   h3 {
-    @apply font-display font-extrabold tracking-tight;
+    @apply font-display font-medium;
+    letter-spacing: -0.03em;
   }
   button {
     @apply cursor-pointer disabled:cursor-default;
   }
-}
-@layer components {
-  .card {
-    @apply bg-card rounded-2xl p-5;
-  }
-  .btn {
-    @apply bg-ink inline-block cursor-pointer rounded-full px-5 py-2 text-sm font-semibold text-black hover:opacity-90 disabled:cursor-default disabled:opacity-35;
-  }
-  .btn-ghost {
-    @apply border-line inline-block cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold hover:bg-white/5 disabled:cursor-default disabled:opacity-35;
-  }
-  .field {
-    @apply border-line bg-base w-full rounded-xl border px-3 py-2 text-sm outline-none focus:border-ink;
-  }
-  .label {
-    @apply text-muted flex flex-col gap-1.5 text-xs font-semibold;
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
   }
 }
 
+@layer components {
+  .card {
+    @apply border-line rounded-2xl border p-5;
+    background: rgb(20 28 62 / 0.55);
+    backdrop-filter: blur(14px);
+  }
+  a.card {
+    transition: border-color 0.15s, background-color 0.15s;
+  }
+  a.card:hover {
+    border-color: rgb(255 255 255 / 0.32);
+    background: rgb(27 38 79 / 0.75);
+  }
+  /* page title: left aligned, sits above the content */
+  .title {
+    @apply font-medium;
+    font-size: clamp(34px, 4vw, 56px);
+    line-height: 1.05;
+    margin-bottom: 1.75rem;
+  }
+  /* small label used as a card heading */
+  .eyebrow {
+    @apply text-muted text-[13px] font-medium tracking-wide uppercase;
+    letter-spacing: 0.08em;
+  }
+  .num {
+    @apply font-num font-light tabular-nums;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+  .btn {
+    @apply bg-ink text-navy inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-[10px] px-4 font-medium whitespace-nowrap hover:opacity-90 disabled:cursor-default disabled:opacity-35;
+  }
+  .btn-ghost {
+    @apply border-line inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-[10px] border bg-white/6 px-4 font-medium whitespace-nowrap hover:bg-white/14 disabled:cursor-default disabled:opacity-35;
+  }
+  .chip {
+    @apply border-line inline-block rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap;
+  }
+  .chip-solid {
+    @apply bg-base inline-block rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap;
+  }
+  .field {
+    @apply border-line text-ink w-full rounded-[10px] border bg-black/45 px-3.5 py-3 text-[15px] outline-none focus:border-white;
+  }
+  .label {
+    @apply text-muted flex flex-col gap-2 text-[13px] font-medium;
+  }
+  .row {
+    @apply border-line flex items-center justify-between gap-3 border-b py-3 font-medium;
+  }
+  /* a checkbox drawn as a switch */
+  .switch {
+    @apply relative h-[22px] w-[38px] shrink-0 cursor-pointer appearance-none rounded-full bg-white/20 transition-colors checked:bg-white disabled:opacity-35;
+  }
+  .switch::after {
+    content: "";
+    @apply absolute top-[3px] left-[3px] h-4 w-4 rounded-full bg-white transition-transform;
+  }
+  .switch:checked::after {
+    @apply bg-navy translate-x-4;
+  }
+}
 
 @keyframes progress-run {
   from {
@@ -68,4 +113,25 @@
 }
 .progress-run {
   animation: progress-run 1.2s linear infinite;
+}
+
+/* inhale / exhale */
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(0.86) rotate(-4deg);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.08) rotate(4deg);
+    opacity: 1;
+  }
+}
+.breathe {
+  animation: breathe 3.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .breathe {
+    animation: none;
+  }
 }

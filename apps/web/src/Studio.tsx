@@ -3,13 +3,12 @@ import { useEffect, useState } from "react";
 import { agentsFor, type Agent } from "./Agents";
 import { AiEdit } from "./AiEdit";
 import { api, usePoll } from "./api";
-import { Character, type Role } from "./Characters";
-import { clipsOf, loadCampaign, renderVersion, type CampaignData } from "./data";
+import { ambientOf, clipsOf, loadCampaign, renderVersion, type CampaignData } from "./data";
 import { fontUrl, loadFonts, STYLES, type Style } from "./looks";
 import { SequencePreview, type PreviewClip, type PreviewLook } from "./Preview";
 import { StylePicker } from "./StylePicker";
 import { Thumbnail, videoSrc } from "./Thumbnail";
-import { ErrorText, Poster, useAction } from "./ui";
+import { Bar, ErrorText, Loader, Poster, useAction, useAmbient } from "./ui";
 
 const STEP_MS = 2400;
 
@@ -58,7 +57,7 @@ function sequenceOf(d: CampaignData, cut?: Cut) {
 }
 
 function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
-  const live = usePoll(load, id, 3000);
+  const live = usePoll(load, `room:${id}`, 3000);
   const kit = usePoll(api.brandKit, "brand-kit", 10_000);
   const [style, setStyle] = useState<Style>();
   const [versionId, setVersionId] = useState<string>();
@@ -73,7 +72,8 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
   }, [step]);
 
   const d = live.data;
-  if (!d) return <ErrorText>{live.error}</ErrorText>;
+  useAmbient(d ? ambientOf(d.campaign, d.cuts) : null);
+  if (!d) return live.error ? <ErrorText>{live.error}</ErrorText> : <Loader />;
   const c = d.campaign;
   const versions = d.cuts.filter((x) => x.videoUrl || x.status === "RENDERING").reverse();
   const rendering = versions.some((x) => x.status === "RENDERING");
@@ -116,7 +116,7 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)_220px]">
-      <article className="bg-card mx-auto w-full max-w-md overflow-hidden rounded-3xl lg:order-2">
+      <article className="card mx-auto w-full max-w-md overflow-hidden !p-0 lg:order-2">
         <header className="flex items-center gap-3 px-4 py-3">
           <Poster campaign={c} className="h-9 w-9 rounded-full" />
           <div className="min-w-0">
@@ -174,7 +174,7 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
           const list = d.subs[i]!.filter((s) => s.status !== "UPLOADED");
           const checked = list.filter((s) => s.status !== "PROCESSING").length;
           return (
-            <a key={q.id} href={`#/campaign/${c.id}/review`} className="card flex items-center justify-between gap-2 !p-3">
+            <a key={q.id} href={`#/campaign/${c.id}/review`} className="card flex items-center justify-between gap-2 !rounded-2xl !p-3">
               <span className="truncate text-sm font-semibold">
                 {i + 1}. {q.title}
               </span>
@@ -194,14 +194,13 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
           </button>
         </div>
         {agents.map((a) => (
-          <section key={a.name} className={`card flex items-center gap-3 border !p-2 ${a.state === "working" ? "border-ink" : "border-transparent"}`}>
-            <div className="w-14 shrink-0">
-              {/* The key replays the entrance animation on every state change. */}
-              <Character key={a.state} role={a.name as Role} state={a.state} />
+          <section key={a.name} className={`card !rounded-2xl !p-3 ${a.state === "working" ? "!border-white" : ""}`}>
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="text-[15px]">{a.name}</h3>
+              <p className={`truncate text-xs ${a.state === "working" ? "text-ink" : "text-muted"}`}>{a.note}</p>
             </div>
-            <div className="min-w-0">
-              <h3 className="text-sm">{a.name}</h3>
-              <p className={`truncate text-xs ${a.state === "error" ? "text-bad" : "text-muted"}`}>{a.note}</p>
+            <div className="mt-2">
+              <Bar pct={a.state === "done" ? 100 : 0} label={a.name} active={a.state === "working"} />
             </div>
           </section>
         ))}

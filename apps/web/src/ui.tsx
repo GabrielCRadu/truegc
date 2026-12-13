@@ -1,5 +1,5 @@
 import type { Campaign } from "@truegc/contracts";
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 /** Run an async action with a busy flag and an error message. */
 export function useAction() {
@@ -27,15 +27,15 @@ export function ErrorText({ children }: { children?: string }) {
 
 export function Modal({ title, onClose, wide, children }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-20 grid place-items-center overflow-y-auto bg-black/75 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-black/60 p-4 backdrop-blur-md" onClick={onClose}>
       <div
         role="dialog"
         aria-label={title}
-        className={`card border-line my-auto w-full space-y-4 border ${wide ? "max-w-3xl" : "max-w-md"}`}
+        className={`card my-auto w-full space-y-4 !p-7 ${wide ? "max-w-3xl" : "max-w-md"}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-2xl">{title}</h2>
+          <h2 className="text-[28px]">{title}</h2>
           <button className="text-muted hover:text-ink text-2xl leading-none" onClick={onClose} aria-label="Close">
             &times;
           </button>
@@ -65,30 +65,23 @@ export function FileButton({ label, accept, disabled, onPick, ghost }: { label: 
   );
 }
 
-/** Flat poster: the cover image, or geometric shapes picked from the id. */
+/** The cover image, or a navy wash whose light falls differently per campaign. */
 export function Poster({ campaign, className = "" }: { campaign: Pick<Campaign, "id" | "coverUrl">; className?: string }) {
   if (campaign.coverUrl) return <img src={campaign.coverUrl} alt="" className={`object-cover ${className}`} />;
   const n = [...campaign.id].reduce((s, c) => s + c.charCodeAt(0), 0);
-  const bg = ["var(--poster-1)", "var(--poster-2)", "var(--poster-3)"];
-  const shapes = [
-    <circle key="s" cx="70" cy="62" r="42" fill={bg[(n + 1) % 3]} />,
-    <path key="s" d="M0 100 L60 10 L120 100 Z" fill={bg[(n + 1) % 3]} />,
-    <path key="s" d="M0 100 A60 60 0 0 1 120 100 Z" fill={bg[(n + 1) % 3]} />,
-  ];
-  return (
-    <svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" className={className} style={{ background: bg[n % 3] }} aria-hidden>
-      {shapes[(n >> 2) % 3]}
-      <rect x="116" y="12" width="30" height="30" fill={bg[(n + 2) % 3]} />
-    </svg>
-  );
+  const light = ["#2e3a66", "#3a4670", "#232f5c"][n % 3];
+  return <span aria-hidden className={`block ${className}`} style={{ background: `radial-gradient(120% 80% at ${20 + (n % 7) * 10}% 20%, ${light}, #0d1228 75%)` }} />;
 }
 
 const ICONS = {
-  dashboard: <path d="M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 13h7v7H4z" />,
-  campaigns: <path d="M4 5h16v14H4zM10 9l5 3-5 3z" />,
-  studio: <path d="M4 9h16v11H4zM4 9l-1-4 16-3 1 4zM8 4l3 4M13 3l3 4" />,
-  brand: <path d="M12 3a9 9 0 1 0 0 18c1.500 0 1.500-1.200 1-2s0-2 1.500-2H17a4 4 0 0 0 4-4c0-5.500-4-10-9-10zM7.500 11.500h.010M11 7.500h.010M15.500 8h.010" />,
-  gear: <path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900 7 7M17 17l2.100 2.100M4.900 19.100 7 17M17 7l2.100-2.100" />,
+  arrow: <path d="M7 17L17 7M9 7h8v8" />,
+  chevron: <path d="M9 6l6 6-6 6" />,
+  back: <path d="M15 5l-7 7 7 7" />,
+  check: <path d="M5 12.5l4.500 4.500L19 7.500" />,
+  cross: <path d="M7 7l10 10M17 7L7 17" />,
+  play: <path d="M8 5.500v13l10.500-6.500z" />,
+  upload: <path d="M12 16V5M7 10l5-5 5 5M5 19h14" />,
+  plus: <path d="M12 5v14M5 12h14" />,
 };
 
 export function Icon({ name }: { name: keyof typeof ICONS }) {
@@ -104,14 +97,89 @@ export function Progress({ label, done, total, active, note }: { label: string; 
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
     <div>
-      <div className="mb-1.5 flex justify-between gap-2 text-xs font-semibold">
+      <div className="mb-2 flex justify-between gap-2 text-xs font-medium">
         <span>{label}</span>
         <span className="text-muted tabular-nums">{note ?? `${done}/${total}`}</span>
       </div>
-      <div className="bg-base relative h-2 overflow-hidden rounded-full" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <div className="bg-ink h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%` }} />
-        {active && <div className="progress-run bg-muted absolute inset-y-0 w-1/3 rounded-full" />}
-      </div>
+      <Bar pct={pct} label={label} active={active} />
     </div>
+  );
+}
+
+export function Bar({ pct, label, active }: { pct: number; label: string; active?: boolean }) {
+  return (
+    <div className="relative h-[3px] overflow-hidden rounded-full bg-white/12" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <div className="bg-ink h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%` }} />
+      {active && <div className="progress-run bg-muted absolute inset-y-0 w-1/3 rounded-full" />}
+    </div>
+  );
+}
+
+/** A large figure with its unit beside it. */
+export function Figure({ value, unit, size = 56 }: { value: string | number; unit?: string; size?: number }) {
+  return (
+    <p className="flex items-start gap-2">
+      <span className="num" style={{ fontSize: size }}>
+        {value}
+      </span>
+      {unit && <span className="text-muted">{unit}</span>}
+    </p>
+  );
+}
+
+const MARK =
+  "M91 71L134.5 28C138 25 146 25.5 151.5 28.5L202.5 79.5L202 82.5L171 83.5L141.75 58.5L103 79.5C97.5 79 92 75 91 71ZM69.5 91.25L127 119L54 138.75C45 135 37 126 36.75 117C36.75 112 38.5 109.5 42 106L53.5 95C58 91 63.5 90.5 69.5 91.25ZM155 105.5L222 113.25C230 117 233 122 233 128.5C233 132 232.25 134.5 231.5 137L184 184.25L167.5 150.5L192 133L154.5 106.5ZM72.75 159.5L96.5 149.75L133.5 183.5L151.5 163.5 154.5 161.5 155.25 165L159 183.5C159.5 192 157 196 154 200L143 210.5C140 213.5 137 214.25 133.5 214.25C130 214.25 127 213.5 125.5 212.5Z";
+const WORD = [
+  "M108 135H372V168H108Z",
+  "M223 167H256V432H223Z",
+  "M423 432V276.5A106.5 106.5 0 0 1 597.24 194.32L576.25 219.79A73.5 73.5 0 0 0 456 276.5V432Z",
+  "M683 135H716V323A79.5 79.5 0 0 0 875 323V135H908V323A112.5 112.5 0 0 1 683 323Z",
+  "M1222.70 371.95A131.0 131.0 0 1 1 1242.00 303.50L1209.00 303.50A98.0 98.0 0 1 0 1194.56 354.70Z",
+  "M996 287H1241.5V320H996Z",
+  "M1580.94 170.06A158.3 158.3 0 1 0 1597.87 373.93L1600 367V275Q1600 265 1590 265H1468V298H1567V360A125.3 125.3 0 1 1 1557.60 193.40Z",
+  "M1963.76 368.22A158.3 158.3 0 1 1 1963.76 195.78L1936.09 213.76A125.3 125.3 0 1 0 1936.09 350.24Z",
+];
+
+/** The page behind the content borrows its light from the campaign's own picture. */
+export const AmbientContext = createContext<(url: string | null) => void>(() => {});
+
+export function useAmbient(url?: string | null) {
+  const set = useContext(AmbientContext);
+  useEffect(() => {
+    set(url ?? null);
+    return () => set(null);
+  }, [set, url]);
+}
+
+export function Ambient({ url }: { url: string | null }) {
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[75vh] overflow-hidden transition-opacity duration-700" style={{ opacity: url ? 1 : 0, maskImage: "linear-gradient(#000 20%, transparent)", WebkitMaskImage: "linear-gradient(#000 20%, transparent)" }}>
+      {url && <img src={url} alt="" className="h-full w-full scale-125 object-cover opacity-60" style={{ filter: "blur(70px) saturate(1.8) brightness(1)" }} />}
+    </div>
+  );
+}
+
+/** The mark alone, breathing in and out while something loads. */
+export function Loader({ label = "Loading" }: { label?: string }) {
+  return (
+    <div className="flex flex-col items-center gap-4 py-16" role="status" aria-label={label}>
+      <svg width="64" height="62" viewBox="36 26 197 189" fill="currentColor" className="breathe text-white" aria-hidden>
+        <path d={MARK} />
+      </svg>
+    </div>
+  );
+}
+
+/** Mark and wordmark, from the design kit. */
+export function Logo() {
+  return (
+    <svg width="116" height="24" viewBox="36 26 914 189" role="img" aria-label="TrueGC" fill="currentColor">
+      <path d={MARK} />
+      <g transform="translate(243.38 19.12) scale(0.3576)">
+        {WORD.map((d) => (
+          <path key={d} d={d} />
+        ))}
+      </g>
+    </svg>
   );
 }

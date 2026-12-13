@@ -19,6 +19,9 @@ export async function loadCampaign(campaign: Campaign): Promise<CampaignData> {
 
 export const loadAll = async () => Promise.all((await api.campaigns()).map(loadCampaign));
 
+/** The picture a campaign page takes its ambient light from: its cover, else the thumbnail of a cut. */
+export const ambientOf = (campaign: Campaign, cuts: Cut[] = []) => campaign.coverUrl ?? cuts.find((c) => c.timeline?.thumbnail)?.timeline?.thumbnail?.url ?? null;
+
 /** A submission the file of which never arrived is not a clip yet. */
 export const clipsOf = (d: CampaignData) => d.subs.flat().filter((s) => s.status !== "UPLOADED");
 

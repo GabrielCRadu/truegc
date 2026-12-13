@@ -101,9 +101,17 @@ export const api = {
   },
 };
 
+/** Last good result per key, so a page opened again shows at once and refreshes behind. */
+const cache = new Map<string, unknown>();
+
+/** Fill the cache before the page is opened. */
+export function prefetch(key: string, load: () => Promise<unknown>) {
+  void load().then((data) => cache.set(key, data), () => {});
+}
+
 /** Load now and every `ms`. A failed poll keeps the last data and reports the error. */
 export function usePoll<T>(load: () => Promise<T>, key: string, ms = 5000) {
-  const [state, setState] = useState<{ key: string; data?: T; error?: string }>({ key });
+  const [state, setState] = useState<{ key: string; data?: T; error?: string }>(() => ({ key, data: cache.get(key) as T | undefined }));
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -111,6 +119,7 @@ export function usePoll<T>(load: () => Promise<T>, key: string, ms = 5000) {
     const run = async () => {
       try {
         const data = await load();
+        cache.set(key, data);
         if (alive) setState({ key, data });
       } catch (err) {
         if (alive) setState((s) => ({ key, data: s.key === key ? s.data : undefined, error: (err as Error).message }));
@@ -123,6 +132,6 @@ export function usePoll<T>(load: () => Promise<T>, key: string, ms = 5000) {
       clearTimeout(timer);
     };
   }, [key, ms, tick]);
-  const current: { data?: T; error?: string } = state.key === key ? state : {};
+  const current: { data?: T; error?: string } = state.key === key ? state : { data: cache.get(key) as T | undefined };
   return { data: current.data, error: current.error, refresh: () => setTick((t) => t + 1) };
 }

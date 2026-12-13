@@ -3,20 +3,21 @@ import { useEffect, useRef, useState } from "react";
 import { AiEdit } from "./AiEdit";
 import { api, usePoll } from "./api";
 import { ROLE_NAME } from "./Campaign";
-import { loadCampaign, renderVersion, type CampaignData } from "./data";
+import { ambientOf, loadCampaign, renderVersion, type CampaignData } from "./data";
 import { SequencePreview, type PreviewClip, type PreviewLook } from "./Preview";
 import { Thumbnail, videoSrc } from "./Thumbnail";
-import { ErrorText, Modal, Progress, useAction } from "./ui";
+import { ErrorText, Loader, Modal, Progress, useAction, useAmbient } from "./ui";
 
 const seconds = (c: TimelineClip) => Math.max(0.1, c.endSec - c.startSec);
 const usable = (s: Submission) => s.status === "SCORED" && s.brandSafe !== false;
 const rank = (s: Submission) => (usable(s) ? 1000 + (s.score ?? 0) : s.status === "SCORED" ? (s.score ?? 0) : s.status === "PROCESSING" ? -1 : -2);
 
 export function Review({ id }: { id: string }) {
-  const data = usePoll(async () => loadCampaign(await api.campaign(id)), id, 3000);
+  const data = usePoll(async () => loadCampaign(await api.campaign(id)), `review:${id}`, 3000);
   const kit = usePoll(api.brandKit, "brand-kit", 10_000);
   useBrandFont(kit.data);
-  if (!data.data) return <ErrorText>{data.error}</ErrorText>;
+  useAmbient(data.data ? ambientOf(data.data.campaign, data.data.cuts) : null);
+  if (!data.data) return data.error ? <ErrorText>{data.error}</ErrorText> : <Loader />;
   return <Editor data={data.data} kit={kit.data} error={data.error} refresh={data.refresh} />;
 }
 
@@ -123,7 +124,7 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
     <div>
       <header className="mb-6 flex flex-wrap items-center justify-center gap-4">
         {kit?.logoUrl && <img src={kit.logoUrl} alt="Brand logo" className="max-h-10" />}
-        <h1 className="text-4xl">
+        <h1 className="text-6xl">
           <a href={`#/campaign/${c.id}`} className="hover:underline">
             {c.name}
           </a>
@@ -319,7 +320,7 @@ function Timeline({ timeline: t, campaign, part, onPart }: { timeline: CutTimeli
   );
 }
 
-function ClipDetails({ sub, quest, onClose, onUse }: { sub: Submission; quest: Quest; onClose: () => void; onUse?: () => void }) {
+export function ClipDetails({ sub, quest, onClose, onUse }: { sub: Submission; quest: Quest; onClose: () => void; onUse?: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const a = sub.analysis;
   const seek = (sec: number) => {

@@ -1,18 +1,20 @@
 import type { BrandKit, Campaign, Quest, QuestRole, Submission, TransitionKind, VideoSettings } from "@truegc/contracts";
 import { useState, type FormEvent } from "react";
 import { api, usePoll } from "./api";
-import { ErrorText, FileButton, Modal, useAction } from "./ui";
+import { ambientOf } from "./data";
+import { ErrorText, FileButton, Loader, Modal, useAction, useAmbient } from "./ui";
 
 export const ROLE_NAME: Record<QuestRole, string> = { hook: "Hook", content: "Content", cta: "CTA" };
 
 type Editing = { quest?: Quest; role: QuestRole | null };
 
 export function CampaignPage({ id }: { id: string }) {
-  const campaign = usePoll(() => api.campaign(id), id);
+  const campaign = usePoll(() => api.campaign(id), `campaign:${id}`);
   const [editing, setEditing] = useState<Editing>();
   const [publishing, setPublishing] = useState(false);
   const c = campaign.data;
-  if (!c) return <ErrorText>{campaign.error}</ErrorText>;
+  useAmbient(c ? ambientOf(c) : null);
+  if (!c) return campaign.error ? <ErrorText>{campaign.error}</ErrorText> : <Loader />;
 
   const drafts = c.quests.filter((q) => q.status === "DRAFT");
   const slot = (role: QuestRole | null, quest?: Quest) =>
@@ -30,8 +32,8 @@ export function CampaignPage({ id }: { id: string }) {
 
   return (
     <>
-      <h1 className="text-center text-4xl">{c.name}</h1>
-      <p className="text-muted mt-1 mb-6 text-center text-sm">
+      <h1 className="title !mb-2">{c.name}</h1>
+      <p className="text-muted mt-1 mb-6 text-sm">
         {c.type === "single" ? "Single video" : "Multi-cut"} · {c.stage[0] + c.stage.slice(1).toLowerCase()}
       </p>
       <div className="mb-8 flex justify-center gap-3">
@@ -55,7 +57,8 @@ export function CampaignPage({ id }: { id: string }) {
           <>
             {slot("hook", c.quests.find((q) => q.role === "hook"))}
             {c.quests.filter((q) => q.role === "content").map((q) => slot("content", q))}
-            {slot("content")}
+            {/* six sidequests at most: hook, four content, cta */}
+            {c.quests.filter((q) => q.role === "content").length < 4 && slot("content")}
             {slot("cta", c.quests.find((q) => q.role === "cta"))}
           </>
         )}
@@ -91,7 +94,7 @@ export function CampaignPage({ id }: { id: string }) {
 
 function QuestCard({ quest, onEdit }: { quest: Quest; onEdit: () => void }) {
   const draft = quest.status === "DRAFT";
-  const subs = usePoll(() => api.submissions(quest.id), quest.id);
+  const subs = usePoll(() => api.submissions(quest.id), `subs:${quest.id}`);
   const people = usePoll(api.attendees, "attendees", 60_000);
   const { busy, error, run } = useAction();
   const all: Submission[] = subs.data ?? [];
@@ -300,7 +303,7 @@ function FinalVideo({ campaign, onSaved }: { campaign: Campaign; onSaved: () => 
         </label>
         <label className="label">
           Music volume
-          <input type="range" min={0} max={1} step={0.05} value={s.musicVolume} onChange={(e) => set({ musicVolume: Number(e.target.value) })} className="h-9" />
+          <input type="range" min={0} max={1} step={0.05} value={s.musicVolume} onChange={(e) => set({ musicVolume: Number(e.target.value) })} className="accent-ink h-9" />
         </label>
         <label className="label">
           Call to action
@@ -341,7 +344,7 @@ function FinalVideo({ campaign, onSaved }: { campaign: Campaign; onSaved: () => 
       <div className="flex flex-wrap justify-center gap-5 text-sm">
         {SWITCHES.map(([key, label]) => (
           <label key={key} className="flex items-center gap-2">
-            <input type="checkbox" className="accent-ink h-4 w-4" checked={s[key]} onChange={(e) => set({ [key]: e.target.checked })} />
+            <input type="checkbox" className="switch" checked={s[key]} onChange={(e) => set({ [key]: e.target.checked })} />
             {label}
           </label>
         ))}
