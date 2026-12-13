@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { placeHolders } from "../quest-limits.ts";
 import type {
   Brand,
   BrandAsset,
@@ -69,6 +70,10 @@ function toQuest(r: Row): Quest {
     vibe: r.vibe ?? null,
     avoid: r.avoid ?? null,
     referenceVideoUrl: r.reference_video_url ?? null,
+    durationMin: r.duration_min ?? null,
+    closesAt: r.closes_at ?? null,
+    spots: r.spots ?? null,
+    taken: placeHolders(((r.submissions ?? []) as Row[]).map((s) => ({ attendeeId: s.attendee_id, status: s.status, createdAt: s.created_at }))).size,
   };
 }
 
@@ -87,6 +92,9 @@ function questFieldsRow(q: QuestFields & { title?: string; description?: string;
     ["vibe", "vibe"],
     ["avoid", "avoid"],
     ["referenceVideoUrl", "reference_video_url"],
+    ["durationMin", "duration_min"],
+    ["closesAt", "closes_at"],
+    ["spots", "spots"],
   ];
   for (const [k, col] of map) if (q[k] !== undefined) row[col] = q[k];
   return row;
@@ -123,6 +131,7 @@ function toSubmission(r: Row): Submission {
     rejectReason: r.reject_reason,
     analysis: r.analysis,
     createdAt: r.created_at,
+    fileDeleted: r.file_deleted ?? false,
   };
 }
 
@@ -146,6 +155,7 @@ function submissionPatchRow(p: SubmissionPatch): Row {
   if (p.brandSafe !== undefined) row.brand_safe = p.brandSafe;
   if (p.rejectReason !== undefined) row.reject_reason = p.rejectReason;
   if (p.analysis !== undefined) row.analysis = p.analysis;
+  if (p.fileDeleted !== undefined) row.file_deleted = p.fileDeleted;
   return row;
 }
 
@@ -159,8 +169,9 @@ function cutPatchRow(p: CutPatch): Row {
   return row;
 }
 
-const QUEST_SELECT = "*, brands(*)";
-const CAMPAIGN_SELECT = "*, quests(*)";
+const HOLDERS = "submissions(attendee_id, status, created_at)";
+const QUEST_SELECT = `*, brands(*), ${HOLDERS}`;
+const CAMPAIGN_SELECT = `*, quests(*, ${HOLDERS})`;
 
 function toKit(r: Row): Omit<BrandKit, "assets"> {
   return {

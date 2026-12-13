@@ -4,6 +4,7 @@ import { api, usePoll } from "./api";
 import { BrandSource, type BrandSourceValue } from "./BrandSource";
 import { brandSettings } from "./brandSettings";
 import { QUEST_FIELDS, ROLE_NAME } from "./Campaign";
+import { DEFAULT_LIMITS, LimitFields, limitsBody } from "./Limits";
 import { FONTS, fontUrl, type Style } from "./looks";
 import { StylePicker } from "./StylePicker";
 import { ErrorText, FileButton, useAction } from "./ui";
@@ -17,7 +18,7 @@ const LAYOUTS: Record<number, (QuestRole | null)[]> = {
   6: ["hook", "content", "content", "content", "content", "cta"],
 };
 const COLUMNS: Record<number, string> = { 1: "", 2: "md:grid-cols-2", 3: "lg:grid-cols-3", 4: "md:grid-cols-2 xl:grid-cols-4", 5: "md:grid-cols-2 xl:grid-cols-3", 6: "md:grid-cols-2 xl:grid-cols-3" };
-const EMPTY = { title: "", visible: "", said: "", avoid: "" };
+const EMPTY = { title: "", visible: "", said: "", avoid: "", ...DEFAULT_LIMITS };
 const MAX_QUESTS = Object.keys(LAYOUTS).length;
 
 /** Build and launch a campaign on the page: campaign, look and sidequests as panels. */
@@ -61,6 +62,7 @@ export function Composer() {
             visible: q.visible.trim() || null,
             said: q.said.trim() || null,
             avoid: q.avoid.trim() || null,
+            ...limitsBody(q),
           });
         }
         await api.publish(c.id);
@@ -155,6 +157,7 @@ export function Composer() {
                 <input className="field" placeholder={example} value={quests[i]![key]} onChange={(e) => set(i, { [key]: e.target.value })} />
               </label>
             ))}
+            <LimitFields value={quests[i]!} onChange={(patch) => set(i, patch)} />
           </section>
         ))}
       </div>

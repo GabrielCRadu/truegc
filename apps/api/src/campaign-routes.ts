@@ -1,6 +1,7 @@
 // Campaign routes (design decisions 2026-12-12): campaigns and their quests,
 // brand kit and uploads, draft cuts with clip swap, feed and profile.
 
+import { closingTime } from "./quest-limits.ts";
 import { randomUUID } from "node:crypto";
 import type { Context, Hono } from "hono";
 import type { z } from "zod";
@@ -161,6 +162,8 @@ export function registerCampaignRoutes(app: Hono, deps: CampaignDeps) {
     vibe?: string | null;
     avoid?: string | null;
     referenceVideoUrl?: string | null;
+    durationMin?: number | null;
+    spots?: number | null;
   };
 
   app.post("/campaigns/:id/quests", async (c) => {
@@ -189,6 +192,8 @@ export function registerCampaignRoutes(app: Hono, deps: CampaignDeps) {
       vibe: f.vibe ?? null,
       avoid: f.avoid ?? null,
       referenceVideoUrl: f.referenceVideoUrl ?? null,
+      durationMin: f.durationMin ?? null,
+      spots: f.spots ?? null,
     });
     return c.json(quest, 201);
   });
@@ -224,7 +229,8 @@ export function registerCampaignRoutes(app: Hono, deps: CampaignDeps) {
     const problem = publishProblem(campaign);
     if (problem) throw conflict(problem);
     for (const q of campaign.quests) {
-      if (q.status === "DRAFT") await store.updateQuest(q.id, { status: "PUBLISHED" });
+      // The clock of a sidequest starts when it is published.
+      if (q.status === "DRAFT") await store.updateQuest(q.id, { status: "PUBLISHED", closesAt: closingTime(q.durationMin) });
     }
     const stage = campaign.stage === "DRAFT" ? "FILMING" : campaign.stage;
     return c.json(await store.updateCampaign(campaign.id, { stage }));

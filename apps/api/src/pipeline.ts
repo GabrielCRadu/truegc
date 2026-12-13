@@ -4,6 +4,7 @@
 // (WORKER=off on the others). The worker polls the DB for PROCESSING clips
 // and RENDERING cuts, so work created by any API instance gets picked up.
 
+import { isClosed, unusableReason } from "./quest-limits.ts";
 import { rm } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { tmpdir } from "node:os";
@@ -78,7 +79,18 @@ export function createPipeline(deps: PipelineDeps, opts: PipelineOptions = {}) {
       const current = await store.getSubmission(id);
       if (current?.status !== "PROCESSING") return;
 
-      if (!analysis.quality.ok) {
+      // In a limited quest that is still open, a clip nobody can use gives its
+      // place back and its file is deleted.
+      const unusable = quest.spots && !isClosed(quest) ? unusableReason(analysis) : null;
+      if (unusable) {
+        await store.updateSubmission(id, { status: "REJECTED", rejectReason: unusable, analysis, score: null, brandSafe: analysis.safety.rejected ? false : null });
+        try {
+          await files.removeUpload(sub.storagePath);
+          await store.updateSubmission(id, { fileDeleted: true });
+        } catch (err) {
+          console.warn(`[clips] could not delete ${sub.storagePath}: ${err instanceof Error ? err.message : err}`);
+        }
+      } else if (!analysis.quality.ok) {
         await store.updateSubmission(id, {
           status: "REJECTED",
           rejectReason: `quality: ${analysis.quality.reason ?? "low quality"}`,

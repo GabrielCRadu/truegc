@@ -1,11 +1,10 @@
 // How long a quest stays open and how many places are left.
 //
-// MOCKUP: the API has neither yet. Until a quest carries `closesAt`, `spots`
-// or `taken`, the numbers below are invented on the phone, and nothing is
-// blocked on them. Set MOCK to false to hide them.
+// The API sends `closesAt`, `spots` and `taken`; MOCK shows invented numbers
+// instead for quests without them (for design work only).
 import { t } from "./i18n";
 
-export const MOCK = true;
+export const MOCK = false;
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -15,6 +14,7 @@ export type AvailabilityFields = {
   id: string;
   createdAt?: string;
   closesAt?: string | null;
+  durationMin?: number | null;
   spots?: number | null;
   taken?: number;
 };
@@ -41,7 +41,7 @@ const SAMPLES = [
 export function availabilityOf(quest: AvailabilityFields, index: number, startedAt: number, now: number, mock = MOCK, campaign = 0): Availability | null {
   if (quest.closesAt != null || quest.spots != null) {
     return {
-      opensAt: quest.createdAt ? Date.parse(quest.createdAt) : startedAt,
+      opensAt: quest.closesAt && quest.durationMin ? Date.parse(quest.closesAt) - quest.durationMin * 60_000 : quest.createdAt ? Date.parse(quest.createdAt) : startedAt,
       closesAt: quest.closesAt ? Date.parse(quest.closesAt) : null,
       spots: quest.spots ?? null,
       taken: quest.taken ?? 0,

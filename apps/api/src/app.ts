@@ -13,7 +13,9 @@ import {
   CreateSubmissionInput,
   UserRole,
   type CreateSubmissionResponse,
+  type Quest,
 } from "@truegc/contracts";
+import { isClosed, placeHolders, RESERVATION_MS } from "./quest-limits.ts";
 import type { Ai, Files, Renderer, Store } from "./ports.ts";
 import { DEFAULT_ORGANISER_ID } from "./ports.ts";
 import type { Pipeline } from "./pipeline.ts";
@@ -106,6 +108,26 @@ export function createApp(deps: AppDeps) {
     return q;
   };
 
+  // Places are counted and taken in one step: one request at a time per quest.
+  const queues = new Map<string, Promise<unknown>>();
+  const oneAtATime = <T>(key: string, job: () => Promise<T>): Promise<T> => {
+    const next = (queues.get(key) ?? Promise.resolve()).then(job, job);
+    queues.set(key, next.catch(() => {}));
+    return next;
+  };
+
+  /** Throws when this person cannot get (or keep) a place in the quest. */
+  const checkPlace = async (quest: Quest, attendeeId: string, ownId?: string) => {
+    if (isClosed(quest)) throw conflict("quest is closed");
+    if (!quest.spots) return;
+    const others = (await store.listQuestSubmissions(quest.id)).filter((s) => s.id !== ownId);
+    if (others.some((s) => s.attendeeId === attendeeId && (s.status === "PROCESSING" || s.status === "SCORED"))) {
+      throw conflict("you already have a place in this quest");
+    }
+    const holders = placeHolders(others);
+    if (!holders.has(attendeeId) && holders.size >= quest.spots) throw conflict("quest is full");
+  };
+
   app.get("/health", (c) => c.json({ ok: true, store: store.kind }));
 
   // ---------- Terms ----------
@@ -174,16 +196,14 @@ export function createApp(deps: AppDeps) {
     const user = isUuid(input.attendeeId) ? await store.getUser(input.attendeeId) : null;
     if (!user) throw notFound("attendee");
 
-    const id = randomUUID();
-    const storagePath = `${input.questId}/${id}${VIDEO_EXT[input.contentType] ?? ".mp4"}`;
-    const uploadUrl = await files.createUploadUrl(storagePath, input.contentType);
-    const submission = await store.createSubmission({
-      id,
-      questId: input.questId,
-      attendeeId: input.attendeeId,
-      storagePath,
+    const body: CreateSubmissionResponse = await oneAtATime(input.questId, async () => {
+      await checkPlace(target, input.attendeeId);
+      const id = randomUUID();
+      const storagePath = `${input.questId}/${id}${VIDEO_EXT[input.contentType] ?? ".mp4"}`;
+      const uploadUrl = await files.createUploadUrl(storagePath, input.contentType);
+      const submission = await store.createSubmission({ id, questId: input.questId, attendeeId: input.attendeeId, storagePath });
+      return { submission, uploadUrl };
     });
-    const body: CreateSubmissionResponse = { submission, uploadUrl };
     return c.json(body, 201);
   });
 
@@ -203,6 +223,7 @@ export function createApp(deps: AppDeps) {
   app.get("/submissions/:id/video", async (c) => {
     const s = await store.getSubmission(idParam(c.req.param("id"), "submission"));
     if (!s) throw notFound("submission");
+    if (s.fileDeleted) throw notFound("clip was deleted:");
     return c.redirect(await files.playbackUrl(s.storagePath, 3600), 302);
   });
 
@@ -213,7 +234,11 @@ export function createApp(deps: AppDeps) {
     if (!(await files.exists(s.storagePath))) {
       throw conflict("file not uploaded yet: PUT it to the uploadUrl first");
     }
-    const updated = await store.updateSubmission(s.id, { status: "PROCESSING" });
+    const updated = await oneAtATime(s.questId, async () => {
+      // A reservation that ran out has to win its place again.
+      if (Date.now() - Date.parse(s.createdAt) > RESERVATION_MS) await checkPlace(await getQuestOr404(s.questId), s.attendeeId, s.id);
+      return store.updateSubmission(s.id, { status: "PROCESSING" });
+    });
     pipeline.enqueueSubmission(s.id);
     return c.json(updated, 202);
   });

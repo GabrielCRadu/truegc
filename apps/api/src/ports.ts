@@ -45,6 +45,9 @@ export interface QuestFields {
   vibe?: string | null;
   avoid?: string | null;
   referenceVideoUrl?: string | null;
+  durationMin?: number | null;
+  closesAt?: string | null;
+  spots?: number | null;
 }
 
 export interface NewQuest extends QuestFields {
@@ -104,6 +107,7 @@ export interface SubmissionPatch {
   brandSafe?: boolean | null;
   rejectReason?: string | null;
   analysis?: Analysis | null;
+  fileDeleted?: boolean;
 }
 
 export interface CutPatch {
@@ -167,6 +171,8 @@ export interface Store {
 export interface Files {
   /** Url the client PUTs the raw file to. */
   createUploadUrl(storagePath: string, contentType: string): Promise<string>;
+  /** Delete an uploaded clip; missing files are not an error. */
+  removeUpload(storagePath: string): Promise<void>;
   /** True when the client finished uploading the file. */
   exists(storagePath: string): Promise<boolean>;
   /** Copy an uploaded clip to a local path (for ffmpeg / Gemini). */

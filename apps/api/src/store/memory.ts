@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { placeHolders } from "../quest-limits.ts";
 import type {
   BrandAsset,
   BrandKit,
@@ -64,11 +65,14 @@ export function createMemoryStore(): Store {
   const assets = new Map<string, AssetRow>();
   const clone = <T>(x: T): T => structuredClone(x);
 
+  /** A quest as callers see it: with the places held now. */
+  const view = (q: Quest): Quest => clone({ ...q, taken: placeHolders([...subs.values()].filter((s) => s.questId === q.id)).size });
+
   const assemble = (c: CampaignRow, publishedOnly = false): Campaign => {
     const qs = [...quests.values()].filter(
       (q) => q.campaignId === c.id && (!publishedOnly || q.status === "PUBLISHED"),
     );
-    return clone({ ...c, quests: sortCampaignQuests(qs) });
+    return clone({ ...c, quests: sortCampaignQuests(qs).map(view) });
   };
 
   const kitAssets = (organiserId: string): BrandAsset[] =>
@@ -99,11 +103,11 @@ export function createMemoryStore(): Store {
     },
 
     async listQuests() {
-      return [...quests.values()].sort(byNewest).map(clone);
+      return [...quests.values()].sort(byNewest).map(view);
     },
     async getQuest(id) {
       const q = quests.get(id);
-      return q ? clone(q) : null;
+      return q ? view(q) : null;
     },
     async createQuest(q: NewQuest) {
       const quest: Quest = {
@@ -122,7 +126,7 @@ export function createMemoryStore(): Store {
         createdAt: now(),
       };
       quests.set(quest.id, quest);
-      return clone(quest);
+      return view(quest);
     },
     async setBrand(questId, brand) {
       const q = quests.get(questId);
@@ -133,7 +137,7 @@ export function createMemoryStore(): Store {
       const q = quests.get(id);
       if (!q) throw notFound("quest");
       Object.assign(q, clone(patch));
-      return clone(q);
+      return view(q);
     },
     async deleteQuest(id) {
       quests.delete(id);

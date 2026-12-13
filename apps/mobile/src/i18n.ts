@@ -87,6 +87,9 @@ const ro = {
     moreQuests: "Altă provocare",
     cancelled: "Trimiterea a fost anulată.",
     failed: "Clipul nu s-a trimis. Verifică internetul și încearcă din nou.",
+    full: "S-au ocupat toate locurile.",
+    closed: "Provocarea s-a închis.",
+    already: "Ai deja un loc la provocarea asta.",
   },
   profile: {
     sent: "Trimise",
@@ -193,6 +196,9 @@ const en: Strings = {
     moreQuests: "Another quest",
     cancelled: "Sending was cancelled.",
     failed: "The clip was not sent. Check your connection and try again.",
+    full: "All places are taken.",
+    closed: "This quest is closed.",
+    already: "You already have a place in this quest.",
   },
   profile: {
     sent: "Sent",

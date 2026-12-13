@@ -56,6 +56,11 @@ export const Quest = z.object({
   vibe: z.string().nullable().optional(),
   avoid: z.string().nullable().optional(),
   referenceVideoUrl: z.string().nullable().optional(),
+  // Limits (all optional: a quest without them never closes and never fills)
+  durationMin: z.number().nullable().optional(), // how long it stays open after publishing
+  closesAt: z.string().nullable().optional(), // ISO, set when published
+  spots: z.number().nullable().optional(), // how many people get a place
+  taken: z.number().optional(), // places held now
 });
 export type Quest = z.infer<typeof Quest>;
 
@@ -123,6 +128,10 @@ export const Analysis = z.object({
 
 /** Clips scored below this never go into a cut. Passing clips score at least this. */
 export const MIN_CUT_SCORE = 50;
+
+/** A sidequest is open for at least half an hour and at most a day. */
+export const QUEST_MIN_MINUTES = 30;
+export const QUEST_MAX_MINUTES = 24 * 60;
 export type Analysis = z.infer<typeof Analysis>;
 
 // ---------- Submissions ----------
@@ -146,6 +155,7 @@ export const Submission = z.object({
   rejectReason: z.string().nullable(), // set when REJECTED
   analysis: Analysis.nullable(),
   createdAt: z.string(),
+  fileDeleted: z.boolean().optional(), // an unusable clip of a limited quest is removed
 });
 export type Submission = z.infer<typeof Submission>;
 
@@ -483,6 +493,8 @@ export const QuestFieldsInput = z.object({
   vibe: z.string().nullable().optional(),
   avoid: z.string().nullable().optional(),
   referenceVideoUrl: z.string().nullable().optional(),
+  durationMin: z.number().int().min(QUEST_MIN_MINUTES).max(QUEST_MAX_MINUTES).nullable().optional(),
+  spots: z.number().int().min(1).max(1000).nullable().optional(),
 });
 export type QuestFieldsBody = z.input<typeof QuestFieldsInput>;
 

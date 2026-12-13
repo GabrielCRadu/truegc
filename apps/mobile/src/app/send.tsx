@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ApiError } from "../api";
 import { getClip } from "../clip";
 import { Badge, Button, H, Sheet } from "../components/ui";
 import { t } from "../i18n";
@@ -20,6 +21,7 @@ export default function Send() {
   const { person, hasConsent } = usePerson();
   const [phase, setPhase] = useState<Phase>("preview");
   const [progress, setProgress] = useState(0);
+  const [refused, setRefused] = useState<string | null>(null);
   const handle = useRef<UploadHandle | null>(null);
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
@@ -74,9 +76,12 @@ export default function Send() {
       await h.promise;
       if (handle.current !== h) return; // cancelled while finishing
       setPhase("sent");
-    } catch {
+    } catch (err) {
       if (handle.current !== h) return; // cancelled
       handle.current = null;
+      // The API says why there is no place; anything else is a network problem.
+      const why = err instanceof ApiError && err.status === 409 ? err.message : "";
+      setRefused(why.includes("full") ? t.send.full : why.includes("closed") ? t.send.closed : why.includes("already") ? t.send.already : null);
       setPhase("failed");
     }
   };
@@ -131,7 +136,7 @@ export default function Send() {
         {phase === "failed" && (
           <View style={s.error} accessibilityLiveRegion="polite">
             <Badge name="alert-circle" color={colors.raised} size={32} />
-            <Text style={[type.body, { color: colors.text, flex: 1 }]}>{t.send.failed}</Text>
+            <Text style={[type.body, { color: colors.text, flex: 1 }]}>{refused ?? t.send.failed}</Text>
           </View>
         )}
         <Button label={phase === "failed" ? t.common.retry : t.send.send} icon="send" onPress={() => setPhase("confirm")} />

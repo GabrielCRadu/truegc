@@ -2,6 +2,7 @@ import type { BrandKit, Campaign, Quest, QuestRole, Submission, TransitionKind, 
 import { useState, type FormEvent } from "react";
 import { api, usePoll } from "./api";
 import { ambientOf } from "./data";
+import { DEFAULT_LIMITS, LimitFields, limitsBody, limitsLine } from "./Limits";
 import { ErrorText, FileButton, Loader, Modal, PageHead, Segmented, SwitchRow, useAction, useAmbient } from "./ui";
 
 export const ROLE_NAME: Record<QuestRole, string> = { hook: "Hook", content: "Content", cta: "CTA" };
@@ -110,6 +111,7 @@ function QuestRow({ quest, onEdit }: { quest: Quest; onEdit: () => void }) {
             <>
               {count("SCORED")} scored · {count("REJECTED")} rejected
               {checking > 0 && <span className="text-ink animate-pulse"> · {checking} checking</span>}
+              {limitsLine(quest) && <span> · {limitsLine(quest)}</span>}
             </>
           )}
         </p>
@@ -154,6 +156,9 @@ function QuestEditor({ campaign, quest, role, onClose, onSaved }: Editing & { ca
     said: quest?.said ?? "",
     avoid: quest?.avoid ?? "",
     referenceVideoUrl: quest?.referenceVideoUrl ?? "",
+    // A new quest starts with the usual limits; an existing one shows its own.
+    durationMin: quest?.durationMin ?? DEFAULT_LIMITS.durationMin,
+    spots: quest ? String(quest.spots ?? "") : DEFAULT_LIMITS.spots,
   });
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const { busy, error, run } = useAction();
@@ -166,6 +171,7 @@ function QuestEditor({ campaign, quest, role, onClose, onSaved }: Editing & { ca
       said: form.said.trim() || null,
       avoid: form.avoid.trim() || null,
       referenceVideoUrl: form.referenceVideoUrl || null,
+      ...limitsBody(form),
     };
     void run(async () => {
       if (quest) await api.updateQuest(quest.id, body);
@@ -188,6 +194,7 @@ function QuestEditor({ campaign, quest, role, onClose, onSaved }: Editing & { ca
               <input className="field" placeholder={example} value={form[key]} onChange={(e) => set({ [key]: e.target.value })} />
             </label>
           ))}
+          <LimitFields value={form} onChange={set} />
         </fieldset>
         {form.referenceVideoUrl && <video src={form.referenceVideoUrl} controls className="max-h-48 w-full rounded-xl bg-black" />}
         <ErrorText>{error}</ErrorText>

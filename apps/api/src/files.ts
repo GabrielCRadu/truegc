@@ -1,5 +1,5 @@
 import { createWriteStream } from "node:fs";
-import { access, copyFile, mkdir, readFile } from "node:fs/promises";
+import { access, copyFile, mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -35,6 +35,10 @@ export function createSupabaseFiles(db: SupabaseClient): Files {
         .createSignedUploadUrl(storagePath, { upsert: true });
       if (error || !data) throw new ApiError(500, `signed upload url: ${error?.message}`);
       return data.signedUrl;
+    },
+    async removeUpload(storagePath) {
+      const { error } = await db.storage.from(UPLOADS).remove([storagePath]);
+      if (error) throw new Error(`remove ${storagePath}: ${error.message}`);
     },
     async exists(storagePath) {
       const { data, error } = await db.storage.from(UPLOADS).exists(storagePath);
@@ -101,6 +105,9 @@ export function createLocalFiles(root: string, baseUrl: string): Files & {
     pathFor,
     async createUploadUrl(storagePath) {
       return urlFor(UPLOADS, storagePath);
+    },
+    async removeUpload(storagePath) {
+      await rm(pathFor(UPLOADS, storagePath), { force: true });
     },
     async exists(storagePath) {
       return access(pathFor(UPLOADS, storagePath)).then(

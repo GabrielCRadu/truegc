@@ -233,7 +233,11 @@ function Variants({ n, quest, list, chosen, onChoose, onDetails }: { n: number; 
         {list.map((s) => (
           <div key={s.id} className={`w-28 shrink-0 overflow-hidden rounded-xl border-2 ${s.id === chosen ? "border-ink" : "border-transparent"} ${usable(s) ? "" : "opacity-50"}`}>
             <button className="bg-base block w-full" aria-pressed={s.id === chosen} aria-label={`Use clip with score ${s.score ?? "none"}`} onClick={() => (usable(s) ? onChoose(s.id) : onDetails(s))}>
-              <video src={`${api.videoUrl(s.id)}#t=1`} preload="metadata" muted playsInline className="aspect-[9/16] w-full object-cover" />
+              {s.fileDeleted ? (
+                <span className="text-muted grid aspect-[9/16] w-full place-items-center text-xs">Deleted</span>
+              ) : (
+                <video src={`${api.videoUrl(s.id)}#t=1`} preload="metadata" muted playsInline className="aspect-[9/16] w-full object-cover" />
+              )}
             </button>
             <button className="bg-base flex w-full items-center justify-between gap-1 px-2 py-1.5 text-xs font-semibold" onClick={() => onDetails(s)}>
               <span className={usable(s) ? "" : s.status === "PROCESSING" ? "text-amber animate-pulse" : "text-bad"}>
@@ -311,7 +315,11 @@ export function ClipDetails({ sub, quest, onClose, onUse }: { sub: Submission; q
   return (
     <Modal title="Clip details" onClose={onClose} wide>
       <div className="grid gap-4 sm:grid-cols-[220px_1fr]">
-        <video ref={video} src={api.videoUrl(sub.id)} controls playsInline className="max-h-[440px] w-full rounded-xl bg-black" />
+        {sub.fileDeleted ? (
+          <p className="bg-base text-muted grid h-60 place-items-center rounded-xl p-4 text-center text-sm">Clip deleted, its place was given back.</p>
+        ) : (
+          <video ref={video} src={api.videoUrl(sub.id)} controls playsInline className="max-h-[440px] w-full rounded-xl bg-black" />
+        )}
         <div className="space-y-3 text-sm">
           <p className="font-display text-5xl font-extrabold">{sub.score ?? "-"}</p>
           {sub.rejectReason && <p className="text-bad">{sub.rejectReason}</p>}
