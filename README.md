@@ -23,9 +23,11 @@ vertical video that the organiser reviews and approves.
   terms (including use of your image in marketing) is required.
 - Quests from every published campaign.
 - In-app camera: front and back, screen flash for selfies, pinch zoom, the
-  quest text visible while recording.
+  quest text visible while recording, a warning when the phone is turned
+  sideways.
 - Preview before sending, with a confirmation step.
-- Feed with approved videos and a profile with your own clips and their status.
+- Feed with approved videos and a profile with your own clips, their status
+  and, when rejected, the reason.
 - Romanian by default, monochrome light theme.
 
 ### Organiser app (`apps/web`)
@@ -33,8 +35,13 @@ vertical video that the organiser reviews and approves.
 - Control panel with campaign numbers, things to do and finished videos.
 - Campaigns with one or several quests.
 - Studio that shows each processing step on the real results.
-- Review screen: preview the sequence, swap clips, approve and export.
-- Brand assets: colours, logo and other files used in the video.
+- Review screen: preview the sequence, swap clips, approve, and export the
+  video, the raw clips or a DaVinci Resolve project.
+- "Edit with AI": an agent reworks the draft (trims, camera moves, transitions,
+  type, graphics, end card) and saves it as a new version.
+- Brand assets: colours, logo, fonts and songs. The video style comes from
+  these or from a brand manual (PDF).
+- Video thumbnails: upload one or take the suggested frame.
 
 The organiser side has no login yet: it works as a single demo organiser.
 
@@ -42,25 +49,33 @@ The organiser side has no login yet: it works as a single demo organiser.
 
 | Step | What it does | Runs on |
 |---|---|---|
-| Quality | rejects dark, blurry, too short or too long clips | ffmpeg |
+| Quality | rejects shaky, blurry, dark, too short or too long clips | ffmpeg |
 | Safety | rejects unsafe clips, marks those a brand should not publish | Gemini |
-| Criteria | checks the quest requirements and picks the best segment | Gemini |
+| Speech | when a quest asks for words, transcribes the clip without seeing the quest; code matches the phrase | Gemini |
+| Criteria | describes what is on screen, then judges each part of every requirement | Gemini |
 | Ranking | orders the best clips | Gemini |
-| Editor | builds the timeline for single-quest cuts | Claude |
+| Editor | builds single-quest timelines and reworks campaign drafts on request | Claude |
 
-The score (0-100) is made of quest criteria (60), technical quality (20) and
-hook strength (20). Campaign videos are currently assembled by the API,
-without the Editor step.
+Score (0-100):
+
+- A clip that misses a requirement gets at most 20, an off-topic one 15.
+- A passing clip gets 50-100 for steadiness, sharpness, sound and hook.
+- Filming faults such as a finger on the lens lower the score of a good clip
+  without removing it.
+- Only clips scoring 50 or more go into a video.
+
+Analysis runs on Gemini Flash-Lite, with Gemini Flash as backup when it is out
+of quota or unavailable.
 
 ### API and renderer (`apps/api`, `apps/renderer`)
 
 A Hono API with an in-process job runner processes clips and renders videos
 with Remotion on the same machine: 1080x1920, 30 fps, H.264, with captions,
-logo, song and end card. Data, files and sign-in are on Supabase.
+transitions, logo, song and end card. Data, files and sign-in are on Supabase.
 
 ## Running it
 
-You need Node, pnpm 9, ffmpeg and a Supabase project (or `STORE=memory` to
+You need Node, pnpm 9, ffmpeg (with libvidstab) and a Supabase project (or `STORE=memory` to
 work without one).
 
 ```bash
@@ -72,8 +87,10 @@ pnpm --filter @truegc/web dev       # organiser app
 pnpm --filter @truegc/mobile start  # attendee app, opens in Expo Go
 ```
 
-- `AI_MODE=real` turns on the real analysis. It uses Gemini quota for every
-  clip, and single-quest cuts also need `ANTHROPIC_API_KEY`.
+- `AI_MODE=real` turns on the real analysis; without it the results are
+  placeholders. It uses Gemini quota for every clip. "Edit with AI" and
+  single-quest cuts also need `ANTHROPIC_API_KEY`.
+- `GEMINI_MODEL` and `GEMINI_FALLBACK_MODEL` change the analysis models.
 - `WORKER=off` on every machine except the one that processes clips.
 - For the phone, set `EXPO_PUBLIC_API_URL` to the computer's LAN address, not
   `localhost`.
@@ -92,7 +109,7 @@ TypeScript monorepo (pnpm) with shared Zod contracts.
 | `apps/renderer` | Remotion template and local render |
 | `apps/mobile` | Expo attendee app |
 | `apps/web` | React, Vite and Tailwind organiser app |
-| `packages/ai` | quality checks, analysis, ranking, timeline |
+| `packages/ai` | quality checks, analysis, ranking, editor |
 | `packages/contracts` | Zod schemas shared by everything |
 | `fixtures/` | test clips and expected results |
 
