@@ -125,12 +125,14 @@ export function createGeminiPort(options: GeminiOptions): GeminiPort {
           media = { file_data: { mime_type: mimeType, file_uri: file.uri } };
         }
 
+        if (opts.fps) media = { ...media, videoMetadata: { fps: opts.fps } };
         const { $schema: _, ...schema } = z.toJSONSchema(opts.schema ?? GeminiResponse);
         const res = await call(`${API}/v1beta/models/${model}:generateContent`, {
           method: "POST",
           signal,
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
+            ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
             contents: [{ role: "user", parts: [media, { text: prompt }] }],
             generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema },
           }),

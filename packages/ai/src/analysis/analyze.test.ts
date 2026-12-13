@@ -20,7 +20,8 @@ const quest: Quest = {
 const good: Quality = { blackRatio: 0, blurScore: 5, loudnessLufs: -20, durationSec: 12, ok: true };
 const answer = JSON.stringify({
   safety: { rejected: false, brandSafe: true },
-  criteria: [{ id: "c1", passed: true, confidence: 0.9, evidenceSec: 2, reason: "seen" }],
+  topic: { seen: "stage", level: 3 },
+  criteria: [{ id: "c1", parts: [{ part: "main stage", evidence: "stage", atSec: 2, seen: true }], confidence: 0.9 }],
   roles: { hook: 0.8, content: 0.5, cta: 0.1 },
   bestSegment: { startSec: 1, endSec: 6 },
   summary: "Stage shot",

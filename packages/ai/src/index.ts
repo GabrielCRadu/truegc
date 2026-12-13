@@ -65,6 +65,7 @@ export async function analyzeClip(
     return real(filePath, quest, submissionId, opts);
   }
 
+  console.warn("AI_MODE is not real: returning a RANDOM placeholder analysis");
   // Stable pseudo-random value per file so scores differ between clips.
   const h = createHash("sha1").update(filePath).digest();
   const r = (i: number) => (h[i] ?? 0) / 255;

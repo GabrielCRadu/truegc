@@ -10,12 +10,12 @@ export type RunResult = { code: number; stdout: string; stderr: string };
 export function run(
   cmd: string,
   args: string[],
-  opts: { timeoutMs?: number; signal?: AbortSignal } = {},
+  opts: { timeoutMs?: number; signal?: AbortSignal; cwd?: string } = {},
 ): Promise<RunResult> {
   const timeoutMs = opts.timeoutMs ?? 30_000;
   return new Promise((resolve, reject) => {
     if (opts.signal?.aborted) return reject(new Error(`${cmd} aborted`));
-    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], cwd: opts.cwd });
     let stdout = "";
     let stderr = "";
     let timedOut = false;

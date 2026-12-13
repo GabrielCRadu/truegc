@@ -3,8 +3,11 @@ import { createReadStream } from "node:fs";
 import type { Analysis, Quality, Quest } from "@truegc/contracts";
 import type { z } from "zod";
 import { checkQuality as ffmpegQuality } from "../quality/check";
+import { SILENT_LUFS } from "../quality/loudness";
+import type { Transcript } from "../speech/match";
+import { TRANSCRIBE_PROMPT, TranscriptResponse, parseTranscript } from "../speech/transcribe";
 import type { AnswerCache } from "./cache";
-import type { GeminiPort } from "./gemini-port";
+import type { GeminiPort, GenerateOptions } from "./gemini-port";
 import {
   CriteriaResponse,
   SafetyResponse,
@@ -13,7 +16,10 @@ import {
   toAnalysis,
   type GeminiOutput,
 } from "./parse";
-import { buildCriteriaPrompt, buildSafetyPrompt } from "./prompt";
+import { JUDGE_SYSTEM, buildCriteriaPrompt, buildSafetyPrompt } from "./prompt";
+
+/** Frames per second for the judge: one a second misses too much of a 5 s clip. */
+const JUDGE_FPS = 3;
 
 export interface AnalyzerDeps {
   gemini: GeminiPort;
@@ -21,8 +27,8 @@ export interface AnalyzerDeps {
   checkQuality?: (filePath: string, opts?: { signal?: AbortSignal }) => Promise<Quality>;
 }
 
-async function cacheKey(filePath: string, model: string, prompt: string): Promise<string> {
-  const hash = createHash("sha256").update(`${model}\0${prompt}\0`);
+async function cacheKey(filePath: string, model: string, prompt: string, extra: string): Promise<string> {
+  const hash = createHash("sha256").update(`${model}\0${prompt}\0${extra}\0`);
   for await (const chunk of createReadStream(filePath)) hash.update(chunk as Buffer);
   return hash.digest("hex");
 }
@@ -57,6 +63,7 @@ function gateRejected(submissionId: string, quest: Quest, quality: Quality): Ana
 
 /** A clip the Safety agent rejected is never checked against the criteria. */
 const REJECTED: Omit<GeminiOutput, "safety"> = {
+  topic: { level: 0 },
   criteria: [],
   roles: { hook: 0, content: 0, cta: 0 },
   bestSegment: { startSec: 0, endSec: 0 },
@@ -77,18 +84,19 @@ export function createAnalyzer(deps: AnalyzerDeps) {
     schema: z.ZodType,
     parse: (text: string) => T,
     signal?: AbortSignal,
+    extra: Pick<GenerateOptions, "system" | "fps"> = {},
   ): Promise<T> {
-    const key = await cacheKey(filePath, gemini.model, prompt);
+    const key = await cacheKey(filePath, gemini.model, prompt, JSON.stringify(extra));
     const cached = await cache.get(key);
     const hit = cached === undefined ? undefined : tryParse(parse, cached);
     if (hit) return hit;
 
     signal?.throwIfAborted();
-    let text = await gemini.generate(filePath, prompt, { signal, schema });
+    let text = await gemini.generate(filePath, prompt, { signal, schema, ...extra });
     let output = tryParse(parse, text);
     if (!output) {
       signal?.throwIfAborted();
-      text = await gemini.generate(filePath, prompt, { signal, schema });
+      text = await gemini.generate(filePath, prompt, { signal, schema, ...extra });
       output = parse(text);
     }
     // A cache that cannot be written must not fail a scored clip.
@@ -107,11 +115,22 @@ export function createAnalyzer(deps: AnalyzerDeps) {
 
     const { safety } = await ask(filePath, buildSafetyPrompt(quest), SafetyResponse, parseSafetyJson, opts.signal);
     let output: GeminiOutput = { ...REJECTED, safety };
+    let transcript: Transcript | undefined;
     if (!safety.rejected) {
-      const checked = await ask(filePath, buildCriteriaPrompt(quest), CriteriaResponse, parseCriteriaJson, opts.signal);
+      // Only quests that ask for words pay for a transcript; silence needs no call.
+      if (quest.criteria.some((c) => c.type === "phrase")) {
+        transcript =
+          quality.loudnessLufs <= SILENT_LUFS
+            ? { segments: [] }
+            : await ask(filePath, TRANSCRIBE_PROMPT, TranscriptResponse, parseTranscript, opts.signal);
+      }
+      const checked = await ask(filePath, buildCriteriaPrompt(quest), CriteriaResponse, parseCriteriaJson, opts.signal, {
+        system: JUDGE_SYSTEM,
+        fps: JUDGE_FPS,
+      });
       output = { ...checked, safety: checked.safety?.rejected ? checked.safety : safety };
     }
 
-    return toAnalysis({ submissionId, quest, quality, output });
+    return toAnalysis({ submissionId, quest, quality, output, transcript });
   };
 }

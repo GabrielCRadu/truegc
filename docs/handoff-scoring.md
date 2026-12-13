@@ -1,31 +1,17 @@
-# Clip scores: what was wrong and what is left (Dev A -> Dev B)
+# Stricter clip judging (done by Dev A in packages/ai, for Dev B)
 
-## Cause 1: stub analyzer on a live database (fixed on Dev A's machine)
+Implemented from docs/superpowers/plans/2026-12-13-stricter-clip-judging.md.
 
-Without `AI_MODE=real`, `analyzeClip` in packages/ai returns a random score
-(40..100) and random criteria without opening the video. Dev A's API ran like
-that, so phone uploads got made-up scores (example: clip 484f6ea9).
-
-- Every API with WORKER on and the shared Supabase needs `AI_MODE=real`,
-  otherwise set `WORKER=off` there.
-- Suggestion: print a loud warning on start when the stub is active.
-
-## Cause 2: score keeps points when the quest is not done (packages/ai)
-
-`score.ts`: criteria 60 + quality 20 + hook 20. A clip with faces that meets no
-criterion still gets about 36.
-
-Please: cap the score at 20 when no criterion passes (quests with criteria).
-
-## Cause 3: lenient matching on bundled criteria (packages/ai)
-
-Quest "Acesta e Hackstage" has one criterion with three conditions (entrance,
-people around, sponsor banners). Clip fff1f8fb passed with confidence 1 while
-the model's own reason says it shows the venue interior (score 96).
-
-Please add to the criteria rules in `prompt.ts`: a criterion passes only if
-every part of its description is visible or audible; a place (for example an
-entrance) must be recognisable in frame, being somewhere in the venue is not
-enough.
-
-Note: the prompt is part of the cache key, so changing it re-asks Gemini.
+- Quality gate rejects shaky clips (new `quality/shake.ts`, needs ffmpeg with
+  libvidstab) and blur above 14 (was 20).
+- Quests with a `phrase` criterion get a blind transcription call; code matches
+  the phrase (`speech/match.ts`). The judge's answer is ignored for those.
+- The judge has a system instruction, 3 fps video, observes first and judges
+  each part of a criterion alone. `passed` is decided in `parse.ts`.
+- Score: a missed criterion <= 20, off topic 15, passing 50..100.
+  `MIN_CUT_SCORE = 50`: ranking and cuts take nothing below it.
+- Contracts (additive): `Quality.shakeScore`, `Analysis.topic`,
+  `Analysis.transcript`, `MIN_CUT_SCORE`.
+- Every API with the worker on needs `AI_MODE=real` or `WORKER=off`, and the
+  latest code.
+- Clips scored before this keep their old score until they are processed again.

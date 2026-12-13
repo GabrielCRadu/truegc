@@ -72,6 +72,7 @@ export const Quality = z.object({
   blurScore: z.number(),
   loudnessLufs: z.number(),
   durationSec: z.number(),
+  shakeScore: z.number().optional(), // camera jitter, 0 = still
   ok: z.boolean(),
   reason: z.string().optional(),
 });
@@ -115,7 +116,12 @@ export const Analysis = z.object({
   bestSegment: Segment,
   summary: z.string(),
   score: z.number(), // 0..100
+  topic: z.number().optional(), // 0..3, how much the clip is about the quest
+  transcript: z.string().optional(), // what was said, when the quest asks for words
 });
+
+/** Clips scored below this never go into a cut. Passing clips score at least this. */
+export const MIN_CUT_SCORE = 50;
 export type Analysis = z.infer<typeof Analysis>;
 
 // ---------- Submissions ----------

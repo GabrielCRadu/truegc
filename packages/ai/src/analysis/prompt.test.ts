@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Quest } from "@truegc/contracts";
-import { SAFETY_POLICY, buildCriteriaPrompt, buildSafetyPrompt } from "./prompt";
+import { JUDGE_SYSTEM, SAFETY_POLICY, buildCriteriaPrompt, buildSafetyPrompt } from "./prompt";
 
 const quest: Quest = {
   id: "q1",
@@ -39,8 +39,8 @@ describe("agent prompts", () => {
   });
 
   it("asks for every output field and states the evidence rules", () => {
-    for (const field of ["criteria", "roles", "bestSegment", "summary", "evidenceSec", "confidence", "reason", "hook", "content", "cta"]) {
-      assert.ok(criteria.includes(field), field);
+    for (const field of ["observations", "topic", "criteria", "roles", "bestSegment", "summary", "seen", "confidence", "hook", "content", "cta"]) {
+      assert.ok((JUDGE_SYSTEM + criteria).includes(field), field);
     }
     assert.match(criteria, /seconds from the start/i);
     assert.match(safety, /with the field: safety/);

@@ -2,6 +2,7 @@ import type { Quality } from "@truegc/contracts";
 import { measureVideo } from "./video";
 import { FLOOR_LUFS, measureLoudness } from "./loudness";
 import { probe } from "./probe";
+import { measureShake } from "./shake";
 
 /**
  * Lenient on purpose: only obvious garbage is rejected. Festival night shots
@@ -13,7 +14,8 @@ export const QUALITY_THRESHOLDS = {
   minDurationSec: 2,
   maxDurationSec: 60,
   maxBlackRatio: 0.85,
-  maxBlurScore: 20,
+  maxBlurScore: 14,
+  maxShakeScore: 10,
 } as const;
 
 /** Quality gate for one clip. Throws if the file is not readable media or on abort. */
@@ -37,9 +39,10 @@ export async function checkQuality(filePath: string, opts: { signal?: AbortSigna
   const signal = opts.signal ? AbortSignal.any([opts.signal, own.signal]) : own.signal;
   const run = { signal, timeoutMs: 60_000 + info.durationSec * 3_000 };
 
-  const [video, loudness] = await Promise.all([
+  const [video, loudness, shakeScore] = await Promise.all([
     measureVideo(filePath, info.durationSec, run),
     measureLoudness(filePath, info.hasAudio, run),
+    measureShake(filePath, run),
   ]).catch((err: unknown) => {
     own.abort();
     throw err;
@@ -57,6 +60,10 @@ export async function checkQuality(filePath: string, opts: { signal?: AbortSigna
     problems.push(`too blurry (score ${blurScore.toFixed(0)})`);
   }
 
+  if (shakeScore > QUALITY_THRESHOLDS.maxShakeScore) {
+    problems.push(`too shaky (score ${shakeScore.toFixed(0)})`);
+  }
+
   const ok = problems.length === 0;
   // Silence never rejects; it is only noted so the UI and the AI step can use it.
   if (ok && loudness.silent) problems.push("no sound (flag only)");
@@ -64,6 +71,7 @@ export async function checkQuality(filePath: string, opts: { signal?: AbortSigna
   return {
     blackRatio,
     blurScore,
+    shakeScore,
     loudnessLufs: loudness.loudnessLufs,
     durationSec: info.durationSec,
     ok,

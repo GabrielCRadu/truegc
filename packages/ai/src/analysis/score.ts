@@ -1,32 +1,30 @@
-import type { CriterionResult, Quality, Roles } from "@truegc/contracts";
-import { QUALITY_THRESHOLDS } from "../quality/check";
+import { MIN_CUT_SCORE, type CriterionResult, type Quality, type Roles } from "@truegc/contracts";
 import { SILENT_LUFS } from "../quality/loudness";
 
-const W_CRITERIA = 60;
-const W_QUALITY = 20;
-const W_HOOK = 20;
-/** Blur below this costs nothing; between this and the reject threshold it costs up to MAX_BLUR_PENALTY. */
-const BLUR_FREE_BELOW = 10;
-const MAX_BLUR_PENALTY = 10;
-const SILENT_PENALTY = 5;
+const MAX_FAILED = 20;
+const OFF_TOPIC = 15;
+const W_STEADY = 20;
+const W_SHARP = 10;
+const W_SOUND = 5;
+const W_HOOK = 15;
+
+const unit = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
- * Clip score 0..100 (integer): criteria passed 60, technical quality 20,
- * hook strength 20. A clip that failed the quality gate scores 0.
- * With no criteria on the quest the criteria part is a neutral half.
+ * Clip score 0..100. A clip that misses any criterion stays at 20 or less and
+ * an off-topic one at 15, whatever its hook. A passing clip starts at
+ * MIN_CUT_SCORE and earns the rest with a steady, sharp, audible, strong shot.
  */
-export function computeScore(input: { criteria: CriterionResult[]; quality: Quality; roles: Roles }): number {
-  const { criteria, quality, roles } = input;
+export function computeScore(input: { criteria: CriterionResult[]; quality: Quality; roles: Roles; topic: number }): number {
+  const { criteria, quality, roles, topic } = input;
   if (!quality.ok) return 0;
 
-  const share = criteria.length === 0 ? 0.5 : criteria.filter((c) => c.passed).length / criteria.length;
+  const passed = criteria.filter((c) => c.passed).length;
+  if (passed < criteria.length) return Math.round((MAX_FAILED * passed) / criteria.length);
+  if (topic <= 1) return OFF_TOPIC;
 
-  const blurRange = QUALITY_THRESHOLDS.maxBlurScore - BLUR_FREE_BELOW;
-  const blurPenalty = Math.min(1, Math.max(0, (quality.blurScore - BLUR_FREE_BELOW) / blurRange)) * MAX_BLUR_PENALTY;
-  const silentPenalty = quality.loudnessLufs <= SILENT_LUFS ? SILENT_PENALTY : 0;
-  const qualityPoints = Math.max(0, W_QUALITY - blurPenalty - silentPenalty);
-
-  const hook = Math.min(1, Math.max(0, roles.hook));
-  const total = share * W_CRITERIA + qualityPoints + hook * W_HOOK;
-  return Math.min(100, Math.max(0, Math.round(total)));
+  const steady = W_STEADY * (1 - unit(((quality.shakeScore ?? 0) - 3) / 7));
+  const sharp = W_SHARP * (1 - unit((quality.blurScore - 9) / 5));
+  const sound = quality.loudnessLufs <= SILENT_LUFS ? 0 : W_SOUND;
+  return Math.min(100, Math.round(MIN_CUT_SCORE + steady + sharp + sound + W_HOOK * unit(roles.hook)));
 }

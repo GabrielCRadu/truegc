@@ -17,11 +17,13 @@ const quest: Quest = {
 };
 const quality: Quality = { blackRatio: 0, blurScore: 5, loudnessLufs: -20, durationSec: 12, ok: true };
 
+const seen = (atSec: number | null) => [{ part: "stage", evidence: "stage", atSec, seen: true }];
 const output = {
   safety: { rejected: false, brandSafe: true },
+  topic: { seen: "stage", level: 3 },
   criteria: [
-    { id: "c1", passed: true, confidence: 0.9, evidenceSec: 3.5, reason: "Heard at 3s" },
-    { id: "c2", passed: false, confidence: 0.6, evidenceSec: null, reason: "Not visible" },
+    { id: "c1", parts: seen(3.5), confidence: 0.9 },
+    { id: "c2", parts: [{ part: "stage", evidence: "none", atSec: null, seen: false }], confidence: 0.8 },
   ],
   roles: { hook: 0.8, content: 0.5, cta: 0.1 },
   bestSegment: { startSec: 2, endSec: 8 },
@@ -52,11 +54,11 @@ describe("toAnalysis", () => {
     assert.ok(a.score > 0 && a.score <= 100);
   });
 
-  it("downgrades a passed criterion that has no evidence", () => {
-    const a = make({ ...output, criteria: [{ ...output.criteria[0], evidenceSec: null }, output.criteria[1]] });
+  it("downgrades a part that has no moment in the clip", () => {
+    const a = make({ ...output, criteria: [{ ...output.criteria[0], parts: seen(null) }, output.criteria[1]] });
     const c1 = a.criteria.find((c) => c.id === "c1")!;
     assert.equal(c1.passed, false);
-    assert.match(c1.reason, /no evidence/i);
+    assert.match(c1.reason, /not seen/i);
   });
 
   it("drops unknown criterion ids and adds missing ones as not assessed", () => {
@@ -70,7 +72,7 @@ describe("toAnalysis", () => {
   it("clamps confidence and roles to 0..1 and evidence into the clip", () => {
     const a = make({
       ...output,
-      criteria: [{ ...output.criteria[0], confidence: 4, evidenceSec: 99 }, output.criteria[1]],
+      criteria: [{ ...output.criteria[0], confidence: 4, parts: seen(99) }, output.criteria[1]],
       roles: { hook: 2, content: -1, cta: 0.2 },
     });
     assert.equal(a.criteria[0]!.confidence, 1);
@@ -96,16 +98,16 @@ describe("toAnalysis", () => {
 });
 
 describe("parseGeminiJson leniency", () => {
-  it("accepts null reasons and numbers sent as strings, keeping null evidence null", () => {
+  it("accepts null reasons and numbers sent as strings, keeping a null moment null", () => {
     const out = parseGeminiJson(
       JSON.stringify({
         ...output,
         safety: { rejected: false, brandSafe: true, reason: null },
-        criteria: [{ id: "c1", passed: false, confidence: "0.9", evidenceSec: null, reason: null }],
+        criteria: [{ id: "c1", parts: [{ part: "p", evidence: null, atSec: null, seen: false }], confidence: "0.9" }],
       }),
     );
     assert.equal(out.criteria[0]!.confidence, 0.9);
-    assert.equal(out.criteria[0]!.evidenceSec, null);
+    assert.equal(out.criteria[0]!.parts[0]!.atSec, null);
     assert.equal(out.safety.reason, "");
   });
 });

@@ -1,11 +1,17 @@
-import { CriterionResult, Roles, Safety, Segment, type Analysis, type Quality, type Quest } from "@truegc/contracts";
+import { Roles, Safety, Segment, type Analysis, type Quality, type Quest } from "@truegc/contracts";
 import { z } from "zod";
 import { computeScore } from "./score";
+import { expectedPhrase, findPhrase, type Transcript } from "../speech/match";
 
-/** The shape we ask Gemini for (sent as the response schema). */
+/** A criterion is split into the things it names; each one is judged alone. */
+const Part = z.object({ part: z.string(), evidence: z.string(), atSec: z.number().nullable(), seen: z.boolean() });
+
+/** The shape we ask Gemini for (sent as the response schema). Order matters: look first, judge later. */
 export const GeminiResponse = z.object({
   safety: Safety,
-  criteria: z.array(CriterionResult),
+  observations: z.array(z.object({ atSec: z.number(), what: z.string() })),
+  topic: z.object({ seen: z.string(), level: z.number() }),
+  criteria: z.array(z.object({ id: z.string(), parts: z.array(Part), confidence: z.number() })),
   roles: Roles,
   bestSegment: Segment,
   summary: z.string(),
@@ -19,13 +25,15 @@ const text = z.string().nullish().transform((v) => v ?? "");
 /** What the model returned, normalised. The model never sees quality or submission ids. */
 export const GeminiOutput = z.object({
   safety: z.object({ rejected: z.boolean(), brandSafe: z.boolean(), reason: text }),
+  // Missing means not seen: a lazy answer can only lower a score.
+  topic: z.object({ level: num }).default({ level: 0 }),
   criteria: z.array(
     z.object({
       id: z.string(),
-      passed: z.boolean(),
+      parts: z
+        .array(z.object({ part: text, evidence: text, atSec: num.nullish().transform((v) => v ?? null), seen: z.boolean() }))
+        .default([]),
       confidence: num.nullish().transform((v) => v ?? 0),
-      evidenceSec: num.nullish().transform((v) => v ?? null),
-      reason: text,
     }),
   ),
   roles: z.object({ hook: num, content: num, cta: num }),
@@ -78,28 +86,47 @@ function fitSegment(seg: { startSec: number; endSec: number }, durationSec: numb
   return { startSec: start, endSec: end };
 }
 
+/** Below this the model is guessing, and a guess does not pass. */
+const MIN_CONFIDENCE = 0.6;
+
 /**
- * Turn the model output into a contract-valid Analysis: repairs small model
- * mistakes instead of failing the clip (clamping, evidence rule, criteria
- * matched to the quest by id, segment fitted inside the clip).
+ * Turn the model output into a contract-valid Analysis. The model only reports
+ * what it saw; passing is decided here: every part seen at a named second, and
+ * for spoken words the transcript alone counts.
  */
-export function toAnalysis(input: { submissionId: string; quest: Quest; quality: Quality; output: GeminiOutput }): Analysis {
-  const { submissionId, quest, quality, output } = input;
+export function toAnalysis(input: {
+  submissionId: string;
+  quest: Quest;
+  quality: Quality;
+  output: GeminiOutput;
+  transcript?: Transcript;
+}): Analysis {
+  const { submissionId, quest, quality, output, transcript } = input;
   const duration = quality.durationSec;
+  const heard = transcript?.segments.map((s) => s.text.trim()).join(" ").trim() ?? "";
 
   const criteria = quest.criteria.map((qc) => {
-    const r = output.criteria.find((c) => c.id === qc.id);
-    if (!r) return { id: qc.id, passed: false, confidence: 0, evidenceSec: null, reason: "not assessed by the model" };
-    const confidence = unit(r.confidence);
-    if (r.passed && (r.evidenceSec === null || !Number.isFinite(r.evidenceSec))) {
-      return { id: qc.id, passed: false, confidence, evidenceSec: null, reason: `no evidence given (${r.reason})` };
+    const phrase = qc.type === "phrase" ? expectedPhrase(quest, qc) : null;
+    if (phrase && transcript) {
+      const hit = findPhrase(transcript, phrase);
+      const reason = heard ? `said: "${heard}"` : "the words could not be heard";
+      return { id: qc.id, passed: hit !== null, confidence: 1, evidenceSec: hit ? clamp(hit.startSec, 0, duration) : null, reason };
     }
+    const r = output.criteria.find((c) => c.id === qc.id);
+    if (!r || r.parts.length === 0) {
+      return { id: qc.id, passed: false, confidence: 0, evidenceSec: null, reason: "not assessed by the model" };
+    }
+    const confidence = unit(r.confidence);
+    const missing = r.parts.filter((x) => !x.seen || x.atSec === null);
+    const passed = missing.length === 0 && confidence >= MIN_CONFIDENCE;
     return {
       id: qc.id,
-      passed: r.passed,
+      passed,
       confidence,
-      evidenceSec: r.passed ? clamp(r.evidenceSec as number, 0, duration) : null,
-      reason: r.reason,
+      evidenceSec: passed ? clamp(r.parts[0]!.atSec as number, 0, duration) : null,
+      reason: missing.length
+        ? `not seen: ${missing.map((x) => x.part).join(", ")}`
+        : `${passed ? "seen" : "not sure"}: ${r.parts.map((x) => x.evidence).join("; ")}`,
     };
   });
 
@@ -110,7 +137,12 @@ export function toAnalysis(input: { submissionId: string; quest: Quest; quality:
     ...(output.safety.reason ? { reason: output.safety.reason } : {}),
   };
 
-  const score = safety.rejected ? 0 : computeScore({ criteria, quality, roles });
+  // A quest that only asks for words is about the person saying them.
+  const spokenOnly = quest.criteria.length > 0 && quest.criteria.every((c) => c.type === "phrase");
+  const level = clamp(output.topic.level, 0, 3);
+  const topic = spokenOnly && criteria.every((c) => c.passed) ? Math.max(2, level) : level;
+
+  const score = safety.rejected ? 0 : computeScore({ criteria, quality, roles, topic });
 
   return {
     submissionId,
@@ -121,5 +153,7 @@ export function toAnalysis(input: { submissionId: string; quest: Quest; quality:
     bestSegment: fitSegment(output.bestSegment, duration),
     summary: output.summary,
     score,
+    topic,
+    ...(transcript ? { transcript: heard } : {}),
   };
 }

@@ -2,6 +2,7 @@
 // structured quest fields, publish checks and the campaign timeline.
 // No I/O here, so it is easy to test.
 
+import { MIN_CUT_SCORE } from "@truegc/contracts";
 import type {
   Brand,
   BrandAsset,
@@ -95,9 +96,9 @@ export function publishProblem(c: Campaign): string | null {
   return missing.length ? `missing ${missing.join(", ")} quest` : null;
 }
 
-/** Best SCORED, brand-safe clip of a quest (list sorted by score). */
+/** Best eligible clip of a quest (list sorted by score). No eligible clip: none, never a bad one. */
 export function bestClip(subs: Submission[]): Submission | null {
-  return subs.find((s) => s.status === "SCORED" && s.brandSafe !== false && s.analysis) ?? null;
+  return subs.find((s) => s.status === "SCORED" && s.brandSafe !== false && s.analysis && (s.score ?? 0) >= MIN_CUT_SCORE) ?? null;
 }
 
 export interface TimelinePart {

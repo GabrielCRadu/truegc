@@ -90,6 +90,7 @@ const ro = {
       quality: "Clipul nu are calitatea necesară. Filmează din nou.",
       dark: "Clipul e prea întunecat. Filmează la mai multă lumină.",
       blurry: "Clipul e neclar. Șterge lentila și ține telefonul nemișcat.",
+      shaky: "Filmarea tremură prea tare. Ține telefonul cu ambele mâini.",
       short: "Clipul e prea scurt.",
       long: "Clipul e prea lung.",
       safety: "Clipul nu respectă regulile provocării.",
@@ -183,6 +184,7 @@ const en: Strings = {
       quality: "The clip is not good enough. Film it again.",
       dark: "The clip is too dark. Film with more light.",
       blurry: "The clip is blurry. Wipe the lens and hold still.",
+      shaky: "The video is too shaky. Hold the phone with both hands.",
       short: "The clip is too short.",
       long: "The clip is too long.",
       safety: "The clip does not follow the quest rules.",
@@ -212,7 +214,7 @@ export function questPrompt(q: QuestText): string {
 export function rejectText(reason?: string | null): string {
   const r = (reason ?? "").toLowerCase();
   if (r.startsWith("quality")) {
-    const kind = (["dark", "blurry", "short", "long"] as const).find((k) => r.includes(`too ${k}`));
+    const kind = (["dark", "blurry", "shaky", "short", "long"] as const).find((k) => r.includes(`too ${k}`));
     return t.profile.reasons[kind ?? "quality"];
   }
   if (r.startsWith("safety")) return t.profile.reasons.safety;
