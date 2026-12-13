@@ -5,7 +5,7 @@
   --font-display: "Inter Tight", system-ui, sans-serif;
   /* numbers: light and geometric, close to the wordmark */
   --font-num: "Outfit", "Inter Tight", sans-serif;
-  --color-base: #0a0a0a;
+  --color-base: #0b1230;
   --color-navy: #1b264f;
   --color-card: #1b264f;
   --color-ink: #ffffff;
@@ -23,6 +23,7 @@
   body {
     @apply bg-base text-ink font-sans text-sm antialiased;
     min-height: 100vh;
+    background: linear-gradient(180deg, #16215a 0%, #0e1740 45%, #0b1230 100%) fixed;
   }
   h1,
   h2,

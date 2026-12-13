@@ -19,15 +19,13 @@ export function CampaignPage({ id }: { id: string }) {
   const drafts = c.quests.filter((q) => q.status === "DRAFT");
   const slot = (role: QuestRole | null, quest?: Quest) =>
     quest ? (
-      <QuestCard key={quest.id} quest={quest} onEdit={() => setEditing({ quest, role })} />
+      <QuestRow key={quest.id} quest={quest} onEdit={() => setEditing({ quest, role })} />
     ) : (
-      <button
-        key={`new-${role}`}
-        onClick={() => setEditing({ role })}
-        className="border-line text-muted hover:text-ink hover:border-ink grid min-h-40 place-items-center rounded-2xl border border-dashed font-semibold"
-      >
-        + {role ? ROLE_NAME[role] : "Quest"}
-      </button>
+      <li key={`new-${role}`} className="border-line border-t">
+        <button onClick={() => setEditing({ role })} className="text-muted hover:text-ink w-full py-3.5 text-left text-sm font-medium">
+          + Add {role ? ROLE_NAME[role].toLowerCase() : "quest"}
+        </button>
+      </li>
     );
 
   return (
@@ -46,19 +44,22 @@ export function CampaignPage({ id }: { id: string }) {
       </PageHead>
       <ErrorText>{campaign.error}</ErrorText>
 
-      <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {c.type === "single" ? (
-          slot(null, c.quests[0])
-        ) : (
-          <>
-            {slot("hook", c.quests.find((q) => q.role === "hook"))}
-            {c.quests.filter((q) => q.role === "content").map((q) => slot("content", q))}
-            {/* six sidequests at most: hook, four content, cta */}
-            {c.quests.filter((q) => q.role === "content").length < 4 && slot("content")}
-            {slot("cta", c.quests.find((q) => q.role === "cta"))}
-          </>
-        )}
-      </div>
+      <section className="card mb-4">
+        <h2 className="eyebrow mb-3">Sidequests</h2>
+        <ul>
+          {c.type === "single" ? (
+            slot(null, c.quests[0])
+          ) : (
+            <>
+              {slot("hook", c.quests.find((q) => q.role === "hook"))}
+              {c.quests.filter((q) => q.role === "content").map((q) => slot("content", q))}
+              {/* six sidequests at most: hook, four content, cta */}
+              {c.quests.filter((q) => q.role === "content").length < 4 && slot("content")}
+              {slot("cta", c.quests.find((q) => q.role === "cta"))}
+            </>
+          )}
+        </ul>
+      </section>
 
       <FinalVideo campaign={c} onSaved={campaign.refresh} />
 
@@ -88,7 +89,7 @@ export function CampaignPage({ id }: { id: string }) {
   );
 }
 
-function QuestCard({ quest, onEdit }: { quest: Quest; onEdit: () => void }) {
+function QuestRow({ quest, onEdit }: { quest: Quest; onEdit: () => void }) {
   const draft = quest.status === "DRAFT";
   const subs = usePoll(() => api.submissions(quest.id), `subs:${quest.id}`);
   const people = usePoll(api.attendees, "attendees", 60_000);
@@ -98,22 +99,23 @@ function QuestCard({ quest, onEdit }: { quest: Quest; onEdit: () => void }) {
   const checking = count("PROCESSING");
 
   return (
-    <article className="card flex min-h-40 flex-col gap-3">
-      <div>
-        <p className="text-muted text-xs font-semibold">
-          {quest.role ? ROLE_NAME[quest.role] : "Quest"}
-          {draft && " · Draft"}
+    <li className="border-line grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 border-t py-3.5 max-md:grid-cols-[minmax(0,1fr)_auto]">
+      <span className="eyebrow max-md:hidden">{quest.role ? ROLE_NAME[quest.role] : "Quest"}</span>
+      <div className="min-w-0">
+        <p className="truncate text-[17px] font-medium">{quest.title}</p>
+        <p className="text-muted text-[13px] tabular-nums">
+          {draft ? (
+            "Draft"
+          ) : (
+            <>
+              {count("SCORED")} scored · {count("REJECTED")} rejected
+              {checking > 0 && <span className="text-ink animate-pulse"> · {checking} checking</span>}
+            </>
+          )}
         </p>
-        <h3 className="text-xl">{quest.title}</h3>
+        <ErrorText>{error}</ErrorText>
       </div>
-      {!draft && (
-        <p className="text-sm">
-          {count("SCORED")} scored · {count("REJECTED")} rejected
-          {checking > 0 && <span className="text-amber animate-pulse"> · {checking} checking</span>}
-        </p>
-      )}
-      <ErrorText>{error}</ErrorText>
-      <div className="mt-auto flex gap-2">
+      <div className="flex gap-2">
         <button className="btn-ghost" onClick={onEdit}>
           {draft ? "Edit" : "Details"}
         </button>
@@ -133,7 +135,7 @@ function QuestCard({ quest, onEdit }: { quest: Quest; onEdit: () => void }) {
           />
         )}
       </div>
-    </article>
+    </li>
   );
 }
 
@@ -276,7 +278,7 @@ function FinalVideo({ campaign, onSaved }: { campaign: Campaign; onSaved: () => 
 
   return (
     <form onSubmit={save} className="space-y-4">
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <section className="card space-y-4">
           <h2 className="eyebrow">Sound</h2>
           <label className="label">
