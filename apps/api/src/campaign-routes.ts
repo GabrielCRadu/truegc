@@ -329,7 +329,7 @@ export function registerCampaignRoutes(app: Hono, deps: CampaignDeps) {
     const index = Number(c.req.param("index"));
     const timeline = cut.timeline!;
     if (!Number.isInteger(index) || index < 0 || index >= timeline.clips.length) throw notFound("part");
-    const input = await parseBody<{ submissionId: string; startSec?: number; endSec?: number }>(
+    const input = await parseBody<{ submissionId: string; startSec?: number; endSec?: number; caption?: string | null }>(
       c.req.raw,
       SwapPartInput,
     );
@@ -350,11 +350,13 @@ export function registerCampaignRoutes(app: Hono, deps: CampaignDeps) {
     for (const [i, clip] of timeline.clips.entries()) {
       const quest = questById.get(clip.questId ?? sub.questId) ?? questById.get(sub.questId)!;
       if (i === index) {
-        parts.push(await partFor(quest, sub, input.startSec, input.endSec));
+        const kept = clip.submissionId === sub.id ? clip.caption : undefined;
+        const caption = input.caption === undefined ? kept : (input.caption ?? undefined);
+        parts.push({ ...(await partFor(quest, sub, input.startSec, input.endSec)), caption });
       } else {
         const s = await store.getSubmission(clip.submissionId);
         if (!s) continue;
-        parts.push(await partFor(quest, s, clip.startSec, clip.endSec));
+        parts.push({ ...(await partFor(quest, s, clip.startSec, clip.endSec)), caption: clip.caption });
       }
     }
     const next = carryEdit(timeline, await timelineFor(campaign, parts));
@@ -372,7 +374,7 @@ export function registerCampaignRoutes(app: Hono, deps: CampaignDeps) {
     for (const clip of cut.timeline!.clips) {
       const s = await store.getSubmission(clip.submissionId);
       const q = s && questById.get(s.questId);
-      if (s && q) parts.push(await partFor(q, s, clip.startSec, clip.endSec));
+      if (s && q) parts.push({ ...(await partFor(q, s, clip.startSec, clip.endSec)), caption: clip.caption });
     }
     if (parts.length === 0) throw conflict("the timeline has no usable clips");
     const timeline = carryEdit(cut.timeline!, await timelineFor(campaign, parts));

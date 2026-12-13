@@ -284,6 +284,7 @@ export const TimelineClip = z.object({
   role: ClipRole,
   questId: z.string().optional(), // campaign cuts: the part quest this clip fills
   look: ClipLook.optional(),
+  caption: z.string().optional(), // the organiser's title for this clip; empty: no title; missing: from the quest
 });
 export type TimelineClip = z.infer<typeof TimelineClip>;
 
@@ -518,6 +519,8 @@ export const SwapPartInput = z.object({
   submissionId: z.string(),
   startSec: z.number().optional(),
   endSec: z.number().optional(),
+  // Title on screen: a string sets it ("" removes it), null goes back to the quest's, missing keeps it.
+  caption: z.string().max(80).nullable().optional(),
 });
 export type SwapPartBody = z.input<typeof SwapPartInput>;
 

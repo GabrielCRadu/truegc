@@ -145,7 +145,7 @@ function Room({ id, list, load }: { id: string; list: Campaign[]; load: () => Pr
           <Campaigns list={list} current={id} />
           <h2 className="eyebrow mb-1">Picture</h2>
           {toggle("logoOverlay", "Logo overlay")}
-          {toggle("captions", "Captions")}
+          {toggle("captions", "Titles on clips")}
           {toggle("endCard", "End card")}
           <h2 className="eyebrow mt-6 mb-3">Look</h2>
           <StylePicker active={activeStyle} onPick={setStyle} />

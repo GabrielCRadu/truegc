@@ -107,6 +107,7 @@ export interface TimelinePart {
   url: string;
   startSec: number;
   endSec: number;
+  caption?: string;
 }
 
 export interface TimelineInput {
@@ -138,14 +139,15 @@ export function buildCampaignTimeline({ campaign, kit, assets, parts }: Timeline
     endSec: p.endSec,
     role: single ? "content" : (p.quest.role ?? "content"),
     questId: p.quest.id,
+    ...(p.caption !== undefined ? { caption: p.caption } : {}),
   }));
 
-  // One caption per clip: what the part asks to say, else the quest title.
+  // One caption per clip: the organiser's title, else what the part asks to say, else the quest title.
   const captions: Caption[] = [];
   let t = 0;
   for (const p of parts) {
     const len = Math.max(0, p.endSec - p.startSec);
-    const text = clean(p.quest.said) || p.quest.title;
+    const text = p.caption !== undefined ? p.caption.trim() : clean(p.quest.said) || p.quest.title;
     if (len > 0.4 && text) captions.push({ text, startSec: t, endSec: t + len });
     t += len;
   }

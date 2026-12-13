@@ -79,7 +79,7 @@ export function registerEditRoutes(app: Hono, deps: EditDeps) {
       const s = await store.getSubmission(clip.submissionId);
       const q = s && questById.get(s.questId);
       if (!s || !q) continue;
-      parts.push(await deps.partFor(q, s, clip.startSec, clip.endSec));
+      parts.push({ ...(await deps.partFor(q, s, clip.startSec, clip.endSec)), caption: clip.caption });
       subs.push(s);
     }
     if (parts.length === 0) throw new Error("the timeline has no usable clips");

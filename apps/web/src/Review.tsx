@@ -36,12 +36,17 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
   const [picks, setPicks] = useState<Record<string, string>>({});
   // Titles changed since the shown version, by clip: a text, "" for none, null for the quest's own.
   const [titles, setTitles] = useState<Record<string, string | null>>({});
+  // The campaign switch moves at once; the saved value takes over when it arrives.
+  const [titlesOn, setTitlesOn] = useState<boolean>();
   const [shownCut, setShownCut] = useState<string>();
   const [view, setView] = useState<"preview" | "final">();
   const [jump, setJump] = useState<{ part: number }>();
   const [details, setDetails] = useState<{ sub: Submission; quest: Quest }>();
   const [exporting, setExporting] = useState(false);
   const { busy, error, run } = useAction();
+  useEffect(() => {
+    if (titlesOn === c.settings.captions) setTitlesOn(undefined);
+  }, [titlesOn, c.settings.captions]);
 
   // Oldest first, so version numbers never change. Drafts nobody rendered are not versions.
   const versions = cuts.filter((x) => x.videoUrl || x.status === "RENDERING" || x.status === "FAILED").reverse();
@@ -59,7 +64,9 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
   const ready = parts.filter((p) => p.chosen).length;
   const savedTitle = (id: string) => cut?.timeline?.clips.find((x) => x.submissionId === id)?.caption ?? null;
   const titleOf = (id: string) => (id in titles ? titles[id]! : savedTitle(id));
+  const showTitles = titlesOn ?? c.settings.captions;
   const changed =
+    (!!cut?.timeline && (cut.timeline.options?.captions ?? true) !== showTitles) ||
     parts.some((p) => p.chosen && p.inCut && p.chosen !== p.inCut) || Object.entries(titles).some(([id, v]) => v !== savedTitle(id) && parts.some((p) => p.chosen === id));
   const elapsed = useElapsed(rendering);
 
@@ -99,7 +106,21 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
       refresh();
     });
 
-  const settings = c.settings;
+  const settings = { ...c.settings, captions: showTitles };
+
+  function toggleTitles(on: boolean) {
+    setTitlesOn(on);
+    setView("preview");
+    void run(async () => {
+      try {
+        await api.updateCampaign(c.id, { settings: { captions: on } });
+        refresh();
+      } catch (err) {
+        setTitlesOn(undefined);
+        throw err;
+      }
+    });
+  }
   const song = kit?.assets.find((a) => a.id === settings.songAssetId);
   const look: PreviewLook = {
     font: kit?.font ?? "Bricolage Grotesque",
@@ -164,6 +185,7 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
             </div>
           )}
           {cut?.timeline && <Thumbnail cut={cut} onChange={refresh} />}
+          <SwitchRow label="Titles on clips" checked={showTitles} disabled={busy} onChange={toggleTitles} />
           <div className="grid grid-cols-2 gap-2">
             <button className="btn" disabled={busy || cut?.status !== "READY"} onClick={() => cut && void run(async () => (await api.approve(cut.id), refresh()))}>
               Approve
@@ -304,7 +326,7 @@ function Timeline({ timeline: t, campaign, part, onPart }: { timeline: CutTimeli
         )),
       )}
       {track(
-        "Captions",
+        "Titles",
         t.options?.captions === false,
         t.captions.map((c, i) => (
           <span key={i} className="bg-ink absolute inset-y-0 truncate rounded-md px-2 text-xs leading-9 font-medium text-black" style={{ left: `${(c.startSec / total) * 100}%`, ...width(c.endSec - c.startSec) }}>
@@ -336,7 +358,7 @@ function TitleFields({ value, fallback, off, onChange }: ClipTitle) {
     <section>
       <SwitchRow label="Title on this clip" checked={shown} onChange={(on) => onChange(on ? null : "")} />
       {shown && <input className="field mt-2" aria-label="Title text" maxLength={80} value={value ?? ""} placeholder={fallback} onChange={(e) => onChange(e.target.value || null)} />}
-      <p className="text-muted mt-2 text-xs">{off ? "Captions are off for this campaign, so no title is drawn." : "Shows in the preview now and in the video at the next render."}</p>
+      <p className="text-muted mt-2 text-xs">{off ? "Titles are off for this campaign, so none is drawn." : "Shows in the preview now and in the video at the next render."}</p>
     </section>
   );
 }

@@ -366,7 +366,7 @@ function FinalVideo({ campaign, onSaved }: { campaign: Campaign; onSaved: () => 
           </div>
           <div>
             <SwitchRow label="Logo overlay" checked={s.logoOverlay} onChange={(v) => set({ logoOverlay: v })} />
-            <SwitchRow label="Captions" checked={s.captions} onChange={(v) => set({ captions: v })} />
+            <SwitchRow label="Titles on clips" checked={s.captions} onChange={(v) => set({ captions: v })} />
             <SwitchRow label="End card" checked={s.endCard} onChange={(v) => set({ endCard: v })} />
           </div>
         </section>
