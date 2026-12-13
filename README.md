@@ -73,6 +73,26 @@ A Hono API with an in-process job runner processes clips and renders videos
 with Remotion on the same machine: 1080x1920, 30 fps, H.264, with captions,
 transitions, logo, song and end card. Data, files and sign-in are on Supabase.
 
+## Advanced: run it from Claude (MCP)
+
+trueGC also works without opening the web app. An MCP server (`apps/mcp`,
+Streamable HTTP) lets Claude do the organiser's main flow in plain language:
+
+- create and publish a campaign with its quests,
+- see the best clips with their score and the evidence behind it,
+- draft a video, swap a clip, render it and approve it,
+- get the finished video and the export links.
+
+```bash
+pnpm --filter @truegc/mcp start     # MCP on port 8788, needs the API running
+claude mcp add --transport http truegc http://localhost:8788/mcp
+```
+
+Then ask, for example: "What are the best clips in the Hackstage campaign?" or
+"Build the campaign video and use the second clip for the opening". The tools
+are listed in [apps/mcp/README.md](apps/mcp/README.md). The server has no
+authentication: run it only on a network you trust.
+
 ## Running it
 
 You need Node, pnpm 9, ffmpeg (with libvidstab) and a Supabase project (or `STORE=memory` to
@@ -107,6 +127,7 @@ TypeScript monorepo (pnpm) with shared Zod contracts.
 |---|---|
 | `apps/api` | API, job runner, database migrations |
 | `apps/renderer` | Remotion template and local render |
+| `apps/mcp` | MCP server over the API |
 | `apps/mobile` | Expo attendee app |
 | `apps/web` | React, Vite and Tailwind organiser app |
 | `packages/ai` | quality checks, analysis, ranking, editor |
