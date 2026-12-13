@@ -2,21 +2,10 @@ import type { BrandAsset, BrandKit, UpdateBrandKitBody } from "@truegc/contracts
 import { useEffect, useState } from "react";
 import { FONTS, fontUrl, loadFonts } from "./looks";
 import { api, usePoll } from "./api";
-import { ErrorText, FileButton, Loader, useAction } from "./ui";
+import { ErrorText, FileButton, useAction } from "./ui";
 
-export function BrandAssets() {
-  const kit = usePoll(api.brandKit, "brand-kit", 30_000);
-  if (!kit.data && !kit.error) return <Loader />;
-  return (
-    <>
-      <h1 className="title">Brand Assets</h1>
-      <ErrorText>{kit.error}</ErrorText>
-      {kit.data && <Sheet kit={kit.data} onChange={kit.refresh} />}
-    </>
-  );
-}
-
-function Sheet({ kit, onChange }: { kit: BrandKit; onChange: () => void }) {
+/** Logo, colours, font, songs and sounds, one by one. */
+export function Sheet({ kit, onChange }: { kit: BrandKit; onChange: () => void }) {
   const [colors, setColors] = useState({ primaryColor: kit.primaryColor, accentColor: kit.accentColor, palette: kit.palette });
   const { busy, error, run } = useAction();
   useEffect(loadFonts, []);

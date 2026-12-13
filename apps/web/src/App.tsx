@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { api, prefetch } from "./api";
 import { loadAll } from "./data";
-import { BrandAssets } from "./Brand";
+import { Profile } from "./Profile";
 import { CampaignPage } from "./Campaign";
 import { Campaigns, Dashboard } from "./Dashboard";
 import { Review } from "./Review";
 import { Studio } from "./Studio";
-import { Ambient, AmbientContext, Logo, Modal } from "./ui";
+import { Ambient, AmbientContext, Logo } from "./ui";
 
 function useRoute() {
   const [hash, setHash] = useState(location.hash);
@@ -22,12 +22,10 @@ const NAV = [
   { page: "dashboard", label: "Control panel" },
   { page: "campaigns", label: "Campaigns" },
   { page: "studio", label: "Studio" },
-  { page: "brand", label: "Brand Assets" },
 ] as const;
 
 export function App() {
   const [page = "", id, sub] = useRoute();
-  const [account, setAccount] = useState(false);
   const [ambient, setAmbient] = useState<string | null>(null);
   // Warm the main pages so the first switch is already filled.
   useEffect(() => {
@@ -58,10 +56,10 @@ export function App() {
               </a>
             ))}
           </div>
-          <button className="text-muted hover:text-ink flex shrink-0 items-center gap-2.5 text-[15px] font-medium" onClick={() => setAccount(true)} aria-label="Account">
+          <a href="#/profile" aria-current={page === "profile" || page === "brand" ? "page" : undefined} className={`flex shrink-0 items-center gap-2.5 text-[15px] font-medium outline-none ${page === "profile" || page === "brand" ? "text-ink" : "text-muted hover:text-ink"}`}>
             <span className="hidden md:inline">Demo organiser</span>
             <span className="border-line grid h-8 w-8 place-items-center rounded-full border bg-white/8 text-xs font-semibold text-white">D</span>
-          </button>
+          </a>
         </nav>
       </header>
 
@@ -73,25 +71,14 @@ export function App() {
             sub === "review" ? <Review key={id} id={id} /> : <CampaignPage key={id} id={id} />
           ) : page === "studio" ? (
             <Studio id={id} />
-          ) : page === "brand" ? (
-            <BrandAssets />
+          ) : page === "profile" || page === "brand" ? (
+            <Profile />
           ) : (
             <Dashboard />
           )}
         </div>
       </main>
 
-      {account && (
-        <Modal title="Account" onClose={() => setAccount(false)}>
-          <p className="row">
-            <span className="text-muted">Signed in</span>
-            <span>Demo organiser</span>
-          </p>
-          <button className="btn-ghost w-full" disabled>
-            Log out
-          </button>
-        </Modal>
-      )}
     </div>
     </AmbientContext.Provider>
   );

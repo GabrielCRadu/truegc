@@ -5,7 +5,7 @@ import { loadFonts, STYLES, type Style } from "./looks";
 export function StylePicker({ active, onPick }: { active?: string; onPick: (s: Style) => void }) {
   useEffect(loadFonts, []);
   return (
-    <div className="flex w-full min-w-0 gap-2 overflow-x-auto pb-1">
+    <div className="flex w-full min-w-0 flex-wrap gap-x-2 gap-y-3">
       {STYLES.map((s) => (
         <button type="button" key={s.name} aria-pressed={active === s.name} onClick={() => onPick(s)} className="flex shrink-0 flex-col items-center gap-1.5">
           <span className={`grid h-24 w-16 place-items-center rounded-xl border-2 ${active === s.name ? "border-ink" : "border-line"}`} style={{ background: s.primaryColor }}>

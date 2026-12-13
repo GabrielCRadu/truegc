@@ -1,7 +1,6 @@
 import type { Campaign, Cut } from "@truegc/contracts";
 import { useEffect, useState } from "react";
 import { agentsFor, type Agent } from "./Agents";
-import { AiEdit } from "./AiEdit";
 import { api, usePoll } from "./api";
 import { ambientOf, clipsOf, loadCampaign, renderVersion, type CampaignData } from "./data";
 import { fontUrl, loadFonts, STYLES, type Style } from "./looks";
@@ -20,23 +19,22 @@ export function Studio({ id }: { id?: string }) {
   return (
     <>
       <h1 className="sr-only">Studio</h1>
-      <Stories list={list} current={current?.id} />
       <ErrorText>{campaigns.error}</ErrorText>
-      {current && <Room key={current.id} id={current.id} load={() => loadCampaign(current)} />}
+      {current && <Room key={current.id} id={current.id} list={list} load={() => loadCampaign(current)} />}
     </>
   );
 }
 
-/** Campaigns as a row of round covers. */
-function Stories({ list, current }: { list: Campaign[]; current?: string }) {
+/** Campaigns as a list, the open one marked. */
+function Campaigns({ list, current }: { list: Campaign[]; current: string }) {
   return (
-    <nav aria-label="Campaigns" className="mb-8 flex gap-4 overflow-x-auto pb-1">
+    <nav aria-label="Campaigns" className="mb-6">
+      <h2 className="eyebrow mb-1">Campaigns</h2>
       {list.map((c) => (
-        <a key={c.id} href={`#/studio/${c.id}`} aria-current={c.id === current ? "true" : undefined} className="flex w-20 shrink-0 flex-col items-center gap-1.5">
-          <span className={`rounded-full border-2 p-0.5 ${c.id === current ? "border-ink" : "border-line"}`}>
-            <Poster campaign={c} className="h-14 w-14 rounded-full" />
-          </span>
-          <span className={`w-full truncate text-center text-xs font-semibold ${c.id === current ? "text-ink" : "text-muted"}`}>{c.name}</span>
+        <a key={c.id} href={`#/studio/${c.id}`} aria-current={c.id === current ? "true" : undefined} className={`row !justify-start ${c.id === current ? "text-ink" : "text-muted hover:text-ink"}`}>
+          <Poster campaign={c} className="h-8 w-8 shrink-0 rounded-md" />
+          <span className="truncate">{c.name}</span>
+          {c.id === current && <span className="bg-ink ml-auto h-1.5 w-1.5 shrink-0 rounded-full" aria-hidden />}
         </a>
       ))}
     </nav>
@@ -56,7 +54,7 @@ function sequenceOf(d: CampaignData, cut?: Cut) {
   });
 }
 
-function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
+function Room({ id, list, load }: { id: string; list: Campaign[]; load: () => Promise<CampaignData> }) {
   const live = usePoll(load, `room:${id}`, 3000);
   const kit = usePoll(api.brandKit, "brand-kit", 10_000);
   const [style, setStyle] = useState<Style>();
@@ -123,10 +121,13 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
     <div className="space-y-10">
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_390px_minmax(0,1fr)]">
         <aside className="order-2 lg:order-1">
+          <Campaigns list={list} current={id} />
           <h2 className="eyebrow mb-1">Picture</h2>
           {toggle("logoOverlay", "Logo overlay")}
           {toggle("captions", "Captions")}
           {toggle("endCard", "End card")}
+          <h2 className="eyebrow mt-6 mb-3">Look</h2>
+          <StylePicker active={activeStyle} onPick={setStyle} />
         </aside>
 
         <div className="order-1 mx-auto w-full max-w-[390px] space-y-4 lg:order-2">
@@ -176,6 +177,32 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
           <h2 className="eyebrow mb-1">Sound</h2>
           {toggle("music", "Music")}
           {toggle("clipAudio", "Clip audio")}
+          <h2 className="eyebrow mt-6 mb-1">Sidequests</h2>
+          <ul>
+            {c.quests.map((q, i) => {
+              const list = d.subs[i]!.filter((x) => x.status !== "UPLOADED");
+              const checked = list.filter((x) => x.status !== "PROCESSING").length;
+              return (
+                <li key={q.id}>
+                  <a href={`#/campaign/${c.id}/review`} className="row hover:text-muted !font-normal">
+                    <span className="truncate">
+                      <span className="text-muted mr-2 tabular-nums">{i + 1}</span>
+                      {q.title}
+                    </span>
+                    <span className="text-muted text-[13px] tabular-nums">
+                      {checked}/{list.length}
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+          {cut?.timeline && (
+            <>
+              <h2 className="eyebrow mt-6 mb-3">Thumbnail</h2>
+              <Thumbnail cut={cut} onChange={live.refresh} />
+            </>
+          )}
         </aside>
       </div>
 
@@ -197,49 +224,6 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
         </div>
       </section>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <section className="card">
-          <h2 className="eyebrow mb-1">Sidequests</h2>
-          <ul>
-            {c.quests.map((q, i) => {
-              const list = d.subs[i]!.filter((x) => x.status !== "UPLOADED");
-              const checked = list.filter((x) => x.status !== "PROCESSING").length;
-              return (
-                <li key={q.id}>
-                  <a href={`#/campaign/${c.id}/review`} className="row hover:text-muted !font-normal">
-                    <span className="truncate">
-                      <span className="text-muted mr-2 tabular-nums">{i + 1}</span>
-                      {q.title}
-                    </span>
-                    <span className="text-muted text-[13px] tabular-nums">
-                      {checked}/{list.length} checked
-                    </span>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        {sequence.length > 0 && (
-          <section className="card">
-            <h2 className="eyebrow mb-3">Edit with AI</h2>
-            <AiEdit campaign={c} cut={cut} onNewCut={(id) => (setVersionId(id), setStyle(undefined), live.refresh())} />
-          </section>
-        )}
-
-        <section className="card min-w-0">
-          <h2 className="eyebrow mb-3">Look</h2>
-          <StylePicker active={activeStyle} onPick={setStyle} />
-        </section>
-
-        {cut?.timeline && (
-          <section className="card">
-            <h2 className="eyebrow mb-3">Thumbnail</h2>
-            <Thumbnail cut={cut} onChange={live.refresh} />
-          </section>
-        )}
-      </div>
     </div>
   );
 }

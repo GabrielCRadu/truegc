@@ -1,6 +1,5 @@
 import type { BrandKit, Campaign, Cut, Quest, Submission, Timeline as CutTimeline, TimelineClip } from "@truegc/contracts";
 import { useEffect, useRef, useState } from "react";
-import { AiEdit } from "./AiEdit";
 import { api, usePoll } from "./api";
 import { ROLE_NAME } from "./Campaign";
 import { ambientOf, loadCampaign, renderVersion, type CampaignData } from "./data";
@@ -159,16 +158,15 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
             </div>
           )}
           {cut?.timeline && <Thumbnail cut={cut} onChange={refresh} />}
-          <AiEdit campaign={c} cut={cut} onNewCut={(id) => (setShownCut(id), setView(undefined), setPicks({}), refresh())} />
-          <button className="btn-ghost w-full" disabled={busy || rendering || ready === 0} onClick={render}>
-            {changed ? "Render with these clips" : "Render new version"}
-          </button>
-          <div className="flex gap-2">
-            <button className="btn-ghost flex-1" disabled={busy || cut?.status !== "READY"} onClick={() => cut && void run(async () => (await api.approve(cut.id), refresh()))}>
+          <div className="grid grid-cols-2 gap-2">
+            <button className="btn" disabled={busy || cut?.status !== "READY"} onClick={() => cut && void run(async () => (await api.approve(cut.id), refresh()))}>
               Approve
             </button>
-            <button className="btn-ghost flex-1" disabled={!cut?.timeline || rendering} onClick={() => setExporting(true)}>
+            <button className="btn-ghost" disabled={!cut?.timeline || rendering} onClick={() => setExporting(true)}>
               Export
+            </button>
+            <button className="btn-ghost col-span-2" disabled={busy || rendering || ready === 0} onClick={render}>
+              {changed ? "Render with these clips" : "Render new version"}
             </button>
           </div>
         </aside>
@@ -253,37 +251,29 @@ function Variants({ n, quest, list, chosen, onChoose, onDetails }: { n: number; 
 
 function Timeline({ timeline: t, campaign, part, onPart }: { timeline: CutTimeline; campaign: Campaign; part: number; onPart: (i: number) => void }) {
   const total = t.clips.reduce((sum, c) => sum + seconds(c), 0);
-  const track = (label: string, children: React.ReactNode) => (
-    <div className="grid grid-cols-[90px_1fr] items-center gap-3">
-      <span className="text-muted text-xs font-semibold">{label}</span>
-      <div className="relative flex h-10 gap-0.5">{children}</div>
+  const track = (label: string, off: boolean, children: React.ReactNode) => (
+    <div className="grid grid-cols-[96px_1fr] items-center gap-3">
+      <span className="eyebrow flex items-center gap-2">
+        {label}
+        {off && <span className="text-muted/70 normal-case tracking-normal">off</span>}
+      </span>
+      <div className={`relative flex h-9 gap-0.5 ${off ? "opacity-35" : ""}`}>{children}</div>
     </div>
   );
   const width = (sec: number) => ({ width: `${(sec / total) * 100}%` });
   const role = (c: TimelineClip) => campaign.quests.find((q) => q.id === c.questId)?.role ?? c.role;
 
   return (
-    <section className="card mt-4 space-y-2">
-      {track(
-        "Captions",
-        t.captions.map((c, i) => (
-          <span
-            key={i}
-            className={`bg-cream absolute inset-y-1 truncate rounded px-2 text-xs leading-8 text-black ${t.options?.captions === false ? "opacity-30" : ""}`}
-            style={{ left: `${(c.startSec / total) * 100}%`, ...width(c.endSec - c.startSec) }}
-          >
-            {c.text}
-          </span>
-        )),
-      )}
+    <section className="card mt-4 space-y-3">
       {track(
         "Video",
+        false,
         t.clips.map((c, i) => (
           <button
             key={i}
             onClick={() => onPart(i)}
             aria-pressed={i === part}
-            className={`bg-blue truncate rounded px-2 text-left text-xs font-semibold text-white ${i === part ? "ring-ink ring-2 ring-inset" : ""}`}
+            className={`bg-blue truncate rounded-md px-2 text-left text-xs font-semibold text-white ${i === part ? "ring-ink ring-2 ring-inset" : ""}`}
             style={width(seconds(c))}
           >
             {ROLE_NAME[role(c)]} {seconds(c).toFixed(1)}s
@@ -291,10 +281,20 @@ function Timeline({ timeline: t, campaign, part, onPart }: { timeline: CutTimeli
         )),
       )}
       {track(
-        "Clip audio",
-        t.clips.map((c, i) => <span key={i} className={`bg-orange rounded ${t.options?.clipAudio === false ? "opacity-30" : ""}`} style={width(seconds(c))} />),
+        "Captions",
+        t.options?.captions === false,
+        t.captions.map((c, i) => (
+          <span key={i} className="bg-ink absolute inset-y-0 truncate rounded-md px-2 text-xs leading-9 font-medium text-black" style={{ left: `${(c.startSec / total) * 100}%`, ...width(c.endSec - c.startSec) }}>
+            {c.text}
+          </span>
+        )),
       )}
-      {track("Music", <span className={`w-full rounded ${t.music ? "bg-amber" : "bg-base"}`} />)}
+      {track(
+        "Clip audio",
+        t.options?.clipAudio === false,
+        t.clips.map((c, i) => <span key={i} className="rounded-md bg-white/30" style={width(seconds(c))} />),
+      )}
+      {track("Music", !t.music, <span className="w-full rounded-md bg-white/55" />)}
     </section>
   );
 }
