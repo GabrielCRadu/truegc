@@ -18,11 +18,14 @@ import { DEFAULT_ORGANISER_ID } from "./ports.ts";
 import type { Pipeline } from "./pipeline.ts";
 import { ApiError, badRequest, conflict, notFound } from "./errors.ts";
 import { registerExportRoutes } from "./export.ts";
+import type { MediaTools } from "./export-media.ts";
 import { registerCampaignRoutes } from "./campaign-routes.ts";
 import { registerAuthRoutes } from "./auth-routes.ts";
 import type { Auth } from "./auth.ts";
 
 export interface AppDeps {
+  /** Video conversion for the Resolve export (tests replace it). */
+  media?: MediaTools;
   store: Store;
   files: Files;
   ai: Ai;
@@ -252,7 +255,7 @@ export function createApp(deps: AppDeps) {
     idParam,
     isUuid,
   });
-  registerExportRoutes(app, { store, files, idParam });
+  registerExportRoutes(app, { store, files, idParam, media: deps.media });
 
   // ---------- Local file storage (only without Supabase) ----------
 

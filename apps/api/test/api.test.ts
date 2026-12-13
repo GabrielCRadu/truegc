@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import * as ai from "@truegc/ai";
@@ -15,9 +15,16 @@ import { createPipeline } from "../src/pipeline.ts";
 import { createMemoryStore } from "../src/store/memory.ts";
 import { createLocalAuth } from "../src/auth.ts";
 import type { Ai, Renderer } from "../src/ports.ts";
+import { buildFcpxml } from "../src/export.ts";
 
 const BASE = "http://test.local";
 const ATTENDEE = "00000000-0000-0000-0000-000000000101";
+
+// The test clips are not real video: copy them instead of running ffmpeg.
+const fakeMedia = {
+  forEditing: async (src: string, dest: string) => (await copyFile(src, dest), 10),
+  duration: async () => 1.5,
+};
 
 interface SetupOpts {
   renderer?: Renderer;
@@ -37,7 +44,7 @@ async function setup(aiOverride: Partial<Ai> = {}, o: SetupOpts = {}) {
   };
   const deps = { store, files, ai: { ...ai, ...aiOverride }, renderer };
   const pipeline = createPipeline(deps, { clipTimeoutMs: 2000, ...o.pipeline });
-  const app = createApp({ ...deps, pipeline, localFiles: files, auth: createLocalAuth() });
+  const app = createApp({ ...deps, pipeline, localFiles: files, auth: createLocalAuth(), media: fakeMedia });
 
   const call = async <T = any>(method: string, path: string, body?: unknown) => {
     const res = await app.request(path.replace(BASE, ""), {
@@ -338,7 +345,12 @@ test("campaign: multi-cut draft -> swap -> render -> approve -> feed + profile",
   assert.equal(Object.keys(raw).filter((n) => n.startsWith("clips/")).length, 3);
   const resolve = await zipOf("resolve.zip");
   const fcp = Object.keys(resolve).find((n) => n.endsWith(".fcpxml"))!;
-  assert.equal(strFromU8(resolve[fcp]!).match(/<asset-clip ref="r\d/g)?.length, 3);
+  const xml = strFromU8(resolve[fcp]!);
+  assert.equal(xml.match(/<asset-clip ref="r\d/g)?.length, 3);
+  // Media sits beside the XML and every reference points at a file in the zip.
+  const sources = [...xml.matchAll(/ src="([^"]+)"/g)].map((m) => m[1]!);
+  assert.equal(sources.length, 3);
+  for (const src of sources) assert.ok(!src.includes("/") && resolve[src], `${src} is at the root of the zip`);
   assert.ok(resolve["captions.srt"]);
   assert.equal((await call("GET", `/cuts/${ready.id}/export/x.zip`)).status, 404);
 
@@ -463,4 +475,11 @@ test("thumbnail: the organiser's upload is stored on the cut and survives a rend
   await call("POST", `/cuts/${draft.id}/render`);
   await pipeline.idle();
   assert.equal((await call<Cut>("GET", `/cuts/${draft.id}`)).body.timeline!.thumbnail?.source, "upload");
+});
+
+test("resolve export: a song shorter than the video is not declared longer than it is", () => {
+  const clip = { file: "01.mp4", name: "01", role: "hook", startSec: 0, endSec: 10, sourceDurationSec: 10 };
+  const xml = buildFcpxml("x", [clip], { file: "music.mp3", volume: 0.5, durationSec: 1.5 });
+  assert.match(xml, /<asset id="rm" name="music" start="0s" duration="45\/30s"/);
+  assert.match(xml, /lane="-1" offset="0s" name="music" start="0s" duration="45\/30s"/);
 });

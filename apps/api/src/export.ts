@@ -1,6 +1,7 @@
 // Cut exports (design decisions 2026-12-12):
 //   GET /cuts/:id/export/raw.zip      the original clips + README with in/out points
-//   GET /cuts/:id/export/resolve.zip  FCPXML 1.10 project + clips (+ music, captions.srt)
+//   GET /cuts/:id/export/resolve.zip  FCPXML 1.10 project + clips converted for
+//                                     editing (+ music, captions.srt), all in one folder
 // for DaVinci Resolve (File > Import > Timeline) or Final Cut Pro.
 // Zips are streamed (stored, not compressed: mp4 does not compress).
 
@@ -13,6 +14,7 @@ import { Zip, ZipPassThrough } from "fflate";
 import type { Caption, Cut, Submission, Timeline } from "@truegc/contracts";
 import type { Files, Store } from "./ports.ts";
 import { conflict, notFound } from "./errors.ts";
+import { ffmpegMedia, type MediaTools } from "./export-media.ts";
 
 export const FPS = 30;
 
@@ -28,6 +30,7 @@ export interface ExportClip {
 export interface ExportMusic {
   file: string;
   volume: number; // 0..1
+  durationSec: number; // length of the song itself
 }
 
 export type ZipEntry = { name: string; data: Uint8Array } | { name: string; path: string };
@@ -49,13 +52,14 @@ export function exportFileName(s: string): string {
   );
 }
 
-/** FCPXML 1.10, vertical 1080x1920 at 30 fps; media paths relative to the zip root. */
+/** FCPXML 1.10, vertical 1080x1920 at 30 fps; media files sit beside the XML. */
 export function buildFcpxml(name: string, clips: ExportClip[], music?: ExportMusic): string {
   const assets: string[] = [];
   const spine: string[] = [];
   let offset = 0;
   const clipFrames = clips.map((c) => Math.max(1, frames(c.endSec) - frames(c.startSec)));
   const total = clipFrames.reduce((a, b) => a + b, 0);
+  const songFrames = music ? Math.max(1, Math.min(total, Math.floor(music.durationSec * FPS))) : 0;
 
   clips.forEach((c, i) => {
     const id = `r${i + 2}`;
@@ -69,7 +73,7 @@ export function buildFcpxml(name: string, clips: ExportClip[], music?: ExportMus
     // Music rides on the first clip as a connected clip under the spine.
     const connected =
       i === 0 && music
-        ? `\n        <asset-clip ref="rm" lane="-1" offset="${t(start)}" name="music" start="0s" duration="${t(total)}" audioRole="music">` +
+        ? `\n        <asset-clip ref="rm" lane="-1" offset="${t(start)}" name="music" start="0s" duration="${t(songFrames)}" audioRole="music">` +
           `<adjust-volume amount="${volumeDb(music.volume)}dB"/></asset-clip>\n      `
         : "";
     spine.push(
@@ -80,7 +84,7 @@ export function buildFcpxml(name: string, clips: ExportClip[], music?: ExportMus
 
   if (music) {
     assets.push(
-      `    <asset id="rm" name="music" start="0s" duration="${t(total)}" hasAudio="1" audioSources="1" audioChannels="2" audioRate="48000">\n` +
+      `    <asset id="rm" name="music" start="0s" duration="${t(songFrames)}" hasAudio="1" audioSources="1" audioChannels="2" audioRate="48000">\n` +
         `      <media-rep kind="original-media" src="${xml(music.file)}"/>\n` +
         `    </asset>`,
     );
@@ -157,9 +161,10 @@ interface ExportDeps {
   store: Store;
   files: Files;
   idParam: (value: string, what: string) => string;
+  media?: MediaTools;
 }
 
-export function registerExportRoutes(app: Hono, { store, files, idParam }: ExportDeps) {
+export function registerExportRoutes(app: Hono, { store, files, idParam, media = ffmpegMedia }: ExportDeps) {
   app.get("/cuts/:id/export/:kind", async (c) => {
     const kind = c.req.param("kind");
     if (kind !== "raw.zip" && kind !== "resolve.zip") throw notFound("export (raw.zip or resolve.zip)");
@@ -214,9 +219,10 @@ export function registerExportRoutes(app: Hono, { store, files, idParam }: Expor
     const clips: ExportClip[] = timeline.clips.map((clip, i) => {
       const s = subs.get(clip.submissionId)!;
       const creator = exportFileName(users.get(s.attendeeId) ?? "attendee");
-      const ext = extname(s.storagePath) || ".mp4";
+      const fileName = `${String(i + 1).padStart(2, "0")}-${clip.role}-${creator}`;
       return {
-        file: `clips/${String(i + 1).padStart(2, "0")}-${clip.role}-${creator}${ext}`,
+        // The Resolve project keeps everything in one folder; raw clips stay as filmed.
+        file: resolve ? `${fileName}.mp4` : `clips/${fileName}${extname(s.storagePath) || ".mp4"}`,
         name: `${String(i + 1).padStart(2, "0")} ${clip.role} (${users.get(s.attendeeId) ?? "attendee"})`,
         role: clip.role,
         startSec: clip.startSec,
@@ -226,14 +232,28 @@ export function registerExportRoutes(app: Hono, { store, files, idParam }: Expor
     });
 
     // Download every clip (in parallel) to the temp dir.
-    const entries: ZipEntry[] = [];
-    await Promise.all(
+    const locals = await Promise.all(
       timeline.clips.map(async (clip, i) => {
-        const local = join(dir, `clip-${i}`);
-        await files.downloadUpload(subs.get(clip.submissionId)!.storagePath, local);
-        entries[i] = { name: clips[i]!.file, path: local };
+        const source = subs.get(clip.submissionId)!.storagePath;
+        const local = join(dir, `clip-${i}${extname(source) || ".mp4"}`);
+        await files.downloadUpload(source, local);
+        return local;
       }),
     );
+
+    // Convert one at a time: ffmpeg already uses every core.
+    const entries: ZipEntry[] = [];
+    for (const [i, clip] of clips.entries()) {
+      let path = locals[i]!;
+      if (resolve) {
+        path = join(dir, `edit-${i}.mp4`);
+        const seconds = await media.forEditing(locals[i]!, path);
+        clip.sourceDurationSec = seconds;
+        clip.endSec = Math.min(clip.endSec, seconds);
+        clip.startSec = Math.min(clip.startSec, Math.max(0, clip.endSec - 1 / FPS));
+      }
+      entries.push({ name: clip.file, path });
+    }
 
     const notes: string[] = [];
     let music: ExportMusic | undefined;
@@ -244,10 +264,10 @@ export function registerExportRoutes(app: Hono, { store, files, idParam }: Expor
         const res = await fetch(timeline.music.url, { signal: AbortSignal.timeout(60_000) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         await writeFile(local, new Uint8Array(await res.arrayBuffer()));
-        music = { file: `music/music${ext}`, volume: timeline.music.volume };
+        music = { file: `music${ext}`, volume: timeline.music.volume, durationSec: await media.duration(local) };
         entries.push({ name: music.file, path: local });
       } catch (e) {
-        notes.push(`Music could not be downloaded (${(e as Error).message}): ${timeline.music.url}`);
+        notes.push(`Music could not be added (${(e as Error).message}): ${timeline.music.url}`);
       }
     }
 
@@ -264,8 +284,9 @@ export function registerExportRoutes(app: Hono, { store, files, idParam }: Expor
         entries.push({ name: "captions.srt", data: new TextEncoder().encode(buildSrt(timeline.captions)) });
       }
       lines.push(
-        "DaVinci Resolve: unzip, then File > Import > Timeline and pick the .fcpxml.",
-        "If media shows offline, relink to the clips folder. Captions: File > Import > Subtitle > captions.srt.",
+        "DaVinci Resolve: keep all files in one folder. File > Import > Timeline and pick the .fcpxml.",
+        "If media shows offline, choose Relink and pick this same folder.",
+        "If the timeline is horizontal, set its resolution to 1080x1920.",
       );
     }
     entries.push({ name: "README.txt", data: new TextEncoder().encode(lines.join("\n") + "\n") });
