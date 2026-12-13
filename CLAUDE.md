@@ -101,10 +101,10 @@ Timeline (renderer input):
 ```
 Output: 1080x1920, 30 fps, H.264, loudness normalized.
 
-## Places and deadlines (not built yet)
+## Places and deadlines
 
-Quests will have a deadline and a maximum of places taken by signing up; a
-rejected clip frees the place while there is time. Read
+Quests can have a deadline and a maximum of places. A place is taken when a
+clip is sent; a rejected clip frees it while there is time. Read
 "Places and deadlines" in docs/decisions.md before building campaigns, quests or
 submissions. In the web app the organiser sets `closesAt` and `spots`.
 

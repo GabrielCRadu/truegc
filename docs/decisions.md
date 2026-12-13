@@ -285,7 +285,11 @@ CLAUDE.md for: music bed, FCPXML export, phone feed.
   is only the backup. The two were never compared on the same clips.
   Replaces the earlier GEMINI_MODEL=gemini-flash-latest note.
 
-## Places and deadlines in a quest (team idea, 2026-12-13, not built yet)
+## Places and deadlines in a quest (2026-12-13)
+
+Built by Dev B (`apps/api/src/quest-limits.ts`): a place is taken when a clip
+is sent, one per person, and there is no separate sign-up. The first idea, kept
+below, said signing up takes the place.
 
 - A quest has a maximum number of places and a deadline, both optional.
 - A person **signs up** to take part in a quest and takes one place. When every
