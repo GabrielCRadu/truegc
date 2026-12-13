@@ -25,6 +25,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="welcome" options={{ animation: "fade" }} />
           <Stack.Screen name="camera" options={{ presentation: "fullScreenModal", animation: "fade" }} />
+          <Stack.Screen name="saved" />
           <Stack.Screen name="send" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
         </Stack>
       </PersonProvider>

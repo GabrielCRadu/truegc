@@ -128,12 +128,15 @@ export default function Profile() {
           </View>
         }
         ListFooterComponent={
-          terms ? (
-            <Pressable onPress={() => setShowTerms(true)} style={s.terms} accessibilityRole="button">
-              <Feather name="file-text" size={18} color={colors.muted} />
-              <Text style={[type.label, { color: colors.muted }]}>{t.profile.terms}</Text>
-            </Pressable>
-          ) : undefined
+          <View style={{ gap: 16, marginTop: 24 }}>
+            <Button label={t.saved.title} kind="secondary" icon="smartphone" onPress={() => router.push("/saved")} />
+            {terms ? (
+              <Pressable onPress={() => setShowTerms(true)} style={s.terms} accessibilityRole="button">
+                <Feather name="file-text" size={18} color={colors.muted} />
+                <Text style={[type.label, { color: colors.muted }]}>{t.profile.terms}</Text>
+              </Pressable>
+            ) : undefined}
+          </View>
         }
         renderItem={({ item }) => {
           const st = STATE[item.state];

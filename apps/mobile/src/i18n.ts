@@ -11,6 +11,12 @@ function roCount(n: number, one: string, many: string): string {
 }
 
 const ro = {
+  saved: {
+    title: "Clipuri pe telefon",
+    empty: "Nu e niciun clip păstrat pe telefon.",
+    pick: "La ce provocare îl trimiți?",
+    size: (mb: number) => `${mb} MB`,
+  },
   tabs: { feed: "Feed", quests: "Provocări", profile: "Profil" },
   common: { offline: "Fără conexiune. Datele pot fi vechi.", retry: "Încearcă din nou", cancel: "Anulează", close: "Închide", network: "Nu ne putem conecta. Verifică internetul și încearcă din nou." },
   welcome: {
@@ -121,6 +127,12 @@ const ro = {
 type Strings = typeof ro;
 
 const en: Strings = {
+  saved: {
+    title: "Clips on this phone",
+    empty: "No clips are kept on this phone.",
+    pick: "Which quest is it for?",
+    size: (mb: number) => `${mb} MB`,
+  },
   tabs: { feed: "Feed", quests: "Quests", profile: "Profile" },
   common: { offline: "No connection. This may be out of date.", retry: "Try again", cancel: "Cancel", close: "Close", network: "Cannot connect. Check your connection and try again." },
   welcome: {
