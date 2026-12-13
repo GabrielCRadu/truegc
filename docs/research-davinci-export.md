@@ -4,6 +4,13 @@ Nothing here was tested inside Resolve: it is not installed on Dev A's laptop.
 "Verified" means checked in our code or clips; the rest comes from the sources
 at the end, most of them community pages.
 
+## Status
+
+The FCPXML export imports into Resolve Studio on Mac (tested by Dev A,
+2026-12-13) after two changes: clips converted to 1080x1920 at 30 fps, and
+media beside the XML with real durations. The editor uses Studio on Mac.
+Still missing from the timeline: logo, end card, markers, captions.
+
 ## Recommendation
 
 1. **Everyone, no install:** export one self-contained file, with clips already
