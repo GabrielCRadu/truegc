@@ -21,27 +21,28 @@ vertical video that the organiser reviews and approves.
 
 - Sign in with a code sent by email, one account per phone. Accepting the
   terms (including use of your image in marketing) is required.
-- Quests from every published campaign.
+- Campaigns unfold into their quests; each quest is a ticket you sign up to
+  before filming.
+- Each ticket shows the places left and the time left. These are sample
+  numbers for now: the API does not have deadlines or places yet.
 - In-app camera: front and back, screen flash for selfies, pinch zoom, the
   quest text visible while recording, a warning when the phone is turned
   sideways.
 - Preview before sending, with a confirmation step.
 - Feed with approved videos and a profile with your own clips, their status
   and, when rejected, the reason.
-- Romanian by default, monochrome light theme.
+- Built for weak networks: requests and uploads retry on their own.
+- Romanian by default, light theme. Installs as a standalone Android app.
 
 ### Organiser app (`apps/web`)
 
-- Control panel with campaign numbers, things to do and finished videos.
-- Campaigns with one or several quests.
-- Studio that shows each processing step on the real results.
+- Control panel with the campaigns, their videos and the agent team at work.
+- Campaigns with up to six quests.
+- Studio: look, sound, quests and thumbnail of a campaign's video.
 - Review screen: preview the sequence, swap clips, approve, and export the
   video, the raw clips or a DaVinci Resolve project.
-- "Edit with AI": an agent reworks the draft (trims, camera moves, transitions,
-  type, graphics, end card) and saves it as a new version.
-- Brand assets: colours, logo, fonts and songs. The video style comes from
-  these or from a brand manual (PDF).
-- Video thumbnails: upload one or take the suggested frame.
+- Profile with contact and brand: colours, logo, fonts, songs and a brand
+  manual (PDF).
 
 The organiser side has no login yet: it works as a single demo organiser.
 
@@ -54,7 +55,7 @@ The organiser side has no login yet: it works as a single demo organiser.
 | Speech | when a quest asks for words, transcribes the clip without seeing the quest; code matches the phrase | Gemini |
 | Criteria | describes what is on screen, then judges each part of every requirement | Gemini |
 | Ranking | orders the best clips | Gemini |
-| Editor | builds single-quest timelines and reworks campaign drafts on request | Claude |
+| Editor | builds single-quest timelines and, through the API, reworks campaign drafts | Claude |
 
 Score (0-100):
 
@@ -72,6 +73,12 @@ of quota or unavailable.
 A Hono API with an in-process job runner processes clips and renders videos
 with Remotion on the same machine: 1080x1920, 30 fps, H.264, with captions,
 transitions, logo, song and end card. Data, files and sign-in are on Supabase.
+
+## DaVinci Resolve
+
+The Resolve export is one folder: the clips converted to 1080x1920 at 30 fps,
+an FCPXML timeline, a second timeline with the captions as titles, and an SRT
+file. In Resolve: File > Import > Timeline. Tested with Resolve Studio on Mac.
 
 ## Advanced: run it from Claude (MCP)
 
@@ -107,8 +114,14 @@ pnpm --filter @truegc/web dev       # organiser app
 pnpm --filter @truegc/mobile start  # attendee app, opens in Expo Go
 ```
 
+To install the attendee app as an Android APK, built on GitHub:
+
+```bash
+gh workflow run android-apk.yml -f api_url="http://<computer address>:8787"
+```
+
 - `AI_MODE=real` turns on the real analysis; without it the results are
-  placeholders. It uses Gemini quota for every clip. "Edit with AI" and
+  placeholders. It uses Gemini quota for every clip. The editor agent and
   single-quest cuts also need `ANTHROPIC_API_KEY`.
 - `GEMINI_MODEL` and `GEMINI_FALLBACK_MODEL` change the analysis models.
 - `WORKER=off` on every machine except the one that processes clips.
@@ -139,4 +152,6 @@ TypeScript monorepo (pnpm) with shared Zod contracts.
 - [docs/api.md](docs/api.md) - API reference and sign-in setup
 - [docs/decisions.md](docs/decisions.md) - decisions taken along the way
 - [docs/STATUS.md](docs/STATUS.md) - what is left to do
+- [docs/stress-test.md](docs/stress-test.md) - what the API withstands
+- [docs/research-davinci-export.md](docs/research-davinci-export.md) - the Resolve export
 - [CLAUDE.md](CLAUDE.md) - shared rules, contracts, folder ownership
