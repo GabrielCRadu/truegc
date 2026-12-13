@@ -152,9 +152,15 @@ export function useAmbient(url?: string | null) {
 }
 
 export function Ambient({ url }: { url: string | null }) {
+  // The footage gives the shape of the light; the only colour is the brand blue.
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[75vh] overflow-hidden transition-opacity duration-700" style={{ opacity: url ? 1 : 0, maskImage: "linear-gradient(#000 20%, transparent)", WebkitMaskImage: "linear-gradient(#000 20%, transparent)" }}>
-      {url && <img src={url} alt="" className="h-full w-full scale-125 object-cover opacity-60" style={{ filter: "blur(70px) saturate(1.8) brightness(1)" }} />}
+    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[75vh] overflow-hidden transition-opacity duration-700" style={{ opacity: url ? 1 : 0, isolation: "isolate", maskImage: "linear-gradient(#000 20%, transparent)", WebkitMaskImage: "linear-gradient(#000 20%, transparent)" }}>
+      {url && (
+        <>
+          <img src={url} alt="" className="h-full w-full origin-top scale-125 object-cover object-top opacity-50" style={{ filter: "grayscale(1) blur(70px) contrast(1.25) brightness(1.1)" }} />
+          <div className="absolute inset-0" style={{ background: "#2d4296", mixBlendMode: "color" }} />
+        </>
+      )}
     </div>
   );
 }
