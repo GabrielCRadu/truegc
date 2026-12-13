@@ -3,7 +3,6 @@ import type { AddressInfo } from "node:net";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { Brand } from "@truegc/contracts";
 import { z } from "zod";
 import { createApi, type Api, type Campaign, type Cut, type Quest } from "./api.ts";
 
@@ -163,10 +162,10 @@ export function createMcpServer(opts: McpOptions): McpServer {
   server.registerTool(
     "list_quests",
     {
-      title: "List quests",
+      title: "List quests (deprecated)",
       description:
-        "List all festival quests of the organiser (newest first), with their id, title, description, " +
-        "the scoring criteria generated for each quest, and the brand kit. Use this first to find a questId.",
+        "Deprecated: use list_campaigns. Lists all quests (newest first) with their id, title, description, " +
+        "scoring criteria and brand kit.",
       annotations: { readOnlyHint: true },
     },
     () =>
@@ -174,36 +173,8 @@ export function createMcpServer(opts: McpOptions): McpServer {
         const quests = await api.listQuests();
         const summary = quests.length
           ? `${quests.length} quest(s):\n${quests.map(questLine).join("\n")}`
-          : "No quests yet. Use create_quest to make one.";
+          : "No quests yet. Use create_campaign to make one.";
         return ok(summary, quests.map(questView));
-      }),
-  );
-
-  server.registerTool(
-    "create_quest",
-    {
-      title: "Create quest",
-      description:
-        "Create a new quest for festival attendees. Describe in plain language what attendees should film " +
-        "(e.g. 'Show the crowd jumping at the main stage and shout the brand slogan'). The API turns the " +
-        "description into concrete scoring criteria automatically. Optionally pass a brand kit used for the " +
-        "branded video cut.",
-      inputSchema: {
-        title: z.string().min(1).describe("Short quest title shown to attendees"),
-        description: z
-          .string()
-          .min(1)
-          .describe("What attendees should film; criteria are generated from this text"),
-        brand: Brand.optional().describe(
-          "Brand kit for the cut: primaryColor and accentColor as hex (e.g. #111111), font name, " +
-            "ctaText (call to action shown at the end), optional logoUrl",
-        ),
-      },
-    },
-    (args) =>
-      safe(async () => {
-        const quest = await api.createQuest(args);
-        return ok(`Created quest:\n${questLine(quest)}`, questView(quest));
       }),
   );
 
@@ -217,7 +188,7 @@ export function createMcpServer(opts: McpOptions): McpServer {
         "the best segment, and a watch url. Also reports how many clips are still processing and which " +
         "were rejected and why.",
       inputSchema: {
-        questId: z.string().min(1).describe("Quest id, a uuid (from list_quests or create_quest)"),
+        questId: z.string().min(1).describe("Quest id, a uuid (from list_campaigns)"),
         limit: z.number().int().min(1).max(50).default(5).describe("How many top clips to return"),
       },
       annotations: { readOnlyHint: true },
@@ -294,9 +265,9 @@ export function createMcpServer(opts: McpOptions): McpServer {
   server.registerTool(
     "build_cut",
     {
-      title: "Build branded cut",
+      title: "Build branded cut (deprecated)",
       description:
-        "Start rendering a branded vertical video (1080x1920, hook / content / CTA) from the best brand-safe " +
+        "Deprecated: use build_campaign_cut, then render_cut. Starts rendering a branded vertical video (1080x1920, hook / content / CTA) from the best brand-safe " +
         "clips of a quest. The AI ranks clips, builds a timeline with captions and renders it; this takes " +
         "about 3 minutes. Returns at once with the cut id (status RENDERING). Then call get_cut with that " +
         "cut id to check progress until READY (video url set) or FAILED. Do not call build_cut again to " +

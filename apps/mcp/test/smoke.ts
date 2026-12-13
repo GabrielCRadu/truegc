@@ -57,7 +57,6 @@ try {
         "build_campaign_cut",
         "build_cut",
         "create_campaign",
-        "create_quest",
         "get_cut",
         "get_top_clips",
         "list_campaigns",
@@ -67,18 +66,12 @@ try {
       ]),
     "tool list",
   );
+  for (const name of ["list_quests", "build_cut"]) {
+    check(tools.find((t) => t.name === name)?.description?.startsWith("Deprecated:"), `${name} is marked deprecated`);
+  }
 
   const quests = jsonOf(await call("list_quests", {}));
   check(quests.length === 1 && quests[0].criteria.length === 2, "one seeded quest");
-
-  const created = jsonOf(
-    await call("create_quest", {
-      title: "Bar selfie",
-      description: "Take a selfie at the bar holding the drink",
-      brand: { primaryColor: "#000000", accentColor: "#ffcc00", font: "Inter", ctaText: "Cheers" },
-    }),
-  );
-  check(created.id && created.criteria.length > 0, "created quest has criteria");
 
   const top = jsonOf(await call("get_top_clips", { questId: DEMO_QUEST_ID, limit: 2 }));
   check(top.topClips.length === 2 && top.topClips[0].score === 91, "best first");
@@ -90,7 +83,7 @@ try {
 
   // build_cut default: no wait, returns the cut id and points to get_cut.
   let t0 = Date.now();
-  const startedR = await call("build_cut", { questId: created.id });
+  const startedR = await call("build_cut", { questId: DEMO_QUEST_ID });
   const started = jsonOf(startedR);
   check(started.status === "RENDERING" && UUID_RE.test(started.id), "default build_cut returns cut id");
   check(textOf(startedR).includes(`get_cut with cutId ${started.id}`), "text tells Claude to call get_cut");

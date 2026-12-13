@@ -21,21 +21,27 @@ Endpoints: `POST /mcp` (MCP), `GET /health`.
 | `API_BASE_URL` | `http://localhost:8787` | trueGC API, used for all API calls |
 | `PUBLIC_API_BASE_URL` | `API_BASE_URL` | optional; base for links shown to the user (clip watch urls). Set it to a url reachable from where Claude runs (e.g. the API tunnel url) when using claude.ai or another machine |
 
-API requests time out after 20 s (60 s for `create_quest`, which calls an LLM).
+API requests time out after 20 s.
 
 ## Tools
 
-- `list_quests()`
-- `create_quest({ title, description, brand? })`
+- `list_campaigns()`
+- `create_campaign({ name, type, quests, publish = true })`
 - `get_top_clips({ questId, limit = 5 })`
-- `build_cut({ questId, wait = false })` starts a render (about 3 min) and returns
-  the cut id at once; follow it with `get_cut`. `wait=true` waits at most 45 s
-  (MCP clients time out tool calls at 60 s).
+- `build_campaign_cut({ campaignId })` drafts the video, nothing is rendered yet
+- `swap_clip({ cutId, partIndex, submissionId })`
+- `render_cut({ cutId })` starts a render (about 3 min); follow it with `get_cut`
 - `get_cut({ cutId })`
 - `approve_cut({ cutId })` only when the cut is READY (API answers 409 otherwise)
 
-`questId` and `cutId` must be uuids; other values are rejected without calling
-the API.
+Deprecated, kept for quests outside a campaign (the web app does not show them):
+
+- `list_quests()`, use `list_campaigns`
+- `build_cut({ questId, wait = false })`, use `build_campaign_cut` and
+  `render_cut`. `wait=true` waits at most 45 s (MCP clients time out tool calls
+  at 60 s).
+
+Ids must be uuids; other values are rejected without calling the API.
 
 ## Connect from Claude
 

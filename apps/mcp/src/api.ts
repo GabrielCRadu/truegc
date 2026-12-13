@@ -3,7 +3,6 @@ import type {
   Campaign,
   CreateCampaignBody,
   QuestFieldsBody,
-  CreateQuestInput,
   Cut,
   Quest,
   Submission,
@@ -25,9 +24,8 @@ export type Api = ReturnType<typeof createApi>;
 export type ApiOptions = {
   // Base url used only for links shown to the user (watch urls). Defaults to baseUrl.
   publicBaseUrl?: string;
-  // Per request timeout. POST /quests calls an LLM and gets the longer one.
+  // Per request timeout.
   timeoutMs?: number;
-  slowTimeoutMs?: number;
 };
 
 const trimSlash = (u: string) => u.replace(/\/+$/, "");
@@ -36,7 +34,6 @@ export function createApi(baseUrl: string, opts: ApiOptions = {}) {
   const base = trimSlash(baseUrl);
   const publicBase = trimSlash(opts.publicBaseUrl || baseUrl);
   const timeoutMs = opts.timeoutMs ?? 20_000;
-  const slowTimeoutMs = opts.slowTimeoutMs ?? 60_000;
 
   async function request<T>(
     method: string,
@@ -94,8 +91,6 @@ export function createApi(baseUrl: string, opts: ApiOptions = {}) {
     publicBaseUrl: publicBase,
     listQuests: () => request<Quest[]>("GET", "/quests"),
     getQuest: (id: string) => request<Quest>("GET", `/quests/${encodeURIComponent(id)}`),
-    createQuest: (input: CreateQuestInput) =>
-      request<Quest>("POST", "/quests", input, slowTimeoutMs),
     listQuestSubmissions: (questId: string) =>
       request<Submission[]>("GET", `/quests/${encodeURIComponent(questId)}/submissions`),
     createCut: (questId: string) =>
