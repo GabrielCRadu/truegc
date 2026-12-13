@@ -10,7 +10,8 @@
     "start": "tsx --env-file=../../.env src/index.ts",
     "test": "tsx --test test/*.test.ts",
     "e2e": "tsx --env-file=../../.env scripts/e2e.ts",
-    "campaign-e2e": "tsx --env-file=../../.env scripts/campaign-e2e.ts"
+    "campaign-e2e": "tsx --env-file=../../.env scripts/campaign-e2e.ts",
+    "stress": "tsx scripts/stress.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

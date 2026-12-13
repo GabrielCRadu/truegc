@@ -5,6 +5,7 @@ import { dirname } from "node:path";
 import { Readable } from "node:stream";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import {
   Brand,
@@ -86,6 +87,10 @@ export function createApp(deps: AppDeps) {
 
   app.use("*", cors());
 
+  // Every body is a small JSON, except the video bytes of the local file store.
+  const jsonLimit = bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: "request body too large" }, 413) });
+  app.use("*", (c, next) => (c.req.path.startsWith("/local-files/") ? next() : jsonLimit(c, next)));
+
   app.onError((err, c) => {
     if (err instanceof ApiError) {
       return c.json({ error: err.message, details: err.details }, err.status);
@@ -163,6 +168,7 @@ export function createApp(deps: AppDeps) {
 
   app.post("/submissions", async (c) => {
     const input = await parseBody(c.req.raw, CreateSubmissionInput);
+    if (!input.contentType.startsWith("video/")) throw badRequest("contentType must be a video type");
     const target = await getQuestOr404(input.questId);
     if (target.status === "DRAFT") throw conflict("quest is not published yet");
     const user = isUuid(input.attendeeId) ? await store.getUser(input.attendeeId) : null;

@@ -499,3 +499,24 @@ test("resolve export: captions can sit in the timeline as titles", () => {
   assert.match(xml, /<title ref="rt" lane="1" offset="30\/30s" name="caption 2" start="0s" duration="240\/30s">/);
   assert.match(xml, />Sala &amp; plină<\/text-style>/);
 });
+
+test("abuse: oversized bodies and non-video uploads are refused", async () => {
+  const { call, createQuest } = await setup();
+  const quest = await createQuest();
+  const huge = await call("POST", "/quests", { title: "x".repeat(2_000_000), description: "d" });
+  assert.equal(huge.status, 413);
+  const html = await call("POST", "/submissions", { questId: quest.id, attendeeId: ATTENDEE, contentType: "text/html" });
+  assert.equal(html.status, 400);
+});
+
+test("a double click on build video makes one draft", async () => {
+  const { call, upload, pipeline } = await setup();
+  const camp = (await call("POST", "/campaigns", { name: "Twice", type: "single" })).body;
+  const quest = (await call("POST", `/campaigns/${camp.id}/quests`, { title: "Film", visible: "the stage" })).body;
+  await call("POST", `/campaigns/${camp.id}/publish`);
+  await upload(quest.id, "a");
+  await pipeline.idle();
+  const drafts = await Promise.all([1, 2, 3].map(() => call<Cut>("POST", `/campaigns/${camp.id}/cuts`)));
+  assert.equal(new Set(drafts.map((d) => d.body.id)).size, 1);
+  assert.equal((await call<Cut>("POST", `/campaigns/${camp.id}/cuts`)).body.id, drafts[0]!.body.id, "and one click later");
+});

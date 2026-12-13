@@ -22,6 +22,7 @@ import {
   type ProfileVideoState,
   type Quest,
   type Submission,
+  type Timeline,
 } from "@truegc/contracts";
 import type { Ai, Files, Renderer, Store } from "./ports.ts";
 import { DEFAULT_ORGANISER_ID } from "./ports.ts";
@@ -274,8 +275,19 @@ export function registerCampaignRoutes(app: Hono, deps: CampaignDeps) {
     return { quest, submission: sub, url: await files.playbackUrl(sub.storagePath, CLIP_URL_TTL_SEC), ...seg };
   }
 
+  // A double click gets the draft that is already being made.
+  const drafting = new Map<string, Promise<Cut>>();
   app.post("/campaigns/:id/cuts", async (c) => {
     const campaign = await campaignOr404(c.req.param("id"));
+    let draft = drafting.get(campaign.id);
+    if (!draft) {
+      draft = draftCut(campaign).finally(() => drafting.delete(campaign.id));
+      drafting.set(campaign.id, draft);
+    }
+    return c.json(await draft, 201);
+  });
+
+  const draftCut = async (campaign: Campaign): Promise<Cut> => {
     const parts: TimelinePart[] = [];
     for (const q of partQuests(campaign)) {
       const best = bestClip(await store.listQuestSubmissions(q.id));
@@ -283,9 +295,13 @@ export function registerCampaignRoutes(app: Hono, deps: CampaignDeps) {
     }
     if (parts.length === 0) throw conflict("no scored clips yet in this campaign");
     const timeline = await timelineFor(campaign, parts);
-    const cut = await store.createCut({ questId: timeline.questId, campaignId: campaign.id, status: "DRAFT", timeline });
-    return c.json(cut, 201);
-  });
+    // Clicking again with nothing new gives back the draft that is already there.
+    const [latest] = await store.listCampaignCuts(campaign.id);
+    if (latest?.status === "DRAFT" && latest.timeline && pickedClips(latest.timeline) === pickedClips(timeline)) return latest;
+    return store.createCut({ questId: timeline.questId, campaignId: campaign.id, status: "DRAFT", timeline });
+  };
+
+  const pickedClips = (t: Timeline) => t.clips.map((c) => `${c.submissionId}:${c.startSec}:${c.endSec}`).join("|");
 
   app.get("/campaigns/:id/cuts", async (c) => {
     const campaign = await campaignOr404(c.req.param("id"));

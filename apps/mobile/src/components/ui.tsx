@@ -1,16 +1,6 @@
 import Feather from "@expo/vector-icons/Feather";
-import { useState, type ReactNode, useEffect, useRef } from "react";
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type StyleProp,
-  type TextStyle,
-  type ViewStyle,
-} from "react-native";
+import { useState, type ReactNode, useEffect, useRef, createContext, useContext } from "react";
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle, Animated, Easing, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../i18n";
 import { delayFor } from "../retry";
@@ -40,8 +30,12 @@ type ButtonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
+/** True for anything drawn inside a Sheet. */
+const InSheet = createContext(false);
+
 export function Button({ label, onPress, kind = "primary", icon, disabled, style }: ButtonProps) {
   const primary = kind === "primary";
+  const inSheet = useContext(InSheet);
   const fg = primary ? colors.onAccent : colors.text;
   return (
     <Pressable
@@ -52,7 +46,7 @@ export function Button({ label, onPress, kind = "primary", icon, disabled, style
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         s.btn,
-        primary ? { backgroundColor: colors.accent } : { backgroundColor: colors.raised, boxShadow: SHADOW },
+        primary ? { backgroundColor: colors.accent } : { backgroundColor: colors.raised, boxShadow: inSheet ? undefined : SHADOW },
         { opacity: disabled ? 0.5 : 1 },
         pressed && { transform: [{ scale: 0.98 }] },
         style,
@@ -81,17 +75,44 @@ export function Badge({ name, color, fg = colors.text, size = 40 }: { name: Icon
 export function Sheet({ visible, onClose, children }: { visible: boolean; onClose?: () => void; children: ReactNode }) {
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const [mounted, setMounted] = useState(visible);
+  const shown = useRef(new Animated.Value(0)).current;
+  // Callers drop their content the moment they close: keep it while it slides away.
+  const last = useRef(children);
+  if (visible) last.current = children;
+
+  // The dimming only fades and the panel only slides, so no hard edge moves over the app.
+  useEffect(() => {
+    if (visible) setMounted(true);
+    const motion = Animated.timing(shown, {
+      toValue: visible ? 1 : 0,
+      duration: reduced ? 0 : visible ? 280 : 200,
+      easing: visible ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    });
+    motion.start(({ finished }) => finished && !visible && setMounted(false));
+    return () => motion.stop();
+  }, [visible, reduced]);
+
   return (
-    <Modal visible={visible} transparent statusBarTranslucent animationType={reduced ? "fade" : "slide"} onRequestClose={onClose}>
-      <Pressable style={s.backdrop} onPress={onClose} accessible={!!onClose} accessibilityRole="button" accessibilityLabel={t.common.close} />
-      <View style={[s.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}>
+    <Modal visible={mounted} transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
+      <Animated.View style={[StyleSheet.absoluteFill, s.backdrop, { opacity: shown }]}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessible={!!onClose} accessibilityRole="button" accessibilityLabel={t.common.close} />
+      </Animated.View>
+      <Animated.View
+        style={[
+          s.sheet,
+          { paddingBottom: Math.max(insets.bottom, 16) + 16, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }] },
+        ]}
+      >
         {onClose && (
           <Pressable onPress={onClose} style={s.close} hitSlop={6} accessibilityRole="button" accessibilityLabel={t.common.close}>
             <Feather name="x" size={22} color={colors.text} />
           </Pressable>
         )}
-        {children}
-      </View>
+        <InSheet.Provider value={true}>{visible ? children : last.current}</InSheet.Provider>
+      </Animated.View>
     </Modal>
   );
 }
@@ -152,8 +173,12 @@ const s = StyleSheet.create({
     justifyContent: "center",
     gap: 10,
   },
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.35)" },
+  backdrop: { backgroundColor: "rgba(0,0,0,0.35)" },
   sheet: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: colors.surface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
