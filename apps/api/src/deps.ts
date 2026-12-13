@@ -28,6 +28,10 @@ export function createRealRenderer(): Renderer {
       const mod = await import("@truegc/renderer");
       return mod.renderCut(timeline, { signal: opts?.signal });
     },
+    async withStills(base, fn) {
+      const mod = await import("@truegc/renderer");
+      return mod.withStills(base, fn);
+    },
   };
 }
 

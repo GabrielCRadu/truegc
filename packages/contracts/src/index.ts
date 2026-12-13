@@ -153,6 +153,118 @@ export type Submission = z.infer<typeof Submission>;
 export const ClipRole = z.enum(["hook", "content", "cta"]);
 export type ClipRole = z.infer<typeof ClipRole>;
 
+// ---------- Creative edit (the Editor agent; all optional) ----------
+// Free-form primitives rather than a list of presets. Offsets x/y are in
+// percent of the frame, scale and opacity are multipliers, rotate in degrees,
+// blur in px. Times in seconds, relative to the start of the clip or layer.
+
+export const Ease = z.enum(["linear", "in", "out", "inOut", "overshoot"]);
+export type Ease = z.infer<typeof Ease>;
+
+const offset = z.number().min(-200).max(200).optional();
+export const Keyframe = z.object({
+  atSec: z.number().min(0),
+  x: offset,
+  y: offset,
+  scale: z.number().min(0).max(8).optional(),
+  rotate: z.number().min(-1080).max(1080).optional(),
+  opacity: z.number().min(0).max(1).optional(),
+  blur: z.number().min(0).max(80).optional(),
+  ease: Ease.optional(), // how this keyframe is reached
+});
+export type Keyframe = z.infer<typeof Keyframe>;
+
+export const Motion = z.array(Keyframe).max(8);
+
+/** How a part comes in over the previous one: it starts in this state and settles. */
+export const Enter = Keyframe.omit({ atSec: true }).extend({
+  durationSec: z.number().min(0.05).max(1.5),
+  wipe: z.enum(["left", "right", "up", "down", "circle"]).optional(),
+  flash: z.string().optional(), // color that flashes over the boundary
+});
+export type Enter = z.infer<typeof Enter>;
+
+export const ColorGrade = z.object({
+  brightness: z.number().min(0.3).max(2).optional(),
+  contrast: z.number().min(0.3).max(2).optional(),
+  saturate: z.number().min(0).max(3).optional(),
+  hueRotate: z.number().min(-180).max(180).optional(),
+  grayscale: z.number().min(0).max(1).optional(),
+});
+export type ColorGrade = z.infer<typeof ColorGrade>;
+
+export const ClipLook = z.object({ motion: Motion.optional(), enter: Enter.optional(), color: ColorGrade.optional() });
+export type ClipLook = z.infer<typeof ClipLook>;
+
+export const Blend = z.enum(["normal", "multiply", "screen", "overlay", "difference", "soft-light"]);
+const layerBase = {
+  id: z.string().min(1).max(40),
+  startSec: z.number().min(0), // relative to the start of the video
+  endSec: z.number().min(0),
+  x: z.number().min(-50).max(150), // centre, percent of the frame
+  y: z.number().min(-50).max(150),
+  color: z.string().max(40),
+  motion: Motion.optional(),
+  blend: Blend.optional(),
+};
+
+export const TextLayer = z.object({
+  type: z.literal("text"),
+  ...layerBase,
+  text: z.string().min(1).max(120),
+  font: z.string().max(40),
+  size: z.number().min(20).max(400), // px on a 1080x1920 frame
+  weight: z.number().min(100).max(900).optional(),
+  uppercase: z.boolean().optional(),
+  letterSpacing: z.number().min(-10).max(60).optional(), // px
+  background: z.string().max(40).optional(),
+  outline: z.string().max(40).optional(),
+  /** Words or letters come in one after another from the given state. */
+  stagger: z
+    .object({
+      unit: z.enum(["word", "letter"]),
+      delaySec: z.number().min(0.01).max(0.5),
+      from: Enter.omit({ wipe: true, flash: true }),
+    })
+    .optional(),
+});
+export type TextLayer = z.infer<typeof TextLayer>;
+
+export const ShapeLayer = z.object({
+  type: z.literal("shape"),
+  ...layerBase,
+  shape: z.enum(["rect", "ellipse"]),
+  width: z.number().min(0).max(300), // percent of the frame width
+  height: z.number().min(0).max(300), // percent of the frame height
+  border: z.number().min(0).max(80).optional(), // px; outline only when set
+});
+export type ShapeLayer = z.infer<typeof ShapeLayer>;
+
+/** A picture: a logo, an icon, or an SVG the editor drew (as a data url). */
+export const ImageLayer = z.object({
+  type: z.literal("image"),
+  ...layerBase,
+  color: z.string().max(40).optional(),
+  src: z.string().max(1_500_000),
+  width: z.number().min(1).max(300), // percent of the frame width
+  height: z.number().min(1).max(300).optional(), // percent of the frame height; kept in proportion when missing
+});
+export type ImageLayer = z.infer<typeof ImageLayer>;
+
+export const Layer = z.discriminatedUnion("type", [TextLayer, ShapeLayer, ImageLayer]);
+export type Layer = z.infer<typeof Layer>;
+
+export const CreativeEdit = z.object({
+  layers: z.array(Layer),
+  fonts: z.array(z.object({ family: z.string(), url: z.url() })),
+  hideCaptions: z.boolean().optional(), // the layers replace the plain captions
+  /** Set when the editor designs the end card itself: only this color is drawn under its layers. */
+  endCardBackground: z.string().max(40).optional(),
+  thumbnailSec: z.number().min(0).optional(), // the frame the editor picked as thumbnail
+  notes: z.string().optional(), // what the editor did, shown to the organiser
+});
+export type CreativeEdit = z.infer<typeof CreativeEdit>;
+
 export const TimelineClip = z.object({
   submissionId: z.string(),
   url: z.string(),
@@ -160,6 +272,7 @@ export const TimelineClip = z.object({
   endSec: z.number(),
   role: ClipRole,
   questId: z.string().optional(), // campaign cuts: the part quest this clip fills
+  look: ClipLook.optional(),
 });
 export type TimelineClip = z.infer<typeof TimelineClip>;
 
@@ -191,6 +304,9 @@ export const Timeline = z.object({
   brand: Brand,
   // Defaults when missing: everything on, fade, no music
   options: TimelineOptions.optional(),
+  edit: CreativeEdit.optional(),
+  /** Cover picture of the video: uploaded by the organiser or suggested by the agents. */
+  thumbnail: z.object({ url: z.string(), source: z.enum(["upload", "agent"]) }).optional(),
   music: z.object({ url: z.string(), volume: z.number() }).optional(), // volume 0..1
   transition: z.object({ kind: TransitionKind, soundUrl: z.string().optional() }).optional(),
 });
@@ -268,6 +384,11 @@ export const VideoSettings = z.object({
   accentColor: z.string(),
   transition: TransitionKind,
   transitionSoundAssetId: z.string().nullable(),
+  // What the Editor agent takes the style from; "template" when missing.
+  brandSource: z.enum(["manual", "template"]).optional(),
+  manualUrl: z.string().nullable().optional(), // brand manual, PDF
+  iconUrl: z.string().nullable().optional(), // the brand's icon (favicon)
+  website: z.string().max(300).nullable().optional(), // read for its icon
 });
 export type VideoSettings = z.infer<typeof VideoSettings>;
 

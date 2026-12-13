@@ -13,7 +13,7 @@ import {
   UserRole,
   type CreateSubmissionResponse,
 } from "@truegc/contracts";
-import type { Ai, Files, Store } from "./ports.ts";
+import type { Ai, Files, Renderer, Store } from "./ports.ts";
 import { DEFAULT_ORGANISER_ID } from "./ports.ts";
 import type { Pipeline } from "./pipeline.ts";
 import { ApiError, badRequest, conflict, notFound } from "./errors.ts";
@@ -26,6 +26,7 @@ export interface AppDeps {
   store: Store;
   files: Files;
   ai: Ai;
+  renderer?: Renderer;
   pipeline: Pipeline;
   auth?: Auth;
   /** Set when files are stored on local disk (no Supabase). */
@@ -242,6 +243,8 @@ export function createApp(deps: AppDeps) {
   });
 
   registerCampaignRoutes(app, {
+    ai,
+    renderer: deps.renderer,
     store,
     files,
     pipeline,

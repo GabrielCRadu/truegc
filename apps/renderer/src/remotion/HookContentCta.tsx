@@ -10,13 +10,20 @@ import {
   useCurrentFrame,
   useDelayRender,
 } from "remotion";
-import type { Brand, Caption, Timeline, TransitionKind } from "@truegc/contracts";
+import type { Brand, Caption, ClipLook, Enter, Layer, TextLayer, Timeline, TransitionKind } from "@truegc/contracts";
 import {
   captionSlots,
   FADE_FRAMES,
   fadeInputRange,
+  eased,
   fadeOutInputRange,
   FPS,
+  HEIGHT,
+  mixPose,
+  poseAt,
+  REST_POSE,
+  WIDTH,
+  type Pose,
   layout,
   musicGain,
   SOUND_MAX_FRAMES,
@@ -113,6 +120,161 @@ function outgoingStyle(kind: TransitionKind, p: number): CSSProperties {
 const videoStyle: CSSProperties = { width: "100%", height: "100%", objectFit: "cover" };
 const trimOf = (slot: ClipSlot) => Math.max(0, Math.round(slot.clip.startSec * FPS));
 
+// ---------- Creative edit ----------
+
+const poseStyle = (p: Pose): CSSProperties => ({
+  transform: `translate(${(p.x * WIDTH) / 100}px, ${(p.y * HEIGHT) / 100}px) scale(${p.scale}) rotate(${p.rotate}deg)`,
+  opacity: p.opacity,
+  ...(p.blur > 0 ? { filter: `blur(${p.blur}px)` } : {}),
+});
+
+const gradeFilter = (look?: ClipLook) => {
+  const c = look?.color;
+  return c
+    ? `brightness(${c.brightness ?? 1}) contrast(${c.contrast ?? 1}) saturate(${c.saturate ?? 1}) hue-rotate(${c.hueRotate ?? 0}deg) grayscale(${c.grayscale ?? 0})`
+    : undefined;
+};
+
+const wipeClip = (wipe: Enter["wipe"], p: number): string | undefined => {
+  const rest = `${((1 - p) * 100).toFixed(2)}%`;
+  if (wipe === "left") return `inset(0 0 0 ${rest})`;
+  if (wipe === "right") return `inset(0 ${rest} 0 0)`;
+  if (wipe === "up") return `inset(${rest} 0 0 0)`;
+  if (wipe === "down") return `inset(0 0 ${rest} 0)`;
+  if (wipe === "circle") return `circle(${(p * 75).toFixed(2)}% at 50% 50%)`;
+  return undefined;
+};
+
+// A clip with its own keyframed camera, color grade and way in.
+function LookView({ slot, prev, clipAudio }: { slot: ClipSlot; prev?: ClipSlot; clipAudio: boolean }) {
+  const frame = useCurrentFrame();
+  const look = slot.clip.look!;
+  const enter = look.enter;
+  const frames = enter ? Math.max(1, Math.min(slot.len, Math.round(enter.durationSec * FPS))) : 0;
+  const entering = !!enter && frame < frames;
+  const p = entering ? eased((frame + 1) / frames, enter.ease) : 1;
+  const prevPose = prev ? poseAt(prev.clip.look?.motion, (prev.len - 1) / FPS) : REST_POSE;
+  return (
+    <AbsoluteFill style={{ backgroundColor: "black", overflow: "hidden" }}>
+      {entering && prev && (
+        <AbsoluteFill style={{ filter: gradeFilter(prev.clip.look) }}>
+          <AbsoluteFill style={poseStyle(prevPose)}>
+            <Freeze frame={prev.len - 1}>
+              <OffthreadVideo src={prev.clip.url} trimBefore={trimOf(prev)} muted style={videoStyle} />
+            </Freeze>
+          </AbsoluteFill>
+        </AbsoluteFill>
+      )}
+      <AbsoluteFill style={entering ? { clipPath: wipeClip(enter.wipe, p) } : undefined}>
+        <AbsoluteFill style={entering ? poseStyle(mixPose(enter, REST_POSE, p)) : undefined}>
+          <AbsoluteFill style={{ filter: gradeFilter(look) }}>
+            <AbsoluteFill style={poseStyle(poseAt(look.motion, frame / FPS))}>
+              <OffthreadVideo
+                src={slot.clip.url}
+                trimBefore={trimOf(slot)}
+                muted={!clipAudio}
+                volume={(f) => fadeAt(f, slot.len, 2)}
+                style={videoStyle}
+              />
+            </AbsoluteFill>
+          </AbsoluteFill>
+        </AbsoluteFill>
+      </AbsoluteFill>
+      {enter?.flash && entering && (
+        <AbsoluteFill style={{ backgroundColor: enter.flash, opacity: 1 - (frame + 1) / frames }} />
+      )}
+    </AbsoluteFill>
+  );
+}
+
+function TextContent({ layer }: { layer: TextLayer }) {
+  const sec = useCurrentFrame() / FPS;
+  const s = layer.stagger;
+  if (!s) return <>{layer.text}</>;
+  const parts = s.unit === "word" ? layer.text.split(/(\s+)/) : [...layer.text];
+  let n = 0;
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (!part.trim()) return <span key={i}>{part}</span>;
+        const t = (sec - n++ * s.delaySec) / s.from.durationSec;
+        const pose = t >= 1 ? REST_POSE : mixPose(s.from, REST_POSE, eased(t, s.from.ease));
+        return (
+          <span key={i} style={{ display: "inline-block", ...poseStyle(pose), ...(t < 0 ? { opacity: 0 } : {}) }}>
+            {part}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+function LayerView({ layer }: { layer: Layer }) {
+  const moved = poseStyle(poseAt(layer.motion, useCurrentFrame() / FPS));
+  const box: CSSProperties = {
+    position: "absolute",
+    left: `${layer.x}%`,
+    top: `${layer.y}%`,
+    ...moved,
+    // Centred on x/y first, then moved.
+    transform: `translate(-50%, -50%) ${moved.transform}`,
+  };
+  return (
+    <AbsoluteFill style={{ mixBlendMode: layer.blend ?? "normal", overflow: "hidden" }}>
+      {layer.type === "image" ? (
+        <Img
+          src={layer.src}
+          maxRetries={1}
+          style={{
+            ...box,
+            width: (layer.width * WIDTH) / 100,
+            ...(layer.height ? { height: (layer.height * HEIGHT) / 100, objectFit: "contain" } : {}),
+            maxWidth: "none",
+          }}
+        />
+      ) : layer.type === "shape" ? (
+        <div
+          style={{
+            ...box,
+            width: (layer.width * WIDTH) / 100,
+            height: (layer.height * HEIGHT) / 100,
+            borderRadius: layer.shape === "ellipse" ? "50%" : 0,
+            ...(layer.border ? { border: `${layer.border}px solid ${layer.color}` } : { backgroundColor: layer.color }),
+          }}
+        />
+      ) : (
+        <div
+          style={{
+            ...box,
+            width: "max-content",
+            maxWidth: WIDTH - 80,
+            textAlign: "center",
+            whiteSpace: "pre-wrap",
+            color: layer.color,
+            fontFamily: fontStack(layer.font),
+            fontSize: layer.size,
+            fontWeight: layer.weight ?? 800,
+            lineHeight: 1.05,
+            letterSpacing: layer.letterSpacing ?? 0,
+            textTransform: layer.uppercase ? "uppercase" : "none",
+            ...(layer.background ? { backgroundColor: layer.background, padding: "0.2em 0.4em" } : {}),
+            ...(layer.outline
+              ? { WebkitTextStroke: `${Math.max(2, layer.size / 30)}px ${layer.outline}`, paintOrder: "stroke" }
+              : {}),
+          }}
+        >
+          <TextContent layer={layer} />
+        </div>
+      )}
+    </AbsoluteFill>
+  );
+}
+
+function EditFont({ family, url }: { family: string; url: string }) {
+  useBrandFont(family, url);
+  return null;
+}
+
 // Last frame of the previous part, held still under a slide or zoom.
 function Outgoing({ prev, kind, p }: { prev: ClipSlot; kind: TransitionKind; p: number }) {
   return (
@@ -156,6 +318,7 @@ function ClipView({
   prev,
   kind,
   fadeOutAtEnd,
+  holdAtEnd,
   clipAudio,
 }: {
   slot: ClipSlot;
@@ -163,6 +326,7 @@ function ClipView({
   kind: TransitionKind;
   fadeOutAtEnd: boolean; // last clip with no end card after it
   clipAudio: boolean;
+  holdAtEnd: boolean; // the next part brings its own way in
 }) {
   const frame = useCurrentFrame();
   const len = slot.len;
@@ -175,7 +339,7 @@ function ClipView({
           trimBefore={trimOf(slot)}
           muted={!clipAudio}
           volume={(f) => fadeAt(f, len)}
-          style={{ ...videoStyle, opacity: fadeAt(frame, len) }}
+          style={{ ...videoStyle, opacity: holdAtEnd && frame > len / 2 ? 1 : fadeAt(frame, len) }}
         />
       </AbsoluteFill>
     );
@@ -302,18 +466,27 @@ export function HookContentCta(props: Timeline) {
     <AbsoluteFill style={{ backgroundColor: "black" }}>
       {clips.map((slot, i) => (
         <Sequence key={`${slot.clip.submissionId}-${i}`} from={slot.from} durationInFrames={slot.len}>
-          <ClipView
-            slot={slot}
-            prev={clips[i - 1]}
-            kind={kind}
-            fadeOutAtEnd={i === clips.length - 1 && lay.ctaLen === 0}
-            clipAudio={options.clipAudio}
-          />
+          {slot.clip.look ? (
+            <LookView slot={slot} prev={clips[i - 1]} clipAudio={options.clipAudio} />
+          ) : (
+            <ClipView
+              slot={slot}
+              prev={clips[i - 1]}
+              kind={kind}
+              fadeOutAtEnd={i === clips.length - 1 && lay.ctaLen === 0}
+              holdAtEnd={!!clips[i + 1]?.clip.look?.enter}
+              clipAudio={options.clipAudio}
+            />
+          )}
         </Sequence>
       ))}
       {lay.ctaLen > 0 && (
         <Sequence from={lay.ctaFrom} durationInFrames={lay.ctaLen}>
-          <CtaCard brand={brand} kind={kind} prev={clips[clips.length - 1]} len={lay.ctaLen} />
+          {props.edit?.endCardBackground ? (
+            <AbsoluteFill style={{ backgroundColor: props.edit.endCardBackground }} />
+          ) : (
+            <CtaCard brand={brand} kind={kind} prev={clips[clips.length - 1]} len={lay.ctaLen} />
+          )}
         </Sequence>
       )}
 
@@ -333,8 +506,20 @@ export function HookContentCta(props: Timeline) {
         </Sequence>
       )}
 
+      {/* The editor's layers, in the order given (later ones on top). */}
+      {props.edit?.fonts.map((f) => <EditFont key={f.url} family={f.family} url={f.url} />)}
+      {props.edit?.layers.map((layer) => {
+        const from = Math.min(total - 1, Math.round(layer.startSec * FPS));
+        const len = Math.min(total - from, Math.round((layer.endSec - layer.startSec) * FPS));
+        return len > 0 ? (
+          <Sequence key={layer.id} from={from} durationInFrames={len}>
+            <LayerView layer={layer} />
+          </Sequence>
+        ) : null;
+      })}
+
       {/* Captions only over the clips, one at a time (see captionSlots). */}
-      {options.captions &&
+      {options.captions && !props.edit?.hideCaptions &&
         captionSlots(captions, clipsTotal).map(({ index, from, len }) => (
           <Sequence key={index} from={from} durationInFrames={len}>
             <CaptionView caption={captions[index]!} brand={brand} len={len} />

@@ -1,3 +1,4 @@
+import type { AgentInput, AgentResult, AgentTools, Still } from "@truegc/ai";
 // Small interfaces the routes and the job runner depend on.
 // Production: Supabase. Tests and running without keys: in-memory / local.
 
@@ -195,9 +196,13 @@ export interface Ai {
     brand: Brand,
     clipUrls: Record<string, string>,
   ): Promise<Timeline>;
+  /** The Editor agent: reworks a drafted timeline (throws without its key). */
+  editCreatively(input: AgentInput, tools?: AgentTools): Promise<AgentResult>;
 }
 
 export interface Renderer {
   /** Render a timeline, return the local path of the final mp4. */
   renderCut(timeline: Timeline, opts?: { signal?: AbortSignal }): Promise<string>;
+  /** Run `fn` with a way to look at single frames (jpeg) of the video. */
+  withStills?<T>(base: Timeline, fn: (still: Still) => Promise<T>): Promise<T>;
 }

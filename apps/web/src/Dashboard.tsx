@@ -1,3 +1,5 @@
+import { BrandSource, type BrandSourceValue } from "./BrandSource";
+import { brandSettings } from "./brandSettings";
 import type { Campaign, CampaignStage, CampaignType, QuestRole } from "@truegc/contracts";
 import { useState, type FormEvent } from "react";
 import { api, usePoll } from "./api";
@@ -192,13 +194,14 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
   const kit = usePoll(api.brandKit, "brand-kit", 30_000);
   const [brand, setBrand] = useState<{ primaryColor?: string; accentColor?: string; ctaText?: string; font?: string; transition?: Style["transition"]; style?: string }>({});
   const setLook = (patch: typeof brand) => setBrand((b) => ({ ...b, ...patch }));
+  const [source, setSource] = useState<BrandSourceValue>({ brandSource: "template", website: "" });
   const primaryColor = brand.primaryColor ?? kit.data?.primaryColor ?? "#000000";
   const accentColor = brand.accentColor ?? kit.data?.accentColor ?? "#ffffff";
   const ctaText = brand.ctaText ?? "Join the quest";
   const font = brand.font ?? kit.data?.font ?? "Arial";
   const roles = LAYOUTS[count]!;
   const set = (i: number, patch: Partial<typeof EMPTY>) => setQuests((all) => all.map((q, j) => (j === i ? { ...q, ...patch } : q)));
-  const ready = !!name.trim() && roles.every((_, i) => quests[i]!.title.trim());
+  const ready = !!name.trim() && roles.every((_, i) => quests[i]!.title.trim()) && (source.brandSource === "template" || !!source.manual);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -206,6 +209,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
       const coverUrl = cover ? await api.uploadFile("cover", cover) : null;
       const c = await api.createCampaign({ name: name.trim(), type: count === 1 ? "single" : "multi", coverUrl });
       try {
+        await api.updateCampaign(c.id, { settings: await brandSettings(source) });
         // Without a loaded kit the campaign keeps the defaults the API gave it.
         if (kit.data) {
           await api.updateCampaign(c.id, { settings: { primaryColor, accentColor, ctaText: ctaText.trim() || "Join the quest", ...(brand.transition ? { transition: brand.transition } : {}) } });
@@ -245,6 +249,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
         </div>
         <fieldset className="border-line flex flex-wrap items-end gap-4 rounded-2xl border p-3">
           <legend className="font-display px-2 font-extrabold">Brand kit</legend>
+          <BrandSource value={source} onChange={(patch) => setSource((v) => ({ ...v, ...patch }))} />
           <StylePicker
             active={brand.style}
             onPick={(s) => setLook({ style: s.name, font: s.font, primaryColor: s.primaryColor, accentColor: s.accentColor, transition: s.transition })}

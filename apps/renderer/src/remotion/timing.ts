@@ -1,4 +1,4 @@
-import type { Timeline, TimelineClip, TimelineOptions, TransitionKind } from "@truegc/contracts";
+import type { Ease, Keyframe, Timeline, TimelineClip, TimelineOptions, TransitionKind } from "@truegc/contracts";
 
 // Pure timing helpers shared by the composition and the Node side.
 
@@ -177,4 +177,41 @@ export function captionSlots(
     cursor = end;
   }
   return slots;
+}
+
+// ---------- Creative edit keyframes ----------
+
+export type Pose = { x: number; y: number; scale: number; rotate: number; opacity: number; blur: number };
+export const REST_POSE: Pose = { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, blur: 0 };
+
+export function eased(p: number, ease: Ease = "out"): number {
+  const t = Math.min(1, Math.max(0, p));
+  if (ease === "linear") return t;
+  if (ease === "in") return t * t * t;
+  if (ease === "inOut") return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  if (ease === "overshoot") return 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
+  return 1 - Math.pow(1 - t, 3);
+}
+
+/** Pose between `from` and `to` at eased progress p. Missing values are at rest. */
+export function mixPose(from: Partial<Pose>, to: Partial<Pose>, p: number): Pose {
+  const out = { ...REST_POSE };
+  for (const k of Object.keys(out) as (keyof Pose)[]) {
+    const a = from[k] ?? REST_POSE[k];
+    const b = to[k] ?? REST_POSE[k];
+    out[k] = a + (b - a) * p;
+  }
+  return out;
+}
+
+/** Pose of a keyframed motion at `sec`: held before the first and after the last. */
+export function poseAt(motion: ReadonlyArray<Keyframe> | undefined, sec: number): Pose {
+  if (!motion || motion.length === 0) return REST_POSE;
+  const keys = [...motion].sort((a, b) => a.atSec - b.atSec);
+  const next = keys.findIndex((k) => k.atSec > sec);
+  if (next === 0) return mixPose(keys[0]!, keys[0]!, 1);
+  if (next === -1) return mixPose(keys[keys.length - 1]!, keys[keys.length - 1]!, 1);
+  const a = keys[next - 1]!;
+  const b = keys[next]!;
+  return mixPose(a, b, eased((sec - a.atSec) / (b.atSec - a.atSec), b.ease));
 }

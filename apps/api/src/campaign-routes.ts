@@ -23,13 +23,15 @@ import {
   type Quest,
   type Submission,
 } from "@truegc/contracts";
-import type { Files, Store } from "./ports.ts";
+import type { Ai, Files, Renderer, Store } from "./ports.ts";
 import { DEFAULT_ORGANISER_ID } from "./ports.ts";
 import type { Pipeline } from "./pipeline.ts";
 import { badRequest, conflict, notFound } from "./errors.ts";
+import { registerEditRoutes } from "./edit-routes.ts";
 import {
   bestClip,
   buildCampaignTimeline,
+  carryEdit,
   criteriaFromFields,
   defaultSettings,
   partQuests,
@@ -40,6 +42,8 @@ import {
 } from "./campaign-rules.ts";
 
 export interface CampaignDeps {
+  ai: Ai;
+  renderer?: Renderer;
   store: Store;
   files: Files;
   pipeline: Pipeline;
@@ -331,7 +335,7 @@ export function registerCampaignRoutes(app: Hono, deps: CampaignDeps) {
         parts.push(await partFor(quest, s, clip.startSec, clip.endSec));
       }
     }
-    const next = await timelineFor(campaign, parts);
+    const next = carryEdit(timeline, await timelineFor(campaign, parts));
     return c.json(await store.updateCut(cut.id, { timeline: next, status: "DRAFT", videoUrl: null, error: null }));
   });
 
@@ -349,11 +353,13 @@ export function registerCampaignRoutes(app: Hono, deps: CampaignDeps) {
       if (s && q) parts.push(await partFor(q, s, clip.startSec, clip.endSec));
     }
     if (parts.length === 0) throw conflict("the timeline has no usable clips");
-    const timeline = await timelineFor(campaign, parts);
+    const timeline = carryEdit(cut.timeline!, await timelineFor(campaign, parts));
     const updated = await store.updateCut(cut.id, { status: "RENDERING", timeline, error: null, videoUrl: null });
     pipeline.enqueueCut(cut.id);
     return c.json(updated, 202);
   });
+
+  registerEditRoutes(app, { ...deps, campaignCutOr404, campaignOr404, partFor, timelineFor });
 
   // ---------- Phone: feed and profile ----------
 

@@ -10,6 +10,7 @@ import { fileCache } from "./analysis/cache";
 import { createGeminiPort } from "./analysis/gemini";
 import { criteriaFromText } from "./analysis/criteria";
 import { editTimeline } from "./editor/editor";
+import { runEditorAgent, type AgentInput, type AgentResult, type AgentTools } from "./editor/agent";
 import { eligibleByScore, rankWithModel } from "./analysis/rank";
 
 export { QUALITY_THRESHOLDS, checkQuality } from "./quality/index";
@@ -21,6 +22,23 @@ import type {
   Timeline,
   TimelineClip,
 } from "@truegc/contracts";
+
+export { uploadedPicture, type Asset } from "./editor/site-assets";
+export type { AgentClip, AgentInput, AgentResult, AgentTools, Still } from "./editor/agent";
+
+/**
+ * The Editor as an agent: it looks at the footage and reworks a drafted
+ * timeline with its own tools. Claude with ANTHROPIC_API_KEY only; there is no
+ * stub, so it throws unless AI_MODE=real and the key is set.
+ */
+export async function editCreatively(input: AgentInput, tools: AgentTools = {}): Promise<AgentResult> {
+  if (process.env.AI_MODE !== "real") throw new Error("the editor agent needs AI_MODE=real");
+  return runEditorAgent(input, {
+    ...tools,
+    apiKey: process.env.ANTHROPIC_API_KEY ?? "",
+    model: process.env.ANTHROPIC_MODEL || undefined,
+  });
+}
 
 /** Organiser free text -> criteria. AI_MODE=real: one Gemini call, stub if it fails. */
 export async function questToCriteria(text: string): Promise<Criterion[]> {

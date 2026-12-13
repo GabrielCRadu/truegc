@@ -1,12 +1,14 @@
 import type { Campaign, Cut } from "@truegc/contracts";
 import { useEffect, useState } from "react";
 import { agentsFor, type Agent } from "./Agents";
+import { AiEdit } from "./AiEdit";
 import { api, usePoll } from "./api";
 import { Character, type Role } from "./Characters";
 import { clipsOf, loadCampaign, renderVersion, type CampaignData } from "./data";
 import { fontUrl, loadFonts, STYLES, type Style } from "./looks";
 import { SequencePreview, type PreviewClip, type PreviewLook } from "./Preview";
 import { StylePicker } from "./StylePicker";
+import { Thumbnail, videoSrc } from "./Thumbnail";
 import { ErrorText, Poster, useAction } from "./ui";
 
 const STEP_MS = 2400;
@@ -128,7 +130,7 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
 
         <div className="px-3">
           {!style && cut?.videoUrl ? (
-            <video key={cut.videoUrl} src={`${cut.videoUrl}#t=1`} controls playsInline loop className="mx-auto aspect-[9/16] max-h-[56vh] w-full rounded-2xl bg-black" />
+            <video key={cut.videoUrl} src={videoSrc(cut)} poster={cut.timeline?.thumbnail?.url} controls playsInline loop className="mx-auto aspect-[9/16] max-h-[56vh] w-full rounded-2xl bg-black" />
           ) : sequence.length ? (
             <SequencePreview clips={sequence} look={look} />
           ) : (
@@ -159,6 +161,8 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
               ))}
             </div>
           )}
+          {cut?.timeline && <Thumbnail cut={cut} onChange={live.refresh} />}
+          {sequence.length > 0 && <AiEdit campaign={c} cut={cut} onNewCut={(id) => (setVersionId(id), setStyle(undefined), live.refresh())} />}
           <StylePicker active={activeStyle} onPick={setStyle} />
           <ErrorText>{error ?? live.error}</ErrorText>
         </div>

@@ -187,3 +187,20 @@ export function segmentFor(sub: Submission, startSec?: number, endSec?: number):
   }
   return { startSec: start, endSec: end };
 }
+
+/**
+ * A rebuilt timeline keeps what the Editor agent added: each clip's look (by
+ * submission) and, unless a clip changed, the layers placed over the video.
+ */
+export function carryEdit(prev: Timeline, next: Timeline): Timeline {
+  const looks = new Map(prev.clips.map((c) => [c.submissionId, c.look]));
+  const same =
+    prev.clips.length === next.clips.length &&
+    prev.clips.every((c, i) => c.submissionId === next.clips[i]!.submissionId);
+  return {
+    ...next,
+    clips: next.clips.map((c) => (looks.get(c.submissionId) ? { ...c, look: looks.get(c.submissionId) } : c)),
+    ...(prev.edit && same ? { edit: prev.edit } : {}),
+    ...(prev.thumbnail ? { thumbnail: prev.thumbnail } : {}),
+  };
+}

@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { Timeline } from "@truegc/contracts";
+import type { Layer, Timeline } from "@truegc/contracts";
 
 const DOWNLOAD_TIMEOUT_MS = 4 * 60_000; // per try
 const DOWNLOAD_TRIES = 3; // in total
@@ -274,6 +274,8 @@ export function mediaToDownload(timeline: Timeline): Map<string, MediaKind> {
   add(timeline.music?.url, "music");
   add(timeline.transition?.soundUrl, "sound");
   add(timeline.brand.fontUrl, "font");
+  for (const f of timeline.edit?.fonts ?? []) add(f.url, "font");
+  for (const layer of timeline.edit?.layers ?? []) if (layer.type === "image") add(layer.src, "logo");
   return media;
 }
 
@@ -295,6 +297,17 @@ export function applyOptionalMedia(local: Timeline, localUrl: ReadonlyMap<string
   const font = resolve(local.brand.fontUrl, "brand font");
   if (font) local.brand.fontUrl = font;
   else delete local.brand.fontUrl;
+  if (local.edit) {
+    local.edit.fonts = local.edit.fonts.flatMap((f) => {
+      const url = resolve(f.url, `font ${f.family}`);
+      return url ? [{ ...f, url }] : [];
+    });
+    local.edit.layers = local.edit.layers.flatMap<Layer>((layer) => {
+      if (layer.type !== "image") return [layer];
+      const src = resolve(layer.src, `picture ${layer.id}`);
+      return src ? [{ ...layer, src }] : [];
+    });
+  }
   if (local.music) {
     const music = resolve(local.music.url, "music");
     if (music) local.music = { ...local.music, url: music };

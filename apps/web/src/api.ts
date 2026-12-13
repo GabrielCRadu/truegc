@@ -17,6 +17,15 @@ import type {
 } from "@truegc/contracts";
 import { useEffect, useState } from "react";
 
+/** One run of the Editor agent; the new version is `cutId`. */
+export interface EditJob {
+  id: string;
+  status: "RUNNING" | "DONE" | "FAILED";
+  steps: string[];
+  cutId?: string;
+  error?: string;
+}
+
 export const API = import.meta.env.VITE_API_URL ?? "http://localhost:8787";
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -55,6 +64,10 @@ export const api = {
   draftCut: (campaignId: string) => call<Cut>("POST", `/campaigns/${campaignId}/cuts`),
   swap: (cutId: string, index: number, body: SwapPartBody) => call<Cut>("PUT", `/cuts/${cutId}/parts/${index}`, body),
   render: (cutId: string) => call<Cut>("POST", `/cuts/${cutId}/render`),
+  editCut: (cutId: string, wish: { brief?: string }) => call<EditJob>("POST", `/cuts/${cutId}/edit`, wish),
+  /** With a url: the organiser's picture. Without: the agents suggest one. */
+  thumbnail: (cutId: string, url?: string) => call<Cut>("POST", `/cuts/${cutId}/thumbnail`, { url }),
+  editJob: (jobId: string) => call<EditJob>("GET", `/edits/${jobId}`),
   approve: (cutId: string) => call<Cut>("POST", `/cuts/${cutId}/approve`),
   exportUrl: (cutId: string, kind: "raw" | "resolve") => `${API}/cuts/${cutId}/export/${kind}.zip`,
 

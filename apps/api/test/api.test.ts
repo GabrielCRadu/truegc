@@ -402,3 +402,65 @@ test("sign-in: code creates one account per email, only with the current terms",
   assert.equal(again.body.id, first.body.id);
   assert.equal((await call("POST", "/auth/consent", { userId: first.body.id, termsVersion: "test" })).status, 204);
 });
+
+test("editor agent: style source is the campaign's, the edit survives a render", async () => {
+  const seen: any[] = [];
+  const { call, pipeline, upload } = await setup({
+    async editCreatively(input) {
+      seen.push(input);
+      return {
+        timeline: { ...input.timeline, edit: { layers: [], fonts: [], notes: "done" } },
+        notes: "done",
+        usage: { turns: 1, inputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 0 },
+      };
+    },
+  });
+  const cid = (await call<any>("POST", "/campaigns", { name: "Solo", type: "single" })).body.id;
+  const q = (await call<Quest>("POST", `/campaigns/${cid}/quests`, { title: "Selfie" })).body;
+  await call("POST", `/campaigns/${cid}/publish`);
+  await upload(q.id, "a");
+  await pipeline.idle();
+  const draft = (await call<Cut>("POST", `/campaigns/${cid}/cuts`)).body;
+  const run = async () => {
+    let job = (await call<any>("POST", `/cuts/${draft.id}/edit`, {})).body;
+    while (job.status === "RUNNING") {
+      await new Promise((r) => setTimeout(r, 10));
+      job = (await call<any>("GET", `/edits/${job.id}`)).body;
+    }
+    return job;
+  };
+
+  await call("PATCH", `/campaigns/${cid}`, { settings: { brandSource: "manual" } });
+  const missing = await run();
+  assert.equal(missing.status, "FAILED");
+  assert.match(missing.error, /brand manual/);
+  assert.equal(seen.length, 0);
+
+  await call("PATCH", `/campaigns/${cid}`, { settings: { brandSource: "template" } });
+  const done = await run();
+  assert.equal(done.status, "DONE", done.error);
+  assert.equal(seen[0].manual, undefined);
+  assert.equal(seen[0].campaign, "Solo");
+  await pipeline.idle();
+  const made = (await call<Cut>("GET", `/cuts/${done.cutId}`)).body;
+  assert.equal(made.status, "READY", made.error ?? "");
+  assert.equal(made.timeline!.edit!.notes, "done");
+  await call("POST", `/cuts/${done.cutId}/render`);
+  await pipeline.idle();
+  assert.equal((await call<Cut>("GET", `/cuts/${done.cutId}`)).body.timeline!.edit!.notes, "done");
+});
+
+test("thumbnail: the organiser's upload is stored on the cut and survives a render", async () => {
+  const { call, pipeline, upload } = await setup();
+  const cid = (await call<any>("POST", "/campaigns", { name: "Solo", type: "single" })).body.id;
+  const q = (await call<Quest>("POST", `/campaigns/${cid}/quests`, { title: "Selfie" })).body;
+  await call("POST", `/campaigns/${cid}/publish`);
+  await upload(q.id, "a");
+  await pipeline.idle();
+  const draft = (await call<Cut>("POST", `/campaigns/${cid}/cuts`)).body;
+  const set = await call<Cut>("POST", `/cuts/${draft.id}/thumbnail`, { url: "https://example.org/t.jpg" });
+  assert.deepEqual(set.body.timeline!.thumbnail, { url: "https://example.org/t.jpg", source: "upload" });
+  await call("POST", `/cuts/${draft.id}/render`);
+  await pipeline.idle();
+  assert.equal((await call<Cut>("GET", `/cuts/${draft.id}`)).body.timeline!.thumbnail?.source, "upload");
+});

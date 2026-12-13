@@ -248,3 +248,27 @@ CLAUDE.md for: music bed, FCPXML export, phone feed.
   ANTHROPIC_API_KEY only. No key, refusal or bad answer fails the cut; there is
   no fallback. AI_MODE=stub keeps the placeholder timeline (no model).
 - Campaign cuts are still built by the API without the Editor (Dev A).
+
+## 2026-12-13 - The Editor is an agent with tools (campaign cuts)
+
+- The script still drafts every campaign cut. "Edit with AI" hands a copy of
+  the draft to Claude (ANTHROPIC_API_KEY only, AI_MODE=real, no stub), which
+  works with tools: looks at frames, trims, moves the camera, designs the way
+  into each clip, sets type, draws SVG, places the website's icon, designs the
+  end card and previews its own work. The result is a new version of the cut.
+- Contracts (additive): TimelineClip.look, Timeline.edit (layers, fonts,
+  endCardBackground, hideCaptions, notes).
+- Renderer: draws them, and withStills() gives single frames. Dev A's folders
+  apps/renderer and apps/api were changed for this; Dev A must pull before
+  rendering a cut edited this way, or the edits are dropped.
+- API: POST /cuts/:id/edit {brief?, website?} and GET /edits/:id (jobs are
+  in memory). The website is read for its icon and share image only.
+- Restraint is enforced in code, not only asked for: 16 layers, 4 at once
+  over the footage, 2 added fonts, one flash, color correction only, small
+  camera moves.
+- Two sources of style, chosen per campaign (settings.brandSource): "manual"
+  (a PDF uploaded to the brand bucket, which is public by url) or "template"
+  (the campaign colors, the organiser's font and logo, an icon file or website).
+- Thumbnails live in Timeline.thumbnail (jsonb, no migration): the organiser
+  uploads one, or POST /cuts/:id/thumbnail takes the frame where the Criteria
+  agent saw the hook quest done; the Editor agent picks its own when it edits.

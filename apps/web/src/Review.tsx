@@ -1,9 +1,11 @@
 import type { BrandKit, Campaign, Cut, Quest, Submission, Timeline as CutTimeline, TimelineClip } from "@truegc/contracts";
 import { useEffect, useRef, useState } from "react";
+import { AiEdit } from "./AiEdit";
 import { api, usePoll } from "./api";
 import { ROLE_NAME } from "./Campaign";
 import { loadCampaign, renderVersion, type CampaignData } from "./data";
 import { SequencePreview, type PreviewClip, type PreviewLook } from "./Preview";
+import { Thumbnail, videoSrc } from "./Thumbnail";
 import { ErrorText, Modal, Progress, useAction } from "./ui";
 
 const seconds = (c: TimelineClip) => Math.max(0.1, c.endSec - c.startSec);
@@ -155,7 +157,7 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
             </button>
           </div>
           {final ? (
-            <video key={cut.videoUrl} src={`${cut.videoUrl}#t=1`} controls playsInline className="mx-auto aspect-[9/16] max-h-[56vh] w-full rounded-2xl bg-black" />
+            <video key={cut.videoUrl} src={videoSrc(cut)} poster={cut.timeline?.thumbnail?.url} controls playsInline className="mx-auto aspect-[9/16] max-h-[56vh] w-full rounded-2xl bg-black" />
           ) : sequence.length ? (
             <SequencePreview clips={sequence} look={look} jump={jump} />
           ) : (
@@ -176,7 +178,9 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
               ))}
             </div>
           )}
-          <button className="btn w-full" disabled={busy || rendering || ready === 0} onClick={render}>
+          {cut?.timeline && <Thumbnail cut={cut} onChange={refresh} />}
+          <AiEdit campaign={c} cut={cut} onNewCut={(id) => (setShownCut(id), setView(undefined), setPicks({}), refresh())} />
+          <button className="btn-ghost w-full" disabled={busy || rendering || ready === 0} onClick={render}>
             {changed ? "Render with these clips" : "Render new version"}
           </button>
           <div className="flex gap-2">

@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Timeline } from "@truegc/contracts";
-import { COMPOSITION_ID } from "./remotion/timing";
+import { COMPOSITION_ID, FPS } from "./remotion/timing";
 import { RenderCancelledError, throwIfCancelled, withLocalMedia } from "./local-media";
 
 export { COMPOSITION_ID, totalFrames, FPS, WIDTH, HEIGHT, CTA_SEC } from "./remotion/timing";
@@ -232,4 +232,55 @@ export async function renderCut(
   } finally {
     signal?.removeEventListener("abort", onAbort);
   }
+}
+
+/** One frame of a timeline as a small jpeg. */
+/** `scale` 1 is the full 1080x1920 frame. */
+export type Still = (timeline: Timeline, atSec: number, scale?: number) => Promise<Buffer>;
+
+/**
+ * Run `fn` with a `still` function for looking at frames while a cut is being
+ * edited. The clips and brand media of `base` are downloaded once; later
+ * timelines may change trims, looks and layers but keep the same clips.
+ */
+export async function withStills<T>(
+  base: Timeline,
+  fn: (still: Still) => Promise<T>,
+  opts: { signal?: AbortSignal } = {},
+): Promise<T> {
+  const parsed = Timeline.parse(base);
+  const serveUrl = await untilAborted(getBundle(), opts.signal);
+  const { selectComposition, renderStill } = await import("@remotion/renderer");
+  const browser = browserOptions();
+  return withLocalMedia(
+    parsed,
+    async (local) => {
+      const localClip = new Map(local.clips.map((c) => [c.submissionId, c.url]));
+      const still: Still = async (timeline, atSec, scale = 0.33) => {
+        const t = Timeline.parse(timeline);
+        const inputProps: Timeline = {
+          ...t,
+          clips: t.clips.map((c) => ({ ...c, url: localClip.get(c.submissionId) ?? c.url })),
+          brand: local.brand,
+          music: undefined,
+          transition: t.transition ? { kind: t.transition.kind } : undefined,
+        };
+        const shared = { serveUrl, inputProps, timeoutInMilliseconds: RENDER_TIMEOUT_MS, ...browser };
+        const composition = await selectComposition({ ...shared, id: COMPOSITION_ID });
+        const frame = Math.min(composition.durationInFrames - 1, Math.max(0, Math.round(atSec * FPS)));
+        const { buffer } = await renderStill({
+          ...shared,
+          composition,
+          frame,
+          imageFormat: "jpeg",
+          jpegQuality: scale < 1 ? 70 : 90,
+          scale,
+          output: null,
+        });
+        return buffer!;
+      };
+      return fn(still);
+    },
+    opts.signal,
+  );
 }
