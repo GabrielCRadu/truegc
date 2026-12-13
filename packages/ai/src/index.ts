@@ -4,6 +4,7 @@
 // That is AI_MODE=real. Otherwise all are stubs with no network.
 
 import { createHash } from "node:crypto";
+import { MIN_CUT_SCORE } from "@truegc/contracts";
 import { fileURLToPath } from "node:url";
 import { createAnalyzer } from "./analysis/analyze";
 import { fileCache } from "./analysis/cache";
@@ -56,14 +57,14 @@ export async function questToCriteria(text: string): Promise<Criterion[]> {
   ];
 }
 
-const PRIMARY_MODEL = "gemini-flash-latest";
+const BACKUP_MODEL = "gemini-flash-latest";
 
-/** The better model first, the cheap one as backup when it is out of quota or down. */
+/** The cheap model judges (its free quota is large enough); the bigger one is the backup. */
 function geminiOptions(): GeminiOptions {
   return {
     apiKey: process.env.GEMINI_API_KEY ?? "",
-    model: process.env.GEMINI_MODEL || PRIMARY_MODEL,
-    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || DEFAULT_MODEL,
+    model: process.env.GEMINI_MODEL || DEFAULT_MODEL,
+    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || BACKUP_MODEL,
     quotaPauseMs: 30_000,
   };
 }
@@ -93,7 +94,8 @@ export async function analyzeClip(
   // Stable pseudo-random value per file so scores differ between clips.
   const h = createHash("sha1").update(filePath).digest();
   const r = (i: number) => (h[i] ?? 0) / 255;
-  const score = Math.round(40 + r(0) * 60);
+  // Placeholder clips stay above MIN_CUT_SCORE, so cuts work without a model.
+  const score = Math.round(MIN_CUT_SCORE + r(0) * (100 - MIN_CUT_SCORE));
 
   return {
     submissionId,

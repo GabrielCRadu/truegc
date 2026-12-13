@@ -63,6 +63,7 @@ function gateRejected(submissionId: string, quest: Quest, quality: Quality): Ana
 
 /** A clip the Safety agent rejected is never checked against the criteria. */
 const REJECTED: Omit<GeminiOutput, "safety"> = {
+  lensCovered: false,
   topic: { level: 0 },
   criteria: [],
   roles: { hook: 0, content: 0, cta: 0 },

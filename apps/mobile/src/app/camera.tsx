@@ -3,6 +3,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import * as Brightness from "expo-brightness";
 import { CameraView, useCameraPermissions, useMicrophonePermissions, type CameraType } from "expo-camera";
 import { router, useLocalSearchParams } from "expo-router";
+import { Accelerometer } from "expo-sensors";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Linking, PanResponder, Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -20,6 +21,27 @@ const W = "#FFFFFF";
 const MAX_SEC = 30;
 const MIN_SEC = 3;
 
+/**
+ * Which side the phone is turned to: -1 or 1 when held sideways, 0 upright.
+ * The app is locked to portrait, so only gravity can tell.
+ */
+function useSideways() {
+  const [side, setSide] = useState<-1 | 0 | 1>(0);
+  useEffect(() => {
+    Accelerometer.setUpdateInterval(200);
+    const sub = Accelerometer.addListener(({ x, y }) => {
+      setSide((now) => {
+        if (Math.abs(x) > 0.7 && Math.abs(y) < 0.5) return x > 0 ? 1 : -1;
+        if (Math.abs(y) > 0.7 && Math.abs(x) < 0.5) return 0;
+        // Flat or in between: keep the last answer, no flicker.
+        return now;
+      });
+    });
+    return () => sub.remove();
+  }, []);
+  return side;
+}
+
 export default function Camera() {
   const { questId } = useLocalSearchParams<{ questId: string }>();
   const cam = useRef<CameraView>(null);
@@ -34,6 +56,7 @@ export default function Camera() {
   const [elapsed, setElapsed] = useState(0);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(0); // 0..1, set by pinching
+  const side = useSideways();
 
   const zoomNow = useRef(0);
   zoomNow.current = zoom;
@@ -186,6 +209,16 @@ export default function Camera() {
       <View style={StyleSheet.absoluteFill} {...pinchZoom.panHandlers} />
       <StatusBar style={screenFlash ? "dark" : "light"} />
       {screenFlash && <View pointerEvents="none" style={s.flash} />}
+      {/* Clips are cut into a vertical video. Turned so it reads while sideways. */}
+      {side !== 0 && (
+        <View style={s.turnWrap} pointerEvents="none">
+          {/* Android and iOS report gravity on x with opposite signs. */}
+          <View style={[s.turn, { transform: [{ rotate: side > 0 === (Platform.OS === "android") ? "90deg" : "-90deg" }] }]} accessibilityLiveRegion="assertive">
+            <MaterialCommunityIcons name="phone-rotate-portrait" size={40} color="#000" />
+            <Text style={[type.headline, { color: "#000" }]}>{t.camera.upright}</Text>
+          </View>
+        </View>
+      )}
       <SafeAreaView style={s.overlay} pointerEvents="box-none">
         <View>
           <View style={s.track}>
@@ -207,11 +240,6 @@ export default function Camera() {
               <IconButton name="zap" active={torch} label={torch ? t.camera.torchOff : t.camera.torchOn} onPress={() => setTorch((v) => !v)} />
               <IconButton name="flip" label={t.camera.flip} disabled={recording} onPress={() => setFacing((f) => (f === "back" ? "front" : "back"))} />
             </View>
-          </View>
-          {/* Clips are cut into a vertical video. */}
-          <View style={s.upright} pointerEvents="none">
-            <Feather name="smartphone" size={16} color={W} />
-            <Text style={[type.label, { color: W }]}>{t.camera.upright}</Text>
           </View>
         </View>
 
@@ -278,7 +306,8 @@ const s = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 },
   timer: { flexDirection: "row", alignItems: "center", gap: 8, height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: "rgba(0,0,0,0.6)" },
   recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#000" },
-  upright: { alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: "rgba(0,0,0,0.6)" },
+  turnWrap: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", zIndex: 1 },
+  turn: { alignItems: "center", gap: 10, paddingVertical: 18, paddingHorizontal: 22, borderRadius: 20, backgroundColor: W },
   icon: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" },
   panel: { backgroundColor: "rgba(0,0,0,0.72)", borderRadius: 18, padding: 14, gap: 8 },
   stepText: { ...type.body, fontSize: 15, lineHeight: 21, color: W },

@@ -272,3 +272,9 @@ CLAUDE.md for: music bed, FCPXML export, phone feed.
 - Thumbnails live in Timeline.thumbnail (jsonb, no migration): the organiser
   uploads one, or POST /cuts/:id/thumbnail takes the frame where the Criteria
   agent saw the hook quest done; the Editor agent picks its own when it edits.
+
+## Judging model (Dev A, 2026-12-13)
+
+- Demo runs on flash-lite (flash free quota runs out after a few clips), flash
+  is only the backup. The two were never compared on the same clips.
+  Replaces the earlier GEMINI_MODEL=gemini-flash-latest note.

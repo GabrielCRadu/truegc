@@ -7,6 +7,7 @@ const W_STEADY = 20;
 const W_SHARP = 10;
 const W_SOUND = 5;
 const W_HOOK = 15;
+const COVERED_PENALTY = 30;
 
 const unit = (n: number) => Math.min(1, Math.max(0, n));
 
@@ -26,5 +27,7 @@ export function computeScore(input: { criteria: CriterionResult[]; quality: Qual
   const steady = W_STEADY * (1 - unit(((quality.shakeScore ?? 0) - 3) / 7));
   const sharp = W_SHARP * (1 - unit((quality.blurScore - 9) / 5));
   const sound = quality.loudnessLufs <= SILENT_LUFS ? 0 : W_SOUND;
-  return Math.min(100, Math.round(MIN_CUT_SCORE + steady + sharp + sound + W_HOOK * unit(roles.hook)));
+  const total = Math.min(100, Math.round(MIN_CUT_SCORE + steady + sharp + sound + W_HOOK * unit(roles.hook)));
+  // A finger over the lens ranks the clip below clean ones without removing it.
+  return quality.lensCovered ? Math.max(MIN_CUT_SCORE, total - COVERED_PENALTY) : total;
 }

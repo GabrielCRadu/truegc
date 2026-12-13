@@ -73,6 +73,7 @@ export const Quality = z.object({
   loudnessLufs: z.number(),
   durationSec: z.number(),
   shakeScore: z.number().optional(), // camera jitter, 0 = still
+  lensCovered: z.boolean().optional(), // something in front of the lens: lowers the score
   ok: z.boolean(),
   reason: z.string().optional(),
 });

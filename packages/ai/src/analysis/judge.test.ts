@@ -42,3 +42,23 @@ describe("judging", () => {
     assert.equal(a.transcript, "ce faceti");
   });
 });
+
+describe("a covered lens", () => {
+  const run = (lensCovered: boolean, shakeScore = 1) =>
+    toAnalysis({
+      submissionId: "s",
+      quest,
+      quality: { ...quality, shakeScore },
+      output: { ...output([part(true)]), lensCovered },
+      transcript: { segments: [{ startSec: 1, text: "hai la noi" }] },
+    });
+
+  it("lowers the score but keeps a good clip in the running", () => {
+    const [clean, covered] = [run(false), run(true)];
+    assert.equal(covered.quality.ok, true);
+    assert.equal(covered.quality.lensCovered, true);
+    assert.match(covered.quality.reason!, /lens/);
+    assert.equal(covered.score, clean.score - 30);
+    assert.equal(run(true, 10).score, 50);
+  });
+});

@@ -10,6 +10,7 @@ const Part = z.object({ part: z.string(), evidence: z.string(), atSec: z.number(
 export const GeminiResponse = z.object({
   safety: Safety,
   observations: z.array(z.object({ atSec: z.number(), what: z.string() })),
+  lensCovered: z.boolean(),
   topic: z.object({ seen: z.string(), level: z.number() }),
   criteria: z.array(z.object({ id: z.string(), parts: z.array(Part), confidence: z.number() })),
   roles: Roles,
@@ -26,6 +27,7 @@ const text = z.string().nullish().transform((v) => v ?? "");
 export const GeminiOutput = z.object({
   safety: z.object({ rejected: z.boolean(), brandSafe: z.boolean(), reason: text }),
   // Missing means not seen: a lazy answer can only lower a score.
+  lensCovered: z.boolean().default(false),
   topic: z.object({ level: num }).default({ level: 0 }),
   criteria: z.array(
     z.object({
@@ -101,7 +103,11 @@ export function toAnalysis(input: {
   output: GeminiOutput;
   transcript?: Transcript;
 }): Analysis {
-  const { submissionId, quest, quality, output, transcript } = input;
+  const { submissionId, quest, output, transcript } = input;
+  // ffmpeg cannot tell a finger from the scene; the judge can. Badly filmed, not unusable.
+  const quality = output.lensCovered
+    ? { ...input.quality, lensCovered: true, reason: [input.quality.reason, "lens partly covered (flag only)"].filter(Boolean).join("; ") }
+    : input.quality;
   const duration = quality.durationSec;
   const heard = transcript?.segments.map((s) => s.text.trim()).join(" ").trim() ?? "";
 

@@ -18,7 +18,16 @@ Implemented from docs/superpowers/plans/2026-12-13-stricter-clip-judging.md.
 
 ## Backup model
 
-`GEMINI_MODEL` (default flash) answers first, `GEMINI_FALLBACK_MODEL` (default
-flash-lite) when it is out of quota or down; when both are, one more try after
+`GEMINI_MODEL` (default flash-lite) answers first, `GEMINI_FALLBACK_MODEL`
+(default flash) when it is out of quota or down; when both are, one more try after
 30 s. Model text is now written in Romanian. Check that the two models agree:
 `pnpm --filter @truegc/ai compare-models <quest.json> <clip...>`.
+
+## Tuning on the real clips (2026-12-13)
+
+- A finger on the lens is bad filming, not a reason to drop the clip:
+  `Quality.lensCovered` takes 30 points, never below `MIN_CUT_SCORE`.
+- flash-lite failed two of three clips of the same entrance. The judge now says
+  arches and doorways people go through are an entrance, also inside; the
+  example that described those clips as "not the gate" is gone.
+- All stored clips were judged again with these rules.
