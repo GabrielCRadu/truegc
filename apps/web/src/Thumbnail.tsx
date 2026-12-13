@@ -10,7 +10,7 @@ export function Thumbnail({ cut, onChange }: { cut: Cut; onChange: () => void })
   const picture = cut.timeline?.thumbnail;
   return (
     <section className="space-y-2">
-      <div className="flex items-center justify-center gap-3">
+      <div className="flex items-center gap-3">
         {picture && (
           <a href={picture.url} target="_blank" rel="noreferrer">
             <img src={picture.url} alt="Thumbnail" className="border-line h-24 w-14 rounded-lg border object-cover" />

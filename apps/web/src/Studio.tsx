@@ -114,31 +114,44 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
       live.refresh();
     });
 
-  return (
-    <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)_220px]">
-      <article className="card mx-auto w-full max-w-md overflow-hidden !p-0 lg:order-2">
-        <header className="flex items-center gap-3 px-4 py-3">
-          <Poster campaign={c} className="h-9 w-9 rounded-full" />
-          <div className="min-w-0">
-            <h2 className="truncate">{c.name}</h2>
-            <p className="text-muted text-xs">{rendering ? "Rendering..." : cut?.status === "APPROVED" ? "Approved" : cut ? "Waiting for approval" : "Not rendered yet"}</p>
-          </div>
-          <a className="text-muted hover:text-ink ml-auto text-sm font-semibold" href={`#/campaign/${c.id}/review`}>
-            Edit
-          </a>
-        </header>
+  const status = rendering ? "Rendering..." : cut?.status === "APPROVED" ? "Approved" : cut ? "Waiting for approval" : "Not rendered yet";
+  const toggle = (key: "music" | "logoOverlay" | "captions" | "endCard" | "clipAudio", label: string) => (
+    <label key={key} className="row cursor-pointer !font-normal">
+      {label}
+      <input type="checkbox" className="switch" checked={c.settings[key]} disabled={busy} onChange={(e) => void run(async () => (await api.updateCampaign(c.id, { settings: { [key]: e.target.checked } }), live.refresh()))} />
+    </label>
+  );
 
-        <div className="px-3">
+  return (
+    <div className="space-y-10">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_390px_minmax(0,1fr)]">
+        <aside className="order-2 lg:order-1">
+          <h2 className="eyebrow mb-1">Picture</h2>
+          {toggle("logoOverlay", "Logo overlay")}
+          {toggle("captions", "Captions")}
+          {toggle("endCard", "End card")}
+        </aside>
+
+        <div className="order-1 mx-auto w-full max-w-[390px] space-y-4 lg:order-2">
+          <header className="flex items-center gap-3">
+            <Poster campaign={c} className="h-10 w-10 shrink-0 rounded-lg" />
+            <div className="min-w-0">
+              <h2 className="truncate text-lg">{c.name}</h2>
+              <p className="text-muted text-xs">{status}</p>
+            </div>
+            <a className="btn-ghost ml-auto !min-h-8 !px-3 text-[13px]" href={`#/campaign/${c.id}/review`}>
+              Open review
+            </a>
+          </header>
+
           {!style && cut?.videoUrl ? (
-            <video key={cut.videoUrl} src={videoSrc(cut)} poster={cut.timeline?.thumbnail?.url} controls playsInline loop className="mx-auto aspect-[9/16] max-h-[56vh] w-full rounded-2xl bg-black" />
+            <video key={cut.videoUrl} src={videoSrc(cut)} poster={cut.timeline?.thumbnail?.url} controls playsInline loop className="border-line aspect-[9/16] max-h-[68vh] w-full rounded-2xl border bg-black" />
           ) : sequence.length ? (
             <SequencePreview clips={sequence} look={look} />
           ) : (
-            <div className="bg-base text-muted grid aspect-[9/16] place-items-center rounded-2xl text-sm">No clips yet</div>
+            <div className="bg-base text-muted border-line grid aspect-[9/16] place-items-center rounded-2xl border text-sm">No clips yet</div>
           )}
-        </div>
 
-        <div className="space-y-3 px-4 py-4">
           <div className="flex items-center gap-2">
             <button className="btn" disabled={busy || cut?.status !== "READY" || !!style} onClick={() => cut && void run(async () => (await api.approve(cut.id), live.refresh()))}>
               {cut?.status === "APPROVED" ? "Approved" : "Approve"}
@@ -152,59 +165,93 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
               </a>
             )}
           </div>
+
           {playable.length > 1 && (
-            <div className="flex justify-center gap-2">
-              {playable.map((v, i) => (
-                <button key={v.id} aria-pressed={v.id === cut?.id} onClick={() => (setVersionId(v.id), setStyle(undefined))} className={`text-xs font-semibold ${v.id === cut?.id ? "text-ink" : "text-muted"}`}>
-                  V{i + 1}
-                </button>
-              ))}
+            <div className="flex items-center gap-3">
+              <span className="eyebrow">Version</span>
+              <div role="group" aria-label="Version" className="border-line flex min-w-0 gap-0.5 overflow-x-auto rounded-lg border p-0.5">
+                {playable.map((v, i) => (
+                  <button key={v.id} aria-pressed={v.id === cut?.id} onClick={() => (setVersionId(v.id), setStyle(undefined))} className={`rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums ${v.id === cut?.id ? "bg-ink text-navy" : "text-muted hover:text-ink"}`}>
+                    {i + 1}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
-          {cut?.timeline && <Thumbnail cut={cut} onChange={live.refresh} />}
-          {sequence.length > 0 && <AiEdit campaign={c} cut={cut} onNewCut={(id) => (setVersionId(id), setStyle(undefined), live.refresh())} />}
-          <StylePicker active={activeStyle} onPick={setStyle} />
           <ErrorText>{error ?? live.error}</ErrorText>
         </div>
-      </article>
 
-      <aside className="space-y-2 lg:order-1">
-        <h2 className="text-lg">Sidequests</h2>
-        {c.quests.map((q, i) => {
-          const list = d.subs[i]!.filter((s) => s.status !== "UPLOADED");
-          const checked = list.filter((s) => s.status !== "PROCESSING").length;
-          return (
-            <a key={q.id} href={`#/campaign/${c.id}/review`} className="card flex items-center justify-between gap-2 !rounded-2xl !p-3">
-              <span className="truncate text-sm font-semibold">
-                {i + 1}. {q.title}
-              </span>
-              <span className="text-muted text-xs tabular-nums">
-                {checked}/{list.length}
-              </span>
-            </a>
-          );
-        })}
-      </aside>
+        <aside className="order-3">
+          <h2 className="eyebrow mb-1">Sound</h2>
+          {toggle("music", "Music")}
+          {toggle("clipAudio", "Clip audio")}
+        </aside>
+      </div>
 
-      <aside className="space-y-2 lg:order-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg">Team</h2>
-          <button className="text-muted hover:text-ink text-xs font-semibold" disabled={step >= 0} onClick={() => setStep(0)}>
-            Replay
-          </button>
-        </div>
-        {agents.map((a) => (
-          <section key={a.name} className={`card !rounded-2xl !p-3 ${a.state === "working" ? "!border-white" : ""}`}>
-            <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-[15px]">{a.name}</h3>
-              <p className={`truncate text-xs ${a.state === "working" ? "text-ink" : "text-muted"}`}>{a.note}</p>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="space-y-4">
+          <section className="card">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="eyebrow">Team</h2>
+              <button className="text-muted hover:text-ink text-xs font-medium" disabled={step >= 0} onClick={() => setStep(0)}>
+                Replay
+              </button>
             </div>
-            <div className="mt-2">
-              <Bar pct={a.state === "done" ? 100 : 0} label={a.name} active={a.state === "working"} />
+            <div className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-3 xl:grid-cols-5">
+              {agents.map((a) => (
+                <div key={a.name}>
+                  <p className="text-[15px] font-medium">{a.name}</p>
+                  <p className={`mb-2 truncate text-xs ${a.state === "working" ? "text-ink" : "text-muted"}`}>{a.note}</p>
+                  <Bar pct={a.state === "done" ? 100 : 0} label={a.name} active={a.state === "working"} />
+                </div>
+              ))}
             </div>
           </section>
-        ))}
-      </aside>
+
+          <section className="card">
+            <h2 className="eyebrow mb-1">Sidequests</h2>
+            <ul>
+              {c.quests.map((q, i) => {
+                const list = d.subs[i]!.filter((x) => x.status !== "UPLOADED");
+                const checked = list.filter((x) => x.status !== "PROCESSING").length;
+                return (
+                  <li key={q.id}>
+                    <a href={`#/campaign/${c.id}/review`} className="row hover:text-muted !font-normal">
+                      <span className="truncate">
+                        <span className="text-muted mr-2 tabular-nums">{i + 1}</span>
+                        {q.title}
+                      </span>
+                      <span className="text-muted text-[13px] tabular-nums">
+                        {checked}/{list.length} checked
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <section className="card min-w-0">
+            <h2 className="eyebrow mb-3">Look</h2>
+            <StylePicker active={activeStyle} onPick={setStyle} />
+          </section>
+        </div>
+
+        <div className="space-y-4">
+          {sequence.length > 0 && (
+            <section className="card">
+              <h2 className="eyebrow mb-3">Edit with AI</h2>
+              <AiEdit campaign={c} cut={cut} onNewCut={(id) => (setVersionId(id), setStyle(undefined), live.refresh())} />
+            </section>
+          )}
+          {cut?.timeline && (
+            <section className="card">
+              <h2 className="eyebrow mb-3">Thumbnail</h2>
+              <Thumbnail cut={cut} onChange={live.refresh} />
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
