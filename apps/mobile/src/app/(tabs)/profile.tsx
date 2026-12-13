@@ -8,7 +8,6 @@ import { ClipPlayer } from "../../components/ClipPlayer";
 import { Badge, Button, ErrorView, H, OfflineNote, P, Sheet, type IconName } from "../../components/ui";
 import { ProfileSkeleton } from "../../components/Skeleton";
 import { rejectText, t } from "../../i18n";
-import { saveJoin } from "../../joins";
 import { usePerson } from "../../person";
 import { colors, RADIUS, SHADOW, TOUCH, type } from "../../theme";
 import type { Profile as ProfileData, ProfileVideoState } from "../../types";
@@ -73,12 +72,10 @@ export default function Profile() {
     setRefreshing(false);
   };
 
-  // The refused clip gave the place back: filming again takes one again.
-  const filmAgain = async () => {
-    if (!open || !person) return;
+  const filmAgain = () => {
+    if (!open) return;
     const questId = open.submission.questId;
     setOpen(null);
-    await saveJoin(person.id, questId);
     router.push({ pathname: "/camera", params: { questId } });
   };
 
@@ -173,8 +170,7 @@ export default function Profile() {
             {open.state === "REJECTED" && (
               <>
                 <P>{rejectText(open.submission.rejectReason)}</P>
-                <P muted>{t.quests.joinPlace}</P>
-                <Button label={t.quests.joinFilm} icon="user-plus" onPress={filmAgain} />
+                <Button label={t.profile.filmAgain} icon="video" onPress={filmAgain} />
               </>
             )}
           </>

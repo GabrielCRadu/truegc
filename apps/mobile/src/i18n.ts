@@ -47,12 +47,12 @@ const ro = {
     empty: "Nu e nicio provocare acum. Revino mai târziu.",
     count: (n: number) => roCount(n, "provocare", "provocări"),
     progress: (sent: number, all: number) => `${sent} din ${all} trimise`,
-    unit: "sec",
     done: "Trimisă",
     duration: "30 de secunde",
     joinFilm: "Mă înscriu și filmez",
     placesShort: (n: number): string => (n === 1 ? "loc liber" : "locuri libere"),
-    joinPlace: "Ocupi un loc. Se eliberează dacă clipul e respins și mai e timp.",
+    placeOnSend: "Locul se ocupă când trimiți clipul.",
+    alreadySent: "Ai trimis deja un clip",
     closed: "Închisă",
     full: "Locuri ocupate",
     until: (day: string, time: string) => `până ${day}, ${time}`,
@@ -115,6 +115,7 @@ const ro = {
       shaky: "Filmarea tremură prea tare. Ține telefonul cu ambele mâini.",
       short: "Clipul e prea scurt.",
       long: "Clipul e prea lung.",
+      unusable: "Clipul nu îndeplinește provocarea.",
       safety: "Clipul nu respectă regulile provocării.",
       processing: "N-am putut procesa clipul. Filmează din nou.",
     },
@@ -163,12 +164,12 @@ const en: Strings = {
     empty: "No quests right now. Check back later.",
     count: (n: number) => (n === 1 ? "1 quest" : `${n} quests`),
     progress: (sent: number, all: number) => `${sent} of ${all} sent`,
-    unit: "sec",
     done: "Sent",
     duration: "30 seconds",
     joinFilm: "Sign me up and film",
     placesShort: (n: number) => (n === 1 ? "place left" : "places left"),
-    joinPlace: "You take a place. It is freed if your clip is rejected and there is still time.",
+    placeOnSend: "The place is taken when you send the clip.",
+    alreadySent: "You already sent a clip",
     closed: "Closed",
     full: "No places left",
     until: (day: string, time: string) => `until ${day}, ${time}`,
@@ -230,6 +231,7 @@ const en: Strings = {
       shaky: "The video is too shaky. Hold the phone with both hands.",
       short: "The clip is too short.",
       long: "The clip is too long.",
+      unusable: "The clip does not do the quest.",
       safety: "The clip does not follow the quest rules.",
       processing: "We could not process the clip. Film again.",
     },
@@ -255,6 +257,12 @@ export function questPrompt(q: QuestText): string {
 
 /** Reject reason from the pipeline ("quality: ...", "safety: ...") in the app language. */
 export function rejectText(reason?: string | null): string {
+  const unusable = /^not usable:\s*(.*)$/is.exec(reason ?? "");
+  if (unusable) {
+    const why = unusable[1]!.trim();
+    const shown = why && !/^(does not do the quest|not safe for the brand)$/i.test(why) ? ` ${why}` : "";
+    return `${t.profile.reasons.unusable}${shown}`;
+  }
   const r = (reason ?? "").toLowerCase();
   if (r.startsWith("quality")) {
     const kind = (["dark", "blurry", "shaky", "short", "long"] as const).find((k) => r.includes(`too ${k}`));

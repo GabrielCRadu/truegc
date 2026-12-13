@@ -4,7 +4,7 @@ import { RefreshControl, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, cacheQuests } from "../../api";
-import { availabilityOf, byUrgency, isBlocked, soonest, type Availability } from "../../availability";
+import { availabilityOf, byUrgency, filmBlock, soonest, type Availability } from "../../availability";
 import { isOver, useNow } from "../../components/Availability";
 import { CampaignCard } from "../../components/CampaignCard";
 import { QuestSheet } from "../../components/QuestSheet";
@@ -12,16 +12,13 @@ import { CardSkeletons } from "../../components/Skeleton";
 import { Ticket } from "../../components/Ticket";
 import { ErrorView, OfflineNote, P } from "../../components/ui";
 import { t } from "../../i18n";
-import { signedUp } from "../../join";
 import { ribbonFor } from "../../shades";
-import { loadJoins, saveJoin } from "../../joins";
 import { TIMING } from "../../motion";
 import { usePerson } from "../../person";
 import { colors } from "../../theme";
 import type { Campaign, Quest } from "../../types";
 
-// The invented deadlines of the mockup count from here.
-const STARTED = Date.now();
+const OPENED_AT = Date.now();
 
 const MOVE = LinearTransition.duration(TIMING.enter);
 
@@ -31,8 +28,6 @@ export default function Quests() {
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState<{ quest: Quest; a: Availability | null } | null>(null);
   const [done, setDone] = useState<Set<string>>(new Set());
-  const [joins, setJoins] = useState<Record<string, number>>({});
-  const [clips, setClips] = useState<{ questId: string; state: string; createdAt: string }[]>([]);
   // Which campaigns are unfolded; null until the person taps, then their choice
   // is kept. The tab stays mounted, so this survives switching.
   const [unfolded, setUnfolded] = useState<Set<string> | null>(null);
@@ -56,13 +51,9 @@ export default function Quests() {
       leaving.current = false;
       load();
       if (!person) return;
-      loadJoins(person.id).then(setJoins);
-      // Only for the check marks and freed places: the list works without it.
+      // Which quests already have a clip of mine: the list works without it.
       api.profile(person.id).then(
-        (p) => {
-          setDone(new Set(p.videos.filter((v) => v.state !== "REJECTED").map((v) => v.submission.questId)));
-          setClips(p.videos.map((v) => ({ questId: v.submission.questId, state: v.state, createdAt: v.submission.createdAt })));
-        },
+        (p) => setDone(new Set(p.videos.filter((v) => v.state !== "REJECTED").map((v) => v.submission.questId))),
         () => {},
       );
     }, [load, person]),
@@ -74,17 +65,11 @@ export default function Quests() {
     setRefreshing(false);
   };
 
-  const joined = signedUp(joins, clips);
-
-  // One tap from the sheet: it says a place is taken, then signs up and films.
-  const film = async () => {
-    if (!open || leaving.current) return;
-    const questId = open.quest.id;
-    const holds = joined.has(questId);
-    if (!holds && isBlocked(open.a, now)) return;
+  const film = () => {
+    if (!open || leaving.current || filmBlock(open.a, now, done.has(open.quest.id))) return;
     leaving.current = true;
+    const questId = open.quest.id;
     setOpen(null);
-    if (!holds && person) setJoins(await saveJoin(person.id, questId));
     router.push({ pathname: "/camera", params: { questId } });
   };
 
@@ -95,13 +80,7 @@ export default function Quests() {
   const rows = byUrgency(
     campaigns.map((c, place) => {
       const quests = byUrgency(
-        c.quests.map((quest, i) => {
-          const ribbon = ribbonFor(place * 3 + i);
-          const a = availabilityOf(quest, i, STARTED, now, undefined, place);
-          // Invented numbers count this person's own place; real ones come counted.
-          const mine = a?.mock && a.spots !== null && joined.has(quest.id);
-          return { quest, ribbon, a: mine ? { ...a, taken: Math.min(a.spots!, a.taken + 1) } : a };
-        }),
+        c.quests.map((quest, i) => ({ quest, ribbon: ribbonFor(place * 3 + i), a: availabilityOf(quest, OPENED_AT) })),
         ({ a }) => ({ closesAt: a?.closesAt ?? null, blocked: isOver(a, now) }),
       );
       const live = quests.filter((q) => !isOver(q.a, now));
@@ -158,7 +137,7 @@ export default function Quests() {
         quest={open?.quest ?? null}
         a={open?.a ?? null}
         now={now}
-        joined={!!open && joined.has(open.quest.id)}
+        sent={!!open && done.has(open.quest.id)}
         onClose={() => setOpen(null)}
         onFilm={film}
       />
