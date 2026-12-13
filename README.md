@@ -23,8 +23,7 @@ vertical video that the organiser reviews and approves.
   terms (including use of your image in marketing) is required.
 - Campaigns unfold into their quests; each quest is a ticket you sign up to
   before filming.
-- Each ticket shows the places left and the time left. Enforcing them in the
-  API is coming soon.
+- Each ticket shows the places left and the time left.
 - In-app camera: front and back, screen flash for selfies, pinch zoom, the
   quest text visible while recording, a warning when the phone is turned
   sideways.
