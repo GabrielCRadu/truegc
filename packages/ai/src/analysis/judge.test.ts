@@ -38,7 +38,7 @@ describe("judging", () => {
     const a = judge([part(true)], "ce faceti");
     assert.equal(a.criteria[1]!.passed, false);
     assert.match(a.criteria[1]!.reason, /ce faceti/);
-    assert.ok(a.score <= 20);
+    assert.ok(a.score >= 50 && a.score <= 55, `score ${a.score}`);
     assert.equal(a.transcript, "ce faceti");
   });
 });

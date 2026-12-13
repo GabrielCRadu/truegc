@@ -148,7 +148,17 @@ export function toAnalysis(input: {
   const level = clamp(output.topic.level, 0, 3);
   const topic = spokenOnly && criteria.every((c) => c.passed) ? Math.max(2, level) : level;
 
-  const score = safety.rejected ? 0 : computeScore({ criteria, quality, roles, topic });
+  // How much of what was asked is there: parts seen, and words heard or not.
+  const shares = criteria.map((result, i) => {
+    const parts = output.criteria.find((c) => c.id === result.id)?.parts ?? [];
+    if (result.passed) return 1;
+    if (quest.criteria[i]!.type === "phrase" || parts.length === 0) return 0;
+    return parts.filter((x) => x.seen && x.atSec !== null).length / parts.length;
+  });
+  const done = shares.length ? shares.reduce((a, b) => a + b, 0) / shares.length : 1;
+  const wordsMissed = criteria.some((result, i) => quest.criteria[i]!.type === "phrase" && !result.passed);
+
+  const score = safety.rejected ? 0 : computeScore({ criteria, quality, roles, topic, done, wordsMissed });
 
   return {
     submissionId,

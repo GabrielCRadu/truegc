@@ -10,9 +10,18 @@ const score = (over: Partial<Parameters<typeof computeScore>[0]>) =>
   computeScore({ criteria: [crit(true)], quality: good, roles: roles(0.8), topic: 3, ...over });
 
 describe("computeScore", () => {
-  it("cannot be bought with hook when the quest is not done", () => {
-    assert.equal(score({ criteria: [crit(false)], roles: roles(1) }), 0);
-    assert.equal(score({ criteria: [crit(true), crit(false)] }), 10);
+  it("lowers, without rejecting, a clip on topic that misses something", () => {
+    // Half of what was asked: above the line for a video, below any complete clip.
+    assert.equal(score({ criteria: [crit(false)], done: 0.5 }), 65);
+    assert.equal(score({ criteria: [crit(false)], done: 0 }), 50);
+    assert.equal(score({ criteria: [crit(true), crit(false)] }), 65);
+    assert.ok(score({ criteria: [crit(false)], done: 0.99 }) <= 80);
+  });
+  it("keeps a clip near the bottom when the words asked for were not said", () => {
+    assert.equal(score({ criteria: [crit(false)], done: 0.9, wordsMissed: true }), 55);
+  });
+  it("cannot be bought with hook when the clip is about something else", () => {
+    assert.equal(score({ criteria: [crit(false)], topic: 1, roles: roles(1), done: 0.5 }), 15);
   });
   it("keeps an off-topic clip at 15", () => {
     assert.equal(score({ topic: 1 }), 15);
