@@ -101,6 +101,13 @@ Timeline (renderer input):
 ```
 Output: 1080x1920, 30 fps, H.264, loudness normalized.
 
+## Places and deadlines (not built yet)
+
+Quests will have a deadline and a maximum of places taken by signing up; a
+rejected clip frees the place while there is time. Read
+"Places and deadlines" in docs/decisions.md before building campaigns, quests or
+submissions. In the web app the organiser sets `closesAt` and `spots`.
+
 ## Stack
 
 - Supabase: Postgres, Storage (uploads + renders), Auth (or skip auth: demo

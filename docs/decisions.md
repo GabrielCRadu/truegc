@@ -284,3 +284,19 @@ CLAUDE.md for: music bed, FCPXML export, phone feed.
 - Demo runs on flash-lite (flash free quota runs out after a few clips), flash
   is only the backup. The two were never compared on the same clips.
   Replaces the earlier GEMINI_MODEL=gemini-flash-latest note.
+
+## Places and deadlines in a quest (team idea, 2026-12-13, not built yet)
+
+- A quest has a maximum number of places and a deadline, both optional.
+- A person **signs up** to take part in a quest and takes one place. When every
+  place is taken, nobody else can sign up.
+- If their clip is **rejected** and there is **still time**, the place is freed:
+  they or someone else can take it. After the deadline nothing changes.
+- A closed or full quest stays visible, with the reason.
+- Fields the phone already reads when they exist: `Quest.closesAt` (ISO),
+  `Quest.spots` (number), `Quest.taken` (number). Contracts change is additive.
+- The API must enforce it (two people must not take the last place). It needs a
+  sign-up record per person and quest, so a new migration (Dev A owns them).
+- Open: does a sign-up without a clip expire before the deadline?
+- Until then the phone shows invented numbers (mockup) and blocks nothing:
+  `apps/mobile/src/availability.ts`, `MOCK`.

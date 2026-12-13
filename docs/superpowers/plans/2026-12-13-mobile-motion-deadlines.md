@@ -20,7 +20,7 @@ unfold on tap with no animation, in the order the API returns them.
 | # | Question | Default |
 |---|---|---|
 | 1 | Deadline and places per quest or per campaign? | per quest; the campaign card shows the soonest open one |
-| 2 | What takes a place? | one person with a clip that is not rejected; re-sending does not take a second |
+| 2 | What takes a place? | decided: signing up to the quest; a rejected clip frees it while there is time (see decisions.md) |
 | 3 | Who sets them? | the API now (`PUT /quests/:id/availability`, also for published quests); web inputs are the colleague's |
 | 4 | A closed or full quest | stays visible, dimmed, at the bottom, with the reason; no filming |
 
