@@ -8,7 +8,7 @@ import { fontUrl, loadFonts, STYLES, type Style } from "./looks";
 import { SequencePreview, type PreviewClip, type PreviewLook } from "./Preview";
 import { StylePicker } from "./StylePicker";
 import { Thumbnail, videoSrc } from "./Thumbnail";
-import { Bar, ErrorText, Loader, Poster, useAction, useAmbient } from "./ui";
+import { Bar, ErrorText, Loader, Poster, Segmented, SwitchRow, useAction, useAmbient } from "./ui";
 
 const STEP_MS = 2400;
 
@@ -30,7 +30,7 @@ export function Studio({ id }: { id?: string }) {
 /** Campaigns as a row of round covers. */
 function Stories({ list, current }: { list: Campaign[]; current?: string }) {
   return (
-    <nav aria-label="Campaigns" className="mb-6 flex justify-center-safe gap-4 overflow-x-auto pb-1">
+    <nav aria-label="Campaigns" className="mb-8 flex gap-4 overflow-x-auto pb-1">
       {list.map((c) => (
         <a key={c.id} href={`#/studio/${c.id}`} aria-current={c.id === current ? "true" : undefined} className="flex w-20 shrink-0 flex-col items-center gap-1.5">
           <span className={`rounded-full border-2 p-0.5 ${c.id === current ? "border-ink" : "border-line"}`}>
@@ -116,10 +116,7 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
 
   const status = rendering ? "Rendering..." : cut?.status === "APPROVED" ? "Approved" : cut ? "Waiting for approval" : "Not rendered yet";
   const toggle = (key: "music" | "logoOverlay" | "captions" | "endCard" | "clipAudio", label: string) => (
-    <label key={key} className="row cursor-pointer !font-normal">
-      {label}
-      <input type="checkbox" className="switch" checked={c.settings[key]} disabled={busy} onChange={(e) => void run(async () => (await api.updateCampaign(c.id, { settings: { [key]: e.target.checked } }), live.refresh()))} />
-    </label>
+    <SwitchRow key={key} label={label} checked={c.settings[key]} disabled={busy} onChange={(v) => void run(async () => (await api.updateCampaign(c.id, { settings: { [key]: v } }), live.refresh()))} />
   );
 
   return (
@@ -149,7 +146,7 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
           ) : sequence.length ? (
             <SequencePreview clips={sequence} look={look} />
           ) : (
-            <div className="bg-base text-muted border-line grid aspect-[9/16] place-items-center rounded-2xl border text-sm">No clips yet</div>
+            <div className="text-muted border-line grid aspect-[9/16] max-h-[48vh] place-items-center rounded-2xl border border-dashed text-sm">No clips yet</div>
           )}
 
           <div className="flex items-center gap-2">
@@ -169,13 +166,7 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
           {playable.length > 1 && (
             <div className="flex items-center gap-3">
               <span className="eyebrow">Version</span>
-              <div role="group" aria-label="Version" className="border-line flex min-w-0 gap-0.5 overflow-x-auto rounded-lg border p-0.5">
-                {playable.map((v, i) => (
-                  <button key={v.id} aria-pressed={v.id === cut?.id} onClick={() => (setVersionId(v.id), setStyle(undefined))} className={`rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums ${v.id === cut?.id ? "bg-ink text-navy" : "text-muted hover:text-ink"}`}>
-                    {i + 1}
-                  </button>
-                ))}
-              </div>
+              <Segmented label="Version" value={cut?.id ?? ""} onChange={(id) => (setVersionId(id), setStyle(undefined))} options={playable.map((v, i) => ({ value: v.id, label: i + 1 }))} />
             </div>
           )}
           <ErrorText>{error ?? live.error}</ErrorText>
@@ -188,69 +179,66 @@ function Room({ id, load }: { id: string; load: () => Promise<CampaignData> }) {
         </aside>
       </div>
 
+      <section className="card">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="eyebrow">Team</h2>
+          <button className="text-muted hover:text-ink text-xs font-medium" disabled={step >= 0} onClick={() => setStep(0)}>
+            Replay
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-3 xl:grid-cols-5">
+          {agents.map((a) => (
+            <div key={a.name}>
+              <p className="text-[15px] font-medium">{a.name}</p>
+              <p className={`mb-2 truncate text-xs ${a.state === "working" ? "text-ink" : "text-muted"}`}>{a.note}</p>
+              <Bar pct={a.state === "done" ? 100 : 0} label={a.name} active={a.state === "working"} />
+            </div>
+          ))}
+        </div>
+      </section>
+
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="space-y-4">
+        <section className="card">
+          <h2 className="eyebrow mb-1">Sidequests</h2>
+          <ul>
+            {c.quests.map((q, i) => {
+              const list = d.subs[i]!.filter((x) => x.status !== "UPLOADED");
+              const checked = list.filter((x) => x.status !== "PROCESSING").length;
+              return (
+                <li key={q.id}>
+                  <a href={`#/campaign/${c.id}/review`} className="row hover:text-muted !font-normal">
+                    <span className="truncate">
+                      <span className="text-muted mr-2 tabular-nums">{i + 1}</span>
+                      {q.title}
+                    </span>
+                    <span className="text-muted text-[13px] tabular-nums">
+                      {checked}/{list.length} checked
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        {sequence.length > 0 && (
           <section className="card">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="eyebrow">Team</h2>
-              <button className="text-muted hover:text-ink text-xs font-medium" disabled={step >= 0} onClick={() => setStep(0)}>
-                Replay
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-3 xl:grid-cols-5">
-              {agents.map((a) => (
-                <div key={a.name}>
-                  <p className="text-[15px] font-medium">{a.name}</p>
-                  <p className={`mb-2 truncate text-xs ${a.state === "working" ? "text-ink" : "text-muted"}`}>{a.note}</p>
-                  <Bar pct={a.state === "done" ? 100 : 0} label={a.name} active={a.state === "working"} />
-                </div>
-              ))}
-            </div>
+            <h2 className="eyebrow mb-3">Edit with AI</h2>
+            <AiEdit campaign={c} cut={cut} onNewCut={(id) => (setVersionId(id), setStyle(undefined), live.refresh())} />
           </section>
+        )}
 
+        <section className="card min-w-0">
+          <h2 className="eyebrow mb-3">Look</h2>
+          <StylePicker active={activeStyle} onPick={setStyle} />
+        </section>
+
+        {cut?.timeline && (
           <section className="card">
-            <h2 className="eyebrow mb-1">Sidequests</h2>
-            <ul>
-              {c.quests.map((q, i) => {
-                const list = d.subs[i]!.filter((x) => x.status !== "UPLOADED");
-                const checked = list.filter((x) => x.status !== "PROCESSING").length;
-                return (
-                  <li key={q.id}>
-                    <a href={`#/campaign/${c.id}/review`} className="row hover:text-muted !font-normal">
-                      <span className="truncate">
-                        <span className="text-muted mr-2 tabular-nums">{i + 1}</span>
-                        {q.title}
-                      </span>
-                      <span className="text-muted text-[13px] tabular-nums">
-                        {checked}/{list.length} checked
-                      </span>
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
+            <h2 className="eyebrow mb-3">Thumbnail</h2>
+            <Thumbnail cut={cut} onChange={live.refresh} />
           </section>
-
-          <section className="card min-w-0">
-            <h2 className="eyebrow mb-3">Look</h2>
-            <StylePicker active={activeStyle} onPick={setStyle} />
-          </section>
-        </div>
-
-        <div className="space-y-4">
-          {sequence.length > 0 && (
-            <section className="card">
-              <h2 className="eyebrow mb-3">Edit with AI</h2>
-              <AiEdit campaign={c} cut={cut} onNewCut={(id) => (setVersionId(id), setStyle(undefined), live.refresh())} />
-            </section>
-          )}
-          {cut?.timeline && (
-            <section className="card">
-              <h2 className="eyebrow mb-3">Thumbnail</h2>
-              <Thumbnail cut={cut} onChange={live.refresh} />
-            </section>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );

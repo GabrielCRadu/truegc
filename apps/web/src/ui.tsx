@@ -140,6 +140,42 @@ const WORD = [
   "M1963.76 368.22A158.3 158.3 0 1 1 1963.76 195.78L1936.09 213.76A125.3 125.3 0 1 0 1936.09 350.24Z",
 ];
 
+/** A few mutually exclusive choices as one joined control. */
+export function Segmented<T extends string>({ value, options, onChange, label, disabled }: { value: T; options: { value: T; label: ReactNode; disabled?: boolean }[]; onChange: (v: T) => void; label: string; disabled?: boolean }) {
+  return (
+    <div role="group" aria-label={label} className="border-line flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-lg border p-0.5">
+      {options.map((o) => (
+        <button type="button" key={o.value} aria-pressed={o.value === value} disabled={disabled || o.disabled} onClick={() => onChange(o.value)} className={`rounded-md px-3 py-1.5 text-[13px] font-medium whitespace-nowrap tabular-nums disabled:opacity-35 ${o.value === value ? "bg-ink text-navy" : "text-muted hover:text-ink"}`}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A yes or no setting: label on the left, switch on the right. */
+export function SwitchRow({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <label className="row cursor-pointer !font-normal">
+      {label}
+      <input type="checkbox" className="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+}
+
+/** Title on the left, what you can do on the right, small line of facts below. */
+export function PageHead({ title, meta, children }: { title: ReactNode; meta?: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0">
+        <h1 className="title !mb-0">{title}</h1>
+        {meta && <p className="text-muted mt-2 text-sm">{meta}</p>}
+      </div>
+      {children && <div className="flex items-center gap-2 pb-1.5">{children}</div>}
+    </header>
+  );
+}
+
 /** The page behind the content borrows its light from the campaign's own picture. */
 export const AmbientContext = createContext<(url: string | null) => void>(() => {});
 

@@ -2,7 +2,7 @@ import type { BrandKit, Campaign, Quest, QuestRole, Submission, TransitionKind, 
 import { useState, type FormEvent } from "react";
 import { api, usePoll } from "./api";
 import { ambientOf } from "./data";
-import { ErrorText, FileButton, Loader, Modal, useAction, useAmbient } from "./ui";
+import { ErrorText, FileButton, Loader, Modal, PageHead, Segmented, SwitchRow, useAction, useAmbient } from "./ui";
 
 export const ROLE_NAME: Record<QuestRole, string> = { hook: "Hook", content: "Content", cta: "CTA" };
 
@@ -32,11 +32,7 @@ export function CampaignPage({ id }: { id: string }) {
 
   return (
     <>
-      <h1 className="title !mb-2">{c.name}</h1>
-      <p className="text-muted mt-1 mb-6 text-sm">
-        {c.type === "single" ? "Single video" : "Multi-cut"} · {c.stage[0] + c.stage.slice(1).toLowerCase()}
-      </p>
-      <div className="mb-8 flex justify-center gap-3">
+      <PageHead title={c.name} meta={`${c.type === "single" ? "Single video" : "Multi-cut"} · ${c.stage[0] + c.stage.slice(1).toLowerCase()}`}>
         {drafts.length > 0 && (
           <button className="btn" onClick={() => setPublishing(true)}>
             Publish
@@ -47,7 +43,7 @@ export function CampaignPage({ id }: { id: string }) {
             Review
           </a>
         )}
-      </div>
+      </PageHead>
       <ErrorText>{campaign.error}</ErrorText>
 
       <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -256,14 +252,6 @@ function Publish({ campaign, drafts, onClose, onDone }: { campaign: Campaign; dr
   );
 }
 
-const SWITCHES = [
-  ["music", "Music"],
-  ["logoOverlay", "Logo overlay"],
-  ["captions", "Captions"],
-  ["endCard", "End card"],
-  ["clipAudio", "Clip audio"],
-] as const;
-
 const TRANSITIONS: TransitionKind[] = ["cut", "fade", "slide", "zoom"];
 
 function FinalVideo({ campaign, onSaved }: { campaign: Campaign; onSaved: () => void }) {
@@ -287,70 +275,75 @@ function FinalVideo({ campaign, onSaved }: { campaign: Campaign; onSaved: () => 
   }
 
   return (
-    <form onSubmit={save} className="card space-y-4">
-      <h2 className="text-center text-2xl">Final video</h2>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <label className="label">
-          Song
-          <select className="field" value={s.songAssetId ?? ""} onChange={(e) => set({ songAssetId: e.target.value || null })}>
-            <option value="">None</option>
-            {assets("song", kit.data).map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="label">
-          Music volume
-          <input type="range" min={0} max={1} step={0.05} value={s.musicVolume} onChange={(e) => set({ musicVolume: Number(e.target.value) })} className="accent-ink h-9" />
-        </label>
-        <label className="label">
-          Call to action
-          <input className="field" value={s.ctaText} onChange={(e) => set({ ctaText: e.target.value })} />
-        </label>
-        <label className="label">
-          Transition
-          <select className="field" value={s.transition} onChange={(e) => set({ transition: e.target.value as TransitionKind })}>
-            {TRANSITIONS.map((t) => (
-              <option key={t} value={t}>
-                {t[0]!.toUpperCase() + t.slice(1)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="label">
-          Transition sound
-          <select className="field" value={s.transitionSoundAssetId ?? ""} onChange={(e) => set({ transitionSoundAssetId: e.target.value || null })}>
-            <option value="">None</option>
-            {assets("sound", kit.data).map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="flex gap-4">
+    <form onSubmit={save} className="space-y-4">
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <section className="card space-y-4">
+          <h2 className="eyebrow">Sound</h2>
           <label className="label">
-            Primary
-            <input type="color" className="h-9 w-16" value={s.primaryColor} onChange={(e) => set({ primaryColor: e.target.value })} />
+            Song
+            <select className="field" value={s.songAssetId ?? ""} onChange={(e) => set({ songAssetId: e.target.value || null })}>
+              <option value="">None</option>
+              {assets("song", kit.data).map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="label">
-            Accent
-            <input type="color" className="h-9 w-16" value={s.accentColor} onChange={(e) => set({ accentColor: e.target.value })} />
+            Music volume
+            <input type="range" min={0} max={1} step={0.05} value={s.musicVolume} onChange={(e) => set({ musicVolume: Number(e.target.value) })} className="accent-ink h-6" />
           </label>
-        </div>
-      </div>
-      <div className="flex flex-wrap justify-center gap-5 text-sm">
-        {SWITCHES.map(([key, label]) => (
-          <label key={key} className="flex items-center gap-2">
-            <input type="checkbox" className="switch" checked={s[key]} onChange={(e) => set({ [key]: e.target.checked })} />
-            {label}
+          <div>
+            <SwitchRow label="Music" checked={s.music} onChange={(v) => set({ music: v })} />
+            <SwitchRow label="Clip audio" checked={s.clipAudio} onChange={(v) => set({ clipAudio: v })} />
+          </div>
+        </section>
+
+        <section className="card space-y-4">
+          <h2 className="eyebrow">Transitions</h2>
+          <div className="label">
+            Transition
+            <Segmented label="Transition" value={s.transition} onChange={(t) => set({ transition: t })} options={TRANSITIONS.map((t) => ({ value: t, label: t[0]!.toUpperCase() + t.slice(1) }))} />
+          </div>
+          <label className="label">
+            Transition sound
+            <select className="field" value={s.transitionSoundAssetId ?? ""} onChange={(e) => set({ transitionSoundAssetId: e.target.value || null })}>
+              <option value="">None</option>
+              {assets("sound", kit.data).map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
           </label>
-        ))}
+        </section>
+
+        <section className="card space-y-4">
+          <h2 className="eyebrow">Picture</h2>
+          <label className="label">
+            Call to action
+            <input className="field" value={s.ctaText} onChange={(e) => set({ ctaText: e.target.value })} />
+          </label>
+          <div className="flex gap-4">
+            <label className="label">
+              Primary
+              <input type="color" className="h-10 w-16 cursor-pointer rounded-lg" value={s.primaryColor} onChange={(e) => set({ primaryColor: e.target.value })} />
+            </label>
+            <label className="label">
+              Accent
+              <input type="color" className="h-10 w-16 cursor-pointer rounded-lg" value={s.accentColor} onChange={(e) => set({ accentColor: e.target.value })} />
+            </label>
+          </div>
+          <div>
+            <SwitchRow label="Logo overlay" checked={s.logoOverlay} onChange={(v) => set({ logoOverlay: v })} />
+            <SwitchRow label="Captions" checked={s.captions} onChange={(v) => set({ captions: v })} />
+            <SwitchRow label="End card" checked={s.endCard} onChange={(v) => set({ endCard: v })} />
+          </div>
+        </section>
       </div>
-      <ErrorText>{error}</ErrorText>
-      <div className="flex justify-center">
+      <div className="flex items-center justify-end gap-4">
+        <ErrorText>{error}</ErrorText>
         <button className="btn" disabled={busy || saved}>
           {saved ? "Saved" : "Save"}
         </button>

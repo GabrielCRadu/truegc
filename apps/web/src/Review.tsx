@@ -6,7 +6,7 @@ import { ROLE_NAME } from "./Campaign";
 import { ambientOf, loadCampaign, renderVersion, type CampaignData } from "./data";
 import { SequencePreview, type PreviewClip, type PreviewLook } from "./Preview";
 import { Thumbnail, videoSrc } from "./Thumbnail";
-import { ErrorText, Loader, Modal, Progress, useAction, useAmbient } from "./ui";
+import { ErrorText, Loader, Modal, PageHead, Progress, Segmented, useAction, useAmbient } from "./ui";
 
 const seconds = (c: TimelineClip) => Math.max(0.1, c.endSec - c.startSec);
 const usable = (s: Submission) => s.status === "SCORED" && s.brandSafe !== false;
@@ -122,14 +122,9 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
 
   return (
     <div>
-      <header className="mb-6 flex flex-wrap items-center justify-center gap-4">
-        {kit?.logoUrl && <img src={kit.logoUrl} alt="Brand logo" className="max-h-10" />}
-        <h1 className="text-6xl">
-          <a href={`#/campaign/${c.id}`} className="hover:underline">
-            {c.name}
-          </a>
-        </h1>
-      </header>
+      <PageHead title={<a href={`#/campaign/${c.id}`} className="hover:underline">{c.name}</a>} meta="Review">
+        {kit?.logoUrl && <img src={kit.logoUrl} alt="Brand logo" className="max-h-9" />}
+      </PageHead>
 
       <section className="card mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Progress label="Analysis" done={analysed} total={all.length} active={analysed < all.length} />
@@ -137,7 +132,7 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
         <Progress label="Render" done={!rendering && cut?.videoUrl ? 1 : 0} total={1} active={rendering} note={rendering ? elapsed : cut?.status === "FAILED" ? "Failed" : cut?.videoUrl ? "Done" : "-"} />
         <Progress label="Approval" done={cut?.status === "APPROVED" ? 1 : 0} total={1} note={cut?.status === "APPROVED" ? "Approved" : "Waiting"} />
       </section>
-      <div className="mb-3 text-center">
+      <div className="mb-3">
         <ErrorText>{error ?? loadError ?? cut?.error ?? undefined}</ErrorText>
       </div>
 
@@ -149,14 +144,7 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
         </div>
 
         <aside className="space-y-3 lg:sticky lg:top-4">
-          <div className="flex justify-center gap-2">
-            <button className={final ? "btn-ghost" : "btn"} aria-pressed={!final} onClick={() => setView("preview")}>
-              Preview
-            </button>
-            <button className={final ? "btn" : "btn-ghost"} aria-pressed={final} disabled={!cut?.videoUrl} onClick={() => setView("final")}>
-              Final video
-            </button>
-          </div>
+          <Segmented label="View" value={final ? "final" : "preview"} onChange={(v) => setView(v)} options={[{ value: "preview", label: "Preview" }, { value: "final", label: "Final video", disabled: !cut?.videoUrl }]} />
           {final ? (
             <video key={cut.videoUrl} src={videoSrc(cut)} poster={cut.timeline?.thumbnail?.url} controls playsInline className="mx-auto aspect-[9/16] max-h-[56vh] w-full rounded-2xl bg-black" />
           ) : sequence.length ? (
@@ -165,18 +153,9 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
             <div className="bg-card grid aspect-[9/16] place-items-center rounded-2xl text-sm">No clips yet</div>
           )}
           {versions.length > 0 && (
-            <div className="flex flex-wrap justify-center gap-2">
-              {versions.map((v, i) => (
-                <button
-                  key={v.id}
-                  aria-pressed={v.id === cut?.id}
-                  className={v.id === cut?.id ? "btn" : "btn-ghost"}
-                  onClick={() => (setShownCut(v.id), setView("final"), setPicks({}))}
-                >
-                  V{i + 1}
-                  {v.status === "APPROVED" ? " ✓" : v.status === "RENDERING" ? " ..." : ""}
-                </button>
-              ))}
+            <div className="flex items-center gap-3">
+              <span className="eyebrow">Version</span>
+              <Segmented label="Version" value={cut?.id ?? ""} onChange={(id) => (setShownCut(id), setView("final"), setPicks({}))} options={versions.map((v, i) => ({ value: v.id, label: `${i + 1}${v.status === "APPROVED" ? " ✓" : v.status === "RENDERING" ? " ..." : ""}` }))} />
             </div>
           )}
           {cut?.timeline && <Thumbnail cut={cut} onChange={refresh} />}
@@ -207,7 +186,7 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
       )}
       {exporting && cut && (
         <Modal title="Export" onClose={() => setExporting(false)}>
-          <div className="flex flex-col gap-2 text-center">
+          <div className="flex flex-col gap-2">
             {cut.videoUrl && (
               <a className="btn" href={`${cut.videoUrl}${cut.videoUrl.includes("?") ? "&" : "?"}download=cut.mp4`} download="cut.mp4">
                 AI edit (MP4)
