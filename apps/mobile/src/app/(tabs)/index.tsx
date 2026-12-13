@@ -4,7 +4,8 @@ import { FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../api";
 import { FeedVideo } from "../../components/FeedVideo";
-import { Badge, Button, ErrorView, H, Loading, OfflineNote } from "../../components/ui";
+import { Badge, Button, ErrorView, H, OfflineNote } from "../../components/ui";
+import { FeedSkeleton } from "../../components/Skeleton";
 import { t } from "../../i18n";
 import { colors } from "../../theme";
 import type { FeedItem } from "../../types";
@@ -38,7 +39,7 @@ export default function Feed() {
   };
 
   if (error && !items) return <ErrorView message={t.common.network} onRetry={load} />;
-  if (!items) return <Loading />;
+  if (!items) return <FeedSkeleton />;
 
   return (
     <SafeAreaView edges={["top"]} style={s.root}>
@@ -70,5 +71,5 @@ export default function Feed() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   list: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
-  empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 18, paddingHorizontal: 8 },
+  empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, paddingHorizontal: 8 },
 });

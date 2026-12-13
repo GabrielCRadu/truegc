@@ -5,8 +5,10 @@ import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "../../api";
 import { ClipPlayer } from "../../components/ClipPlayer";
-import { Badge, Button, ErrorView, H, Loading, OfflineNote, P, Sheet, type IconName } from "../../components/ui";
+import { Badge, Button, ErrorView, H, OfflineNote, P, Sheet, type IconName } from "../../components/ui";
+import { ProfileSkeleton } from "../../components/Skeleton";
 import { rejectText, t } from "../../i18n";
+import { saveJoin } from "../../joins";
 import { usePerson } from "../../person";
 import { colors, RADIUS, SHADOW, TOUCH, type } from "../../theme";
 import type { Profile as ProfileData, ProfileVideoState } from "../../types";
@@ -15,7 +17,7 @@ type Video = ProfileData["videos"][number];
 
 // Monochrome stamps: the fill and the border tell the states apart, with icon and word.
 const STATE: Record<ProfileVideoState, { label: string; icon: IconName; stamp: ViewStyle; fg: string }> = {
-  CHECKING: { label: t.profile.state.checking, icon: "clock", stamp: { backgroundColor: "#E4E4E7", borderColor: "#E4E4E7" }, fg: colors.text },
+  CHECKING: { label: t.profile.state.checking, icon: "clock", stamp: { backgroundColor: colors.raised, borderColor: colors.raised }, fg: colors.text },
   SCORED: { label: t.profile.state.accepted, icon: "check", stamp: { borderColor: colors.accent }, fg: colors.accent },
   IN_FEED: { label: t.profile.state.inFeed, icon: "star", stamp: { backgroundColor: colors.accent, borderColor: colors.accent }, fg: colors.onAccent },
   REJECTED: { label: t.profile.state.rejected, icon: "x", stamp: { borderColor: colors.text, borderStyle: "dashed" }, fg: colors.text },
@@ -71,15 +73,17 @@ export default function Profile() {
     setRefreshing(false);
   };
 
-  const filmAgain = () => {
-    if (!open) return;
+  // The refused clip gave the place back: filming again takes one again.
+  const filmAgain = async () => {
+    if (!open || !person) return;
     const questId = open.submission.questId;
     setOpen(null);
+    await saveJoin(person.id, questId);
     router.push({ pathname: "/camera", params: { questId } });
   };
 
   if (error && !data) return <ErrorView message={t.common.network} onRetry={load} />;
-  if (!data || !person) return <Loading />;
+  if (!data || !person) return <ProfileSkeleton />;
 
   const n = (st: ProfileVideoState) => data.videos.filter((v) => v.state === st).length;
   const stats = [
@@ -141,8 +145,8 @@ export default function Profile() {
               accessibilityLabel={`${item.questTitle}. ${st.label}`}
               style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.raised }]}
             >
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[type.headline, { fontSize: 18, color: colors.text }]} numberOfLines={1}>{item.questTitle}</Text>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={[type.headline, { color: colors.text }]} numberOfLines={1}>{item.questTitle}</Text>
                 <Text style={[type.caption, { color: colors.muted }]} numberOfLines={1}>
                   {[when(item.submission.createdAt), item.campaignName].filter(Boolean).join("  ")}
                 </Text>
@@ -158,7 +162,7 @@ export default function Profile() {
       <Sheet visible={!!open} onClose={() => setOpen(null)}>
         {open && (
           <>
-            <View style={{ gap: 2 }}>
+            <View style={{ gap: 4 }}>
               <H level="title">{open.questTitle}</H>
               <Text style={[type.label, { color: colors.muted }]}>{STATE[open.state].label}</Text>
             </View>
@@ -166,7 +170,8 @@ export default function Profile() {
             {open.state === "REJECTED" && (
               <>
                 <P>{rejectText(open.submission.rejectReason)}</P>
-                <Button label={t.profile.filmAgain} icon="video" onPress={filmAgain} />
+                <P muted>{t.quests.joinPlace}</P>
+                <Button label={t.quests.joinFilm} icon="user-plus" onPress={filmAgain} />
               </>
             )}
           </>
@@ -191,15 +196,15 @@ export default function Profile() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   list: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
-  who: { flexDirection: "row", alignItems: "center", gap: 14 },
+  who: { flexDirection: "row", alignItems: "center", gap: 16 },
   avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
   initial: { ...type.title, color: colors.onAccent },
-  stamp: { flexDirection: "row", alignItems: "center", gap: 6, height: 30, paddingHorizontal: 12, borderRadius: 15, borderWidth: 1.5 },
-  stats: { flexDirection: "row", backgroundColor: colors.accent, borderRadius: RADIUS.block, padding: 20, boxShadow: SHADOW },
+  stamp: { flexDirection: "row", alignItems: "center", gap: 8, height: 30, paddingHorizontal: 12, borderRadius: 15, borderWidth: 1.5 },
+  stats: { flexDirection: "row", backgroundColor: colors.brand, borderRadius: RADIUS.block, padding: 20, boxShadow: SHADOW },
   stat: { flex: 1 },
-  statValue: { ...type.display, color: colors.onAccent },
+  statValue: { ...type.display, color: colors.onBrand },
   statLabel: { ...type.caption, color: "#B8B8BE" },
   row: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surface, borderRadius: RADIUS.block, padding: 16, minHeight: 80, boxShadow: SHADOW },
   terms: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: TOUCH, marginTop: 20 },
-  empty: { alignItems: "center", gap: 18, paddingTop: 24, paddingHorizontal: 8 },
+  empty: { alignItems: "center", gap: 16, paddingTop: 24, paddingHorizontal: 8 },
 });

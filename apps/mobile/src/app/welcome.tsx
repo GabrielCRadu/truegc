@@ -145,7 +145,7 @@ export default function Welcome() {
           )}
 
           {!returning && (
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: 12 }}>
               <Field label={t.welcome.name} value={name} onChangeText={setName} autoComplete="name" autoCapitalize="words" maxLength={60} />
               <Field label={t.welcome.email} value={email} onChangeText={setEmail} autoComplete="email" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
             </View>
@@ -156,7 +156,7 @@ export default function Welcome() {
               <ScrollView persistentScrollbar contentContainerStyle={s.termsText}>
                 <H level="headline">{terms.title}</H>
                 {terms.points.map((p, i) => (
-                  <View key={i} style={{ flexDirection: "row", gap: 10 }}>
+                  <View key={i} style={{ flexDirection: "row", gap: 12 }}>
                     <View style={s.bullet} />
                     <Text style={s.point}>{p}</Text>
                   </View>
@@ -192,7 +192,7 @@ export default function Welcome() {
 
 function Field({ label, ...input }: { label: string } & TextInputProps) {
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 8 }}>
       <Text style={[type.label, { color: colors.text }]}>{label}</Text>
       <TextInput style={s.input} accessibilityLabel={label} placeholderTextColor={colors.muted} {...input} />
     </View>
@@ -202,20 +202,20 @@ function Field({ label, ...input }: { label: string } & TextInputProps) {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 20, gap: 20 },
-  form: { flex: 1, padding: 20, gap: 14 },
-  poster: { backgroundColor: colors.accent, alignItems: "center", borderRadius: RADIUS.pill, paddingHorizontal: 24, paddingVertical: 16 },
+  form: { flex: 1, padding: 20, gap: 16 },
+  poster: { backgroundColor: colors.brand, alignItems: "center", borderRadius: RADIUS.pill, paddingHorizontal: 24, paddingVertical: 16 },
   // The lockup file is 1371 x 284.
   logo: { width: 212, height: 44 },
-  input: { ...type.body, fontSize: 18, color: colors.text, backgroundColor: colors.surface, borderRadius: RADIUS.small, paddingHorizontal: 16, minHeight: 56, boxShadow: SHADOW },
+  input: { ...type.body, color: colors.text, backgroundColor: colors.surface, borderRadius: RADIUS.small, paddingHorizontal: 16, minHeight: 56, boxShadow: SHADOW },
   code: { ...type.display, textAlign: "center", letterSpacing: 8, minHeight: 72 },
   // Takes what is left of the screen and no more.
   terms: { flex: 1, minHeight: 0, backgroundColor: colors.surface, borderRadius: RADIUS.block, overflow: "hidden", boxShadow: SHADOW },
-  termsText: { padding: 16, gap: 10 },
-  bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent, marginTop: 9 },
-  point: { ...type.body, fontSize: 15, lineHeight: 22, color: colors.text, flex: 1 },
+  termsText: { padding: 16, gap: 12 },
+  bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent, marginTop: 8 },
+  point: { ...type.body, color: colors.text, flex: 1 },
   error: { flexDirection: "row", gap: 8, alignItems: "center" },
   check: { flexDirection: "row", gap: 12, alignItems: "center", minHeight: TOUCH },
-  checkNudge: { borderWidth: 2, borderColor: colors.accent, borderRadius: RADIUS.small, padding: 10 },
+  checkNudge: { borderWidth: 2, borderColor: colors.accent, borderRadius: RADIUS.small, padding: 12 },
   box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: colors.accent, alignItems: "center", justifyContent: "center" },
-  checkText: { ...type.caption, fontSize: 14, lineHeight: 19, color: colors.text, flex: 1 },
+  checkText: { ...type.caption, color: colors.text, flex: 1 },
 });

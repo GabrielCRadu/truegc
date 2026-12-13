@@ -33,8 +33,12 @@ const SAMPLES = [
   { lasts: 3 * DAY, spots: null, taken: 0 },
 ];
 
-/** `index` is the quest's place in its campaign; `startedAt` is when the app opened. */
-export function availabilityOf(quest: AvailabilityFields, index: number, startedAt: number, now: number, mock = MOCK): Availability | null {
+/**
+ * `index` is the quest's place in its campaign, `campaign` the campaign's place
+ * in the list (only so that invented deadlines differ); `startedAt` is when the
+ * app opened.
+ */
+export function availabilityOf(quest: AvailabilityFields, index: number, startedAt: number, now: number, mock = MOCK, campaign = 0): Availability | null {
   if (quest.closesAt != null || quest.spots != null) {
     return {
       opensAt: quest.createdAt ? Date.parse(quest.createdAt) : startedAt,
@@ -45,7 +49,8 @@ export function availabilityOf(quest: AvailabilityFields, index: number, started
     };
   }
   if (!mock) return null;
-  const sample = SAMPLES[index % SAMPLES.length]!;
+  const base = SAMPLES[index % SAMPLES.length]!;
+  const sample = { ...base, lasts: base.lasts + campaign * 7 * HOUR };
   // Starts over when it runs out, so a long demo never shows a closed quest.
   const closesAt = startedAt + (Math.floor(Math.max(0, now - startedAt) / sample.lasts) + 1) * sample.lasts;
   return { opensAt: closesAt - sample.lasts * 1.6, closesAt, spots: sample.spots, taken: sample.taken, mock: true };

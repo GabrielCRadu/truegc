@@ -236,14 +236,14 @@ export default function Camera() {
                 {recording ? `0:${String(left).padStart(2, "0")}` : "0:30"}
               </Text>
             </View>
-            <View style={{ flexDirection: "row", gap: 10 }}>
+            <View style={{ flexDirection: "row", gap: 12 }}>
               <IconButton name="zap" active={torch} label={torch ? t.camera.torchOff : t.camera.torchOn} onPress={() => setTorch((v) => !v)} />
               <IconButton name="flip" label={t.camera.flip} disabled={recording} onPress={() => setFacing((f) => (f === "back" ? "front" : "back"))} />
             </View>
           </View>
         </View>
 
-        <View style={{ gap: 18, paddingHorizontal: 16, paddingBottom: 20 }}>
+        <View style={{ gap: 16, paddingHorizontal: 16, paddingBottom: 20 }}>
           {failed && <Text style={[type.caption, s.minimum, { alignSelf: "center" }]}>{t.camera.failed}</Text>}
           {quest && (
             <View style={s.panel}>
@@ -295,22 +295,22 @@ function IconButton({ name, label, onPress, disabled, active }: { name: IconName
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#000" },
-  ask: { flex: 1, alignSelf: "stretch", alignItems: "center", justifyContent: "center", gap: 18 },
+  ask: { flex: 1, alignSelf: "stretch", alignItems: "center", justifyContent: "center", gap: 16 },
   // Warm white frame plus a wash, so the preview stays visible through it.
   flash: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(255,244,230,0.45)", borderWidth: 36, borderColor: "#FFF4E6" },
-  minimum: { color: W, backgroundColor: "rgba(0,0,0,0.6)", borderRadius: 10, overflow: "hidden", paddingHorizontal: 10, paddingVertical: 4 },
+  minimum: { color: W, backgroundColor: "rgba(0,0,0,0.6)", borderRadius: 10, overflow: "hidden", paddingHorizontal: 12, paddingVertical: 4 },
   center: { alignItems: "center", justifyContent: "center", gap: 16, padding: 24 },
   overlay: { flex: 1, justifyContent: "space-between" },
   track: { height: 4, marginHorizontal: 16, marginTop: 8, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.25)", overflow: "hidden" },
   fill: { height: "100%", backgroundColor: W },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 },
-  timer: { flexDirection: "row", alignItems: "center", gap: 8, height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: "rgba(0,0,0,0.6)" },
+  timer: { flexDirection: "row", alignItems: "center", gap: 8, height: 36, paddingHorizontal: 16, borderRadius: 18, backgroundColor: "rgba(0,0,0,0.6)" },
   recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#000" },
   turnWrap: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", zIndex: 1 },
-  turn: { alignItems: "center", gap: 10, paddingVertical: 18, paddingHorizontal: 22, borderRadius: 20, backgroundColor: W },
+  turn: { alignItems: "center", gap: 12, paddingVertical: 16, paddingHorizontal: 24, borderRadius: 20, backgroundColor: W },
   icon: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" },
-  panel: { backgroundColor: "rgba(0,0,0,0.72)", borderRadius: 18, padding: 14, gap: 8 },
-  stepText: { ...type.body, fontSize: 15, lineHeight: 21, color: W },
+  panel: { backgroundColor: "rgba(0,0,0,0.72)", borderRadius: 18, padding: 16, gap: 8 },
+  stepText: { ...type.body, color: W },
   recOuter: { width: 84, height: 84, borderRadius: 42, borderWidth: 4, borderColor: W, backgroundColor: "rgba(0,0,0,0.35)", alignItems: "center", justifyContent: "center" },
   recInner: { width: 64, height: 64, borderRadius: 32, backgroundColor: W },
   recStop: { width: 30, height: 30, borderRadius: 6, backgroundColor: W },

@@ -32,6 +32,6 @@ export function ClipPlayer({ submissionId }: { submissionId: string }) {
 }
 
 const s = StyleSheet.create({
-  box: { height: 380, borderRadius: 20, overflow: "hidden", backgroundColor: colors.text },
+  box: { height: 380, borderRadius: 20, overflow: "hidden", backgroundColor: "#000" },
   center: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
 });

@@ -67,7 +67,7 @@ export function FeedVideo({ item, width, maxHeight, active, onPlay }: Props) {
           </View>
         )}
       </Pressable>
-      <View style={{ gap: 2, paddingHorizontal: 4 }}>
+      <View style={{ gap: 4, paddingHorizontal: 4 }}>
         <Text style={[type.headline, { color: colors.text }]}>{item.campaignName}</Text>
         <Text style={[type.caption, { color: colors.muted }]}>{item.creators.map((c) => "@" + handle(c.name)).join("  ")}</Text>
       </View>

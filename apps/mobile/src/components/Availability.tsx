@@ -3,7 +3,7 @@ import Feather from "@expo/vector-icons/Feather";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { isClosed, isFull, timeLeft, timeShare, type Availability } from "../availability";
 import { t } from "../i18n";
 import { colors, type } from "../theme";
@@ -19,16 +19,6 @@ export function useNow(): number {
     }, []),
   );
   return now;
-}
-
-/** The only thing that loops: a soft pulse in the last hour. Off with "remove animations". */
-function Pulse() {
-  const opacity = useSharedValue(1);
-  useEffect(() => {
-    opacity.value = withRepeat(withTiming(0.25, { duration: 900 }), -1, true);
-  }, [opacity]);
-  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
-  return <Animated.View style={[s.dot, style]} />;
 }
 
 /** A thin bar that grows or shrinks to its value. */
@@ -48,12 +38,11 @@ function Bar({ share }: { share: number }) {
 export function TimeLine({ a, now, bar }: { a: Availability; now: number; bar?: boolean }) {
   const { kind, text } = timeLeft(a.closesAt, now);
   if (kind === "none") return null;
-  const urgent = kind === "minutes";
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 8 }}>
       <View style={s.line}>
-        {urgent ? <Pulse /> : <Feather name="clock" size={14} color={colors.accent} />}
-        <Text style={[type.caption, s.text, urgent && type.label]}>{text}</Text>
+        <Feather name="clock" size={14} color={colors.accent} />
+        <Text style={[type.caption, s.text]}>{text}</Text>
       </View>
       {bar && kind !== "closed" && <Bar share={timeShare(a, now)} />}
     </View>
@@ -62,14 +51,11 @@ export function TimeLine({ a, now, bar }: { a: Availability; now: number; bar?: 
 
 export function PlacesLine({ a, bar }: { a: Availability; bar?: boolean }) {
   if (a.spots === null) return null;
-  const left = Math.max(0, a.spots - a.taken);
-  const few = left > 0 && left <= 3;
-  const text = isFull(a) ? t.quests.full : few ? t.quests.lastPlaces(left) : t.quests.places(a.taken, a.spots);
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 8 }}>
       <View style={s.line}>
         <Feather name="users" size={14} color={colors.accent} />
-        <Text style={[type.caption, s.text, few && type.label]}>{text}</Text>
+        <Text style={[type.caption, s.text]}>{t.quests.places(Math.max(0, a.spots - a.taken))}</Text>
       </View>
       {bar && <Bar share={Math.min(1, a.taken / a.spots)} />}
     </View>
@@ -79,9 +65,8 @@ export function PlacesLine({ a, bar }: { a: Availability; bar?: boolean }) {
 export const isOver = (a: Availability | null, now: number) => !!a && (isClosed(a, now) || isFull(a));
 
 const s = StyleSheet.create({
-  line: { flexDirection: "row", alignItems: "center", gap: 6 },
+  line: { flexDirection: "row", alignItems: "center", gap: 8 },
   text: { color: colors.accent },
-  dot: { width: 8, height: 8, borderRadius: 4, marginHorizontal: 3, backgroundColor: colors.accent },
   track: { height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: colors.raised },
   fill: { height: "100%", borderRadius: 2, backgroundColor: colors.accent },
 });

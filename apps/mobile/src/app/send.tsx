@@ -174,7 +174,7 @@ const s = StyleSheet.create({
   close: { position: "absolute", top: 56, left: 28, width: 48, height: 48, borderRadius: 24, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" },
   paused: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   video: { flex: 1, margin: 16, marginBottom: 8, borderRadius: 20, overflow: "hidden", backgroundColor: "#000" },
-  actions: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },
+  actions: { paddingHorizontal: 16, paddingBottom: 16, gap: 12 },
   error: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surface, borderRadius: 16, padding: 12 },
   bar: { height: 12, borderRadius: 6, backgroundColor: colors.raised, overflow: "hidden" },
   fill: { height: "100%", backgroundColor: colors.accent },

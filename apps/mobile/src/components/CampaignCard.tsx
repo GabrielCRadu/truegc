@@ -3,11 +3,9 @@ import Feather from "@expo/vector-icons/Feather";
 import { useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import type { Availability } from "../availability";
 import { t } from "../i18n";
 import { TIMING } from "../motion";
 import { colors, RADIUS, SHADOW, type } from "../theme";
-import { TimeLine } from "./Availability";
 import { H } from "./ui";
 
 type Props = {
@@ -16,13 +14,10 @@ type Props = {
   sent: number;
   open: boolean;
   over: boolean;
-  /** The quest of this campaign that closes first, if any has a deadline. */
-  next: Availability | null;
-  now: number;
   onPress: () => void;
 };
 
-export function CampaignCard({ title, count, sent, open, over, next, now, onPress }: Props) {
+export function CampaignCard({ title, count, sent, open, over, onPress }: Props) {
   const turn = useSharedValue(open ? 1 : 0);
   useEffect(() => {
     turn.value = withTiming(open ? 1 : 0, { duration: TIMING.enter });
@@ -49,13 +44,12 @@ export function CampaignCard({ title, count, sent, open, over, next, now, onPres
           </Animated.View>
         </View>
       </View>
-      {next && <TimeLine a={next} now={now} bar />}
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  card: { gap: 14, padding: 18, borderRadius: RADIUS.block, backgroundColor: colors.surface, boxShadow: SHADOW },
-  row: { flexDirection: "row", alignItems: "center", gap: 14 },
+  card: { padding: 16, borderRadius: RADIUS.block, backgroundColor: colors.surface, boxShadow: SHADOW },
+  row: { flexDirection: "row", alignItems: "center", gap: 16 },
   chevron: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
 });

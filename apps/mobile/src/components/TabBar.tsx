@@ -100,9 +100,9 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
               </View>
               <Text
                 style={{
-                  marginTop: 6,
-                  fontFamily: focused ? fonts.bodyBold : fonts.bodyMedium,
-                  fontSize: 12,
+                  marginTop: 8,
+                  fontFamily: focused ? fonts.bodyBold : fonts.body,
+                  fontSize: 13,
                   color: focused ? colors.text : colors.muted,
                 }}
               >

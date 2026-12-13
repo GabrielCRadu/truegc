@@ -1,9 +1,5 @@
-import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque";
-import {
-  InstrumentSans_400Regular,
-  InstrumentSans_500Medium,
-  InstrumentSans_600SemiBold,
-} from "@expo-google-fonts/instrument-sans";
+import { BricolageGrotesque_700Bold } from "@expo-google-fonts/bricolage-grotesque";
+import { InstrumentSans_400Regular, InstrumentSans_700Bold } from "@expo-google-fonts/instrument-sans";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -15,10 +11,8 @@ import { colors } from "../theme";
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     BricolageGrotesque_700Bold,
-    BricolageGrotesque_800ExtraBold,
     InstrumentSans_400Regular,
-    InstrumentSans_500Medium,
-    InstrumentSans_600SemiBold,
+    InstrumentSans_700Bold,
   });
   // On font failure fall back to system fonts rather than a blank app.
   if (!loaded && !error) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;

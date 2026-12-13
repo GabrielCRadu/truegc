@@ -8,15 +8,16 @@ import { PlacesLine, TimeLine } from "./Availability";
 import { questIcon } from "./Ticket";
 import { Badge, Button, H, Sheet } from "./ui";
 
-type Props = { quest: Quest | null; a: Availability | null; now: number; onClose: () => void; onFilm: () => void };
+type Props = { quest: Quest | null; a: Availability | null; now: number; joined: boolean; onClose: () => void; onFilm: () => void };
 
-export function QuestSheet({ quest, a, now, onClose, onFilm }: Props) {
-  const blocked = isBlocked(a, now);
+export function QuestSheet({ quest, a, now, joined, onClose, onFilm }: Props) {
+  // Someone who already holds a place can film even when the quest is full.
+  const blocked = joined ? !!a && !a.mock && isClosed(a, now) : isBlocked(a, now);
   return (
     <Sheet visible={!!quest} onClose={onClose}>
       {quest && (
         <>
-          <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
+          <View style={{ flexDirection: "row", gap: 16, alignItems: "center" }}>
             <Badge name={questIcon(quest)} color={colors.accent} fg={colors.onAccent} size={52} />
             <View style={{ flex: 1 }}>
               <H level="title">{quest.title}</H>
@@ -27,14 +28,17 @@ export function QuestSheet({ quest, a, now, onClose, onFilm }: Props) {
             <Text style={s.prompt}>{questPrompt(quest)}</Text>
           </ScrollView>
           {a && (
-            <View style={{ gap: 14 }}>
+            <View style={{ gap: 16 }}>
               <TimeLine a={a} now={now} bar />
               <PlacesLine a={a} bar />
             </View>
           )}
+          {!joined && !blocked && a?.spots != null && (
+            <Text style={[type.caption, { color: colors.muted }]}>{t.quests.joinPlace}</Text>
+          )}
           <Button
-            label={blocked ? (a && isClosed(a, now) ? t.quests.closed : t.quests.full) : t.quests.film}
-            icon={blocked ? "lock" : "video"}
+            label={blocked ? (a && isClosed(a, now) ? t.quests.closed : t.quests.full) : joined ? t.quests.film : t.quests.joinFilm}
+            icon={blocked ? "lock" : joined ? "video" : "user-plus"}
             onPress={onFilm}
             disabled={blocked}
           />
@@ -45,5 +49,5 @@ export function QuestSheet({ quest, a, now, onClose, onFilm }: Props) {
 }
 
 const s = StyleSheet.create({
-  prompt: { ...type.body, fontFamily: "InstrumentSans_500Medium", fontSize: 19, lineHeight: 28, color: colors.text },
+  prompt: { ...type.body, color: colors.text },
 });

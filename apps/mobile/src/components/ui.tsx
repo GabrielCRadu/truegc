@@ -53,7 +53,7 @@ export function Button({ label, onPress, kind = "primary", icon, disabled, style
       ]}
     >
       {icon && <Feather name={icon} size={20} color={fg} />}
-      <Text style={[type.label, { fontSize: 16, color: fg }]}>{label}</Text>
+      <Text style={[type.label, { color: fg }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -171,7 +171,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
+    gap: 12,
   },
   backdrop: { backgroundColor: "rgba(0,0,0,0.35)" },
   sheet: {
@@ -183,7 +183,7 @@ const s = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingTop: 12,
     gap: 20,
     maxHeight: "88%",
   },
