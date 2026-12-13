@@ -6,12 +6,13 @@ export interface BrandSourceValue {
   website: string;
   manual?: File;
   icon?: File;
+  stories?: File[];
 }
 
 const MAX_MANUAL = 10_000_000;
 
 /** What the editor takes the style from: the brand manual, or colors and icon. */
-export function BrandSource({ value, saved, disabled, onChange }: { value: BrandSourceValue; saved?: { manualUrl?: string | null; iconUrl?: string | null }; disabled?: boolean; onChange: (patch: Partial<BrandSourceValue>) => void }) {
+export function BrandSource({ value, saved, disabled, onChange }: { value: BrandSourceValue; saved?: { manualUrl?: string | null; iconUrl?: string | null; references?: string[] }; disabled?: boolean; onChange: (patch: Partial<BrandSourceValue>) => void }) {
   return (
     <div className="flex w-full flex-wrap items-center gap-2">
       {(["manual", "template"] as const).map((kind) => (
@@ -27,6 +28,13 @@ export function BrandSource({ value, saved, disabled, onChange }: { value: Brand
           <input className="field min-w-0 flex-1" disabled={disabled} aria-label="Website with your icon" placeholder="or website" value={value.website} onChange={(e) => onChange({ website: e.target.value })} />
         </>
       )}
+      <FileButton
+        ghost
+        disabled={disabled}
+        accept="image/png,image/jpeg,image/webp"
+        label={value.stories?.length ? `${value.stories.length} stories` : saved?.references?.length ? `Stories (${saved.references.length})` : "Add story screenshot"}
+        onPick={(f) => onChange({ stories: [...(value.stories ?? []), f].slice(-6) })}
+      />
     </div>
   );
 }

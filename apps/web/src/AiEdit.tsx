@@ -35,8 +35,8 @@ export function AiEdit({ campaign, cut, onNewCut }: { campaign: Campaign; cut?: 
     setError(undefined);
     setStarting(true);
     try {
-      await api.updateCampaign(campaign.id, { settings: await brandSettings(brand) });
-      setBrand((b) => ({ ...b, manual: undefined, icon: undefined }));
+      await api.updateCampaign(campaign.id, { settings: await brandSettings(brand, s.references) });
+      setBrand((b) => ({ ...b, manual: undefined, icon: undefined, stories: undefined }));
       const base = cut?.timeline ? cut.id : (await api.draftCut(campaign.id)).id;
       setJob(await api.editCut(base, { brief: brief.trim() || undefined }));
     } catch (e) {

@@ -272,6 +272,12 @@ CLAUDE.md for: music bed, FCPXML export, phone feed.
 - Thumbnails live in Timeline.thumbnail (jsonb, no migration): the organiser
   uploads one, or POST /cuts/:id/thumbnail takes the frame where the Criteria
   agent saw the hook quest done; the Editor agent picks its own when it edits.
+- Variety is checked in code: headlines of neighbouring clips may not share
+  place and size, clips may not all come in the same way, each needs a visible
+  camera move; a repetitive edit is sent back once. Earlier versions' layouts
+  and the brand's story screenshots (settings.references) go to the Editor.
+- AI edit: captions are off unless the Editor turns them on, and no clip has to
+  carry text.
 
 ## Judging model (Dev A, 2026-12-13)
 

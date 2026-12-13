@@ -390,6 +390,7 @@ export const VideoSettings = z.object({
   manualUrl: z.string().nullable().optional(), // brand manual, PDF
   iconUrl: z.string().nullable().optional(), // the brand's icon (favicon)
   website: z.string().max(300).nullable().optional(), // read for its icon
+  references: z.array(z.string()).max(6).optional(), // screenshots of the brand's stories
 });
 export type VideoSettings = z.infer<typeof VideoSettings>;
 

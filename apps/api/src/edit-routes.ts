@@ -96,6 +96,7 @@ export function registerEditRoutes(app: Hono, deps: EditDeps) {
         durationSec: subs[i]!.analysis?.quality.durationSec ?? p.endSec,
         summary: subs[i]!.analysis?.summary ?? "",
         best: subs[i]!.analysis?.bestSegment,
+        said: subs[i]!.analysis?.transcript,
       })),
     };
     // The organiser chose the source of style: the manual, or colors and icon.
@@ -105,7 +106,23 @@ export function registerEditRoutes(app: Hono, deps: EditDeps) {
     const pictures: Asset[] = [];
     if (draft.brand.logoUrl) pictures.push(await uploadedPicture("logo", "the brand logo", draft.brand.logoUrl));
     if (!fromManual && s.iconUrl) pictures.push(await uploadedPicture("icon", "the brand's icon (favicon)", s.iconUrl));
+    const references: Asset[] = [];
+    for (const [i, url] of (s.references ?? []).entries()) {
+      references.push(await uploadedPicture(`reference-${i + 1}`, "a story of the brand", url));
+    }
+    // What earlier versions looked like, so this one is not the same again.
+    const previous = (await store.listCampaignCuts(campaign.id))
+      .flatMap((x) => (x.timeline?.edit ? [x.timeline] : []))
+      .slice(0, 3)
+      .map((t) =>
+        JSON.stringify({
+          headlines: t.edit!.layers.flatMap((l) => (l.type === "text" && l.size >= 80 ? [{ x: l.x, y: l.y, size: l.size }] : [])),
+          entrances: t.clips.map((c) => c.look?.enter?.wipe ?? (c.look?.enter ? "settle" : "default")),
+        }),
+      );
     Object.assign(input, {
+      references,
+      previous,
       assets: pictures,
       manual: fromManual ? await readManual(s.manualUrl!, campaign.organiserId) : undefined,
       website: !fromManual && s.website && /^https?:\/\//i.test(s.website) ? s.website : undefined,

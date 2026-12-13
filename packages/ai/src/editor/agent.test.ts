@@ -66,6 +66,7 @@ describe("runEditorAgent", () => {
     assert.equal(usage.turns, 8);
     assert.equal(timeline.clips[0]!.startSec, 2);
     assert.equal(timeline.captions[0]!.endSec, 6);
+    assert.equal(timeline.edit!.hideCaptions, true); // never asked for
     assert.deepEqual(timeline.edit!.layers.map((l) => l.id), ["a", "mark"]);
     const mark = timeline.edit!.layers[1]!;
     assert.ok(mark.type === "image" && decodeURIComponent(mark.src).includes("data:image/png;base64,AAAA"));
@@ -88,6 +89,26 @@ describe("restraint", () => {
     assert.equal(timeline.edit!.layers.length, 4);
     assert.equal(timeline.clips[0]!.look, undefined);
     assert.equal(seen[0].messages[0].content[0].source.media_type, "application/pdf");
+  });
+});
+
+describe("variety", () => {
+  it("sends a repetitive edit back once", async () => {
+    const two: AgentInput = {
+      ...input,
+      timeline: { ...input.timeline, clips: [input.timeline.clips[0]!, { ...input.timeline.clips[0]!, submissionId: "s2", role: "cta" }] },
+      clips: [input.clips[0]!, { ...input.clips[0]!, submissionId: "s2" }],
+    };
+    const head = (id: string, startSec: number) => ({ id, text: "Dance", font: "Inter", size: 120, startSec, endSec: startSec + 5, x: 50, y: 80, color: "#ffffff" });
+    const { fn, seen } = claude([
+      ["put_text", head("a", 0)],
+      ["put_text", head("b", 6)],
+      ["finish", { thumbnailSec: 1 }],
+    ]);
+    await runEditorAgent(two, { apiKey: "test-key", fetch: fn });
+    assert.match(JSON.stringify(seen[3].messages.at(-1)), /same place/);
+    assert.equal(seen.length, 5);
+    assert.match(JSON.stringify(seen[4].messages), /still repetitive/);
   });
 });
 
