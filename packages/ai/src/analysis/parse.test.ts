@@ -58,7 +58,7 @@ describe("toAnalysis", () => {
     const a = make({ ...output, criteria: [{ ...output.criteria[0], parts: seen(null) }, output.criteria[1]] });
     const c1 = a.criteria.find((c) => c.id === "c1")!;
     assert.equal(c1.passed, false);
-    assert.match(c1.reason, /not seen/i);
+    assert.match(c1.reason, /nu se vede/i);
   });
 
   it("drops unknown criterion ids and adds missing ones as not assessed", () => {
@@ -66,7 +66,7 @@ describe("toAnalysis", () => {
     assert.deepEqual(a.criteria.map((c) => c.id), ["c1", "c2"]);
     const c2 = a.criteria.find((c) => c.id === "c2")!;
     assert.equal(c2.passed, false);
-    assert.match(c2.reason, /not assessed/i);
+    assert.match(c2.reason, /neevaluat/i);
   });
 
   it("clamps confidence and roles to 0..1 and evidence into the clip", () => {

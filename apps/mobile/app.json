@@ -28,8 +28,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "trueGC uses the camera to film quest clips.",
-          "microphonePermission": "trueGC records sound with your quest clips.",
+          "cameraPermission": "trueGC folosește camera ca să filmezi clipurile pentru provocări.",
+          "microphonePermission": "trueGC înregistrează sunetul clipurilor tale.",
           "recordAudioAndroid": true
         }
       ],

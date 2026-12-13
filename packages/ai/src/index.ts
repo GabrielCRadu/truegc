@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createAnalyzer } from "./analysis/analyze";
 import { fileCache } from "./analysis/cache";
-import { createGeminiPort } from "./analysis/gemini";
+import { DEFAULT_MODEL, createGeminiPort, type GeminiOptions } from "./analysis/gemini";
 import { criteriaFromText } from "./analysis/criteria";
 import { editTimeline } from "./editor/editor";
 import { runEditorAgent, type AgentInput, type AgentResult, type AgentTools } from "./editor/agent";
@@ -44,10 +44,7 @@ export async function editCreatively(input: AgentInput, tools: AgentTools = {}):
 export async function questToCriteria(text: string): Promise<Criterion[]> {
   if (process.env.AI_MODE === "real") {
     try {
-      return await criteriaFromText(text, {
-        apiKey: process.env.GEMINI_API_KEY ?? "",
-        model: process.env.GEMINI_MODEL || undefined,
-      });
+      return await criteriaFromText(text, geminiOptions());
     } catch (err) {
       console.warn(`questToCriteria fell back to the stub: ${(err as Error).message}`);
     }
@@ -57,6 +54,18 @@ export async function questToCriteria(text: string): Promise<Criterion[]> {
     { id: "c1", type: "visual", description: `Shows ${short}` },
     { id: "c2", type: "action", description: "Attendee is visibly having fun" },
   ];
+}
+
+const PRIMARY_MODEL = "gemini-flash-latest";
+
+/** The better model first, the cheap one as backup when it is out of quota or down. */
+function geminiOptions(): GeminiOptions {
+  return {
+    apiKey: process.env.GEMINI_API_KEY ?? "",
+    model: process.env.GEMINI_MODEL || PRIMARY_MODEL,
+    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || DEFAULT_MODEL,
+    quotaPauseMs: 30_000,
+  };
 }
 
 const CACHE_DIR = fileURLToPath(new URL("../.cache", import.meta.url));
@@ -74,10 +83,7 @@ export async function analyzeClip(
 ): Promise<Analysis> {
   if (process.env.AI_MODE === "real") {
     real ??= createAnalyzer({
-      gemini: createGeminiPort({
-        apiKey: process.env.GEMINI_API_KEY ?? "",
-        model: process.env.GEMINI_MODEL || undefined,
-      }),
+      gemini: createGeminiPort(geminiOptions()),
       cache: fileCache(CACHE_DIR),
     });
     return real(filePath, quest, submissionId, opts);
@@ -128,10 +134,7 @@ export async function rankClips(analyses: Analysis[], quest: Quest): Promise<str
   const eligible = eligibleByScore(analyses);
   if (process.env.AI_MODE === "real" && eligible.length > 1) {
     try {
-      return await rankWithModel(eligible, quest, {
-        apiKey: process.env.GEMINI_API_KEY ?? "",
-        model: process.env.GEMINI_MODEL || undefined,
-      });
+      return await rankWithModel(eligible, quest, geminiOptions());
     } catch (err) {
       console.warn(`rankClips fell back to score order: ${(err as Error).message}`);
     }

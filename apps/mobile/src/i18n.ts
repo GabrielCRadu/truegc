@@ -57,6 +57,7 @@ const ro = {
     stop: "Oprește filmarea",
     failed: "Filmarea nu a reușit. Încearcă din nou.",
     openSettings: "Deschide setările",
+    upright: "Ține telefonul vertical",
     minimum: "Minimum 3 secunde",
   },
   send: {
@@ -152,6 +153,7 @@ const en: Strings = {
     failed: "Recording failed. Try again.",
     openSettings: "Open settings",
     minimum: "At least 3 seconds",
+    upright: "Hold the phone upright",
   },
   send: {
     retake: "Film again",
@@ -219,5 +221,6 @@ export function rejectText(reason?: string | null): string {
   }
   if (r.startsWith("safety")) return t.profile.reasons.safety;
   if (r.includes("error")) return t.profile.reasons.processing;
-  return reason?.trim() || t.profile.rejectedFallback;
+  // Never show an unknown (English) reason as it came.
+  return t.profile.rejectedFallback;
 }

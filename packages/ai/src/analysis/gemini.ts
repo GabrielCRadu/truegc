@@ -4,6 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import type { GeminiPort } from "./gemini-port";
 import { GeminiResponse } from "./parse";
+import { withFallback } from "./fallback";
 
 const API = "https://generativelanguage.googleapis.com";
 export const DEFAULT_MODEL = "gemini-flash-lite-latest";
@@ -18,6 +19,10 @@ export interface GeminiOptions {
   inlineMaxBytes?: number;
   pollMs?: number;
   retryMs?: number;
+  /** Cheaper model that answers when `model` cannot. */
+  fallbackModel?: string;
+  /** When every model is out of quota: wait this long and try once more. */
+  quotaPauseMs?: number;
 }
 
 type UploadedFile = { name: string; uri: string; state: string };
@@ -29,11 +34,11 @@ type Generated = {
 /** Gemini refused to look at the clip: that is a safety verdict, not an error. */
 const blocked = (reason: string) =>
   JSON.stringify({
-    safety: { rejected: true, brandSafe: false, reason: `blocked by Gemini (${reason})` },
+    safety: { rejected: true, brandSafe: false, reason: `blocat de Gemini (${reason})` },
     criteria: [],
     roles: { hook: 0, content: 0, cta: 0 },
     bestSegment: { startSec: 0, endSec: 0 },
-    summary: "Blocked by the model safety filter",
+    summary: "Blocat de filtrul de siguranță al modelului",
   });
 
 /** Authenticated request with a short retry on overload. */
@@ -56,15 +61,19 @@ export function createCaller(apiKey: string, http: typeof fetch = fetch, retryMs
 export async function generateJson(prompt: string, schema: z.ZodType, options: GeminiOptions): Promise<unknown> {
   const { apiKey, model = DEFAULT_MODEL, fetch: http, retryMs = 2000 } = options;
   const { $schema: _, ...json } = z.toJSONSchema(schema);
-  const res = await createCaller(apiKey, http, retryMs)(`${API}/v1beta/models/${model}:generateContent`, {
-    method: "POST",
-    signal: AbortSignal.timeout(30_000),
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: "application/json", responseJsonSchema: json },
+  const call = createCaller(apiKey, http, retryMs);
+  const models = [model, options.fallbackModel ?? model];
+  const res = await withFallback(models, (m) =>
+    call(`${API}/v1beta/models/${m}:generateContent`, {
+      method: "POST",
+      signal: AbortSignal.timeout(30_000),
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json", responseJsonSchema: json },
+      }),
     }),
-  });
+  );
   const data = (await res.json()) as Generated;
   return JSON.parse(data.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? "").join("") ?? "");
 }
@@ -103,7 +112,8 @@ export function createGeminiPort(options: GeminiOptions): GeminiPort {
   return {
     model,
     async generate(filePath, prompt, opts = {}) {
-      const deadline = AbortSignal.timeout(DEADLINE_MS);
+      // Room for one slow model, the backup and the quota pause.
+      const deadline = AbortSignal.timeout(DEADLINE_MS * 2);
       const signal = opts.signal ? AbortSignal.any([opts.signal, deadline]) : deadline;
       const mimeType = /\.mov$/i.test(filePath) ? "video/quicktime" : "video/mp4";
       const { size } = await stat(filePath);
@@ -127,16 +137,22 @@ export function createGeminiPort(options: GeminiOptions): GeminiPort {
 
         if (opts.fps) media = { ...media, videoMetadata: { fps: opts.fps } };
         const { $schema: _, ...schema } = z.toJSONSchema(opts.schema ?? GeminiResponse);
-        const res = await call(`${API}/v1beta/models/${model}:generateContent`, {
-          method: "POST",
-          signal,
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
-            contents: [{ role: "user", parts: [media, { text: prompt }] }],
-            generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema },
-          }),
+        const body = JSON.stringify({
+          ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
+          contents: [{ role: "user", parts: [media, { text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema },
         });
+        const res = await withFallback(
+          [model, options.fallbackModel ?? model],
+          (m) =>
+            call(`${API}/v1beta/models/${m}:generateContent`, {
+              method: "POST",
+              signal: AbortSignal.any([signal, AbortSignal.timeout(DEADLINE_MS)]),
+              headers: { "content-type": "application/json" },
+              body,
+            }),
+          { pauseMs: options.quotaPauseMs, signal },
+        );
         const data = (await res.json()) as Generated;
         if (data.promptFeedback?.blockReason) return blocked(data.promptFeedback.blockReason);
         const parts = data.candidates?.[0]?.content?.parts ?? [];

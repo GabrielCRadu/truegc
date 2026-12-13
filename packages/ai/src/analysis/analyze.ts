@@ -46,17 +46,17 @@ function gateRejected(submissionId: string, quest: Quest, quality: Quality): Ana
   return {
     submissionId,
     quality,
-    safety: { rejected: false, brandSafe: false, reason: "not checked: failed quality check" },
+    safety: { rejected: false, brandSafe: false, reason: "neverificat: clipul a picat controlul de calitate" },
     criteria: quest.criteria.map((c) => ({
       id: c.id,
       passed: false,
       confidence: 0,
       evidenceSec: null,
-      reason: "not assessed: failed quality check",
+      reason: "neevaluat: clipul a picat controlul de calitate",
     })),
     roles: { hook: 0, content: 0, cta: 0 },
     bestSegment: { startSec: 0, endSec: quality.durationSec },
-    summary: `Rejected by quality check: ${quality.reason ?? "unusable clip"}`,
+    summary: "Respins la controlul de calitate",
     score: 0,
   };
 }
@@ -67,7 +67,7 @@ const REJECTED: Omit<GeminiOutput, "safety"> = {
   criteria: [],
   roles: { hook: 0, content: 0, cta: 0 },
   bestSegment: { startSec: 0, endSec: 0 },
-  summary: "Rejected by the safety check",
+  summary: "Respins la verificarea de siguranță",
 };
 
 /**

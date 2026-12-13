@@ -208,6 +208,11 @@ export default function Camera() {
               <IconButton name="flip" label={t.camera.flip} disabled={recording} onPress={() => setFacing((f) => (f === "back" ? "front" : "back"))} />
             </View>
           </View>
+          {/* Clips are cut into a vertical video. */}
+          <View style={s.upright} pointerEvents="none">
+            <Feather name="smartphone" size={16} color={W} />
+            <Text style={[type.label, { color: W }]}>{t.camera.upright}</Text>
+          </View>
         </View>
 
         <View style={{ gap: 18, paddingHorizontal: 16, paddingBottom: 20 }}>
@@ -273,6 +278,7 @@ const s = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 },
   timer: { flexDirection: "row", alignItems: "center", gap: 8, height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: "rgba(0,0,0,0.6)" },
   recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#000" },
+  upright: { alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: "rgba(0,0,0,0.6)" },
   icon: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" },
   panel: { backgroundColor: "rgba(0,0,0,0.72)", borderRadius: 18, padding: 14, gap: 8 },
   stepText: { ...type.body, fontSize: 15, lineHeight: 21, color: W },

@@ -109,12 +109,12 @@ export function toAnalysis(input: {
     const phrase = qc.type === "phrase" ? expectedPhrase(quest, qc) : null;
     if (phrase && transcript) {
       const hit = findPhrase(transcript, phrase);
-      const reason = heard ? `said: "${heard}"` : "the words could not be heard";
+      const reason = heard ? `s-a auzit: „${heard}”` : "cuvintele cerute nu se aud";
       return { id: qc.id, passed: hit !== null, confidence: 1, evidenceSec: hit ? clamp(hit.startSec, 0, duration) : null, reason };
     }
     const r = output.criteria.find((c) => c.id === qc.id);
     if (!r || r.parts.length === 0) {
-      return { id: qc.id, passed: false, confidence: 0, evidenceSec: null, reason: "not assessed by the model" };
+      return { id: qc.id, passed: false, confidence: 0, evidenceSec: null, reason: "neevaluat de model" };
     }
     const confidence = unit(r.confidence);
     const missing = r.parts.filter((x) => !x.seen || x.atSec === null);
@@ -125,8 +125,8 @@ export function toAnalysis(input: {
       confidence,
       evidenceSec: passed ? clamp(r.parts[0]!.atSec as number, 0, duration) : null,
       reason: missing.length
-        ? `not seen: ${missing.map((x) => x.part).join(", ")}`
-        : `${passed ? "seen" : "not sure"}: ${r.parts.map((x) => x.evidence).join("; ")}`,
+        ? `nu se vede: ${missing.map((x) => x.part).join(", ")}`
+        : `${passed ? "se vede" : "nesigur"}: ${r.parts.map((x) => x.evidence).join("; ")}`,
     };
   });
 
