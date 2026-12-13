@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/readme-banner.svg" alt="trueGC" width="100%">
+</p>
+
 # trueGC
 
 trueGC turns what festival attendees film into branded video. Organisers and
