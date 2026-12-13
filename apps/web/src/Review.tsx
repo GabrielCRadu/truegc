@@ -5,7 +5,7 @@ import { ROLE_NAME } from "./Campaign";
 import { ambientOf, loadCampaign, renderVersion, type CampaignData } from "./data";
 import { SequencePreview, type PreviewClip, type PreviewLook } from "./Preview";
 import { Thumbnail, videoSrc } from "./Thumbnail";
-import { ErrorText, Loader, Modal, PageHead, Progress, Segmented, useAction, useAmbient } from "./ui";
+import { ErrorText, Loader, Modal, PageHead, Progress, Segmented, SwitchRow, useAction, useAmbient } from "./ui";
 
 const seconds = (c: TimelineClip) => Math.max(0.1, c.endSec - c.startSec);
 const usable = (s: Submission) => s.status === "SCORED" && s.brandSafe !== false;
@@ -34,6 +34,8 @@ function useBrandFont(kit?: BrandKit) {
 function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; kit?: BrandKit; error?: string; refresh: () => void }) {
   const { campaign: c, subs, cuts } = data;
   const [picks, setPicks] = useState<Record<string, string>>({});
+  // Titles changed since the shown version, by clip: a text, "" for none, null for the quest's own.
+  const [titles, setTitles] = useState<Record<string, string | null>>({});
   const [shownCut, setShownCut] = useState<string>();
   const [view, setView] = useState<"preview" | "final">();
   const [jump, setJump] = useState<{ part: number }>();
@@ -55,7 +57,10 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
   const all = parts.flatMap((p) => p.list);
   const analysed = all.filter((s) => s.status !== "PROCESSING").length;
   const ready = parts.filter((p) => p.chosen).length;
-  const changed = parts.some((p) => p.chosen && p.inCut && p.chosen !== p.inCut);
+  const savedTitle = (id: string) => cut?.timeline?.clips.find((x) => x.submissionId === id)?.caption ?? null;
+  const titleOf = (id: string) => (id in titles ? titles[id]! : savedTitle(id));
+  const changed =
+    parts.some((p) => p.chosen && p.inCut && p.chosen !== p.inCut) || Object.entries(titles).some(([id, v]) => v !== savedTitle(id) && parts.some((p) => p.chosen === id));
   const elapsed = useElapsed(rendering);
 
   // What the next render will contain: same trims as renderVersion uses.
@@ -64,7 +69,7 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
     if (!sub) return [];
     const old = cut?.timeline?.clips.find((x) => x.submissionId === sub.id);
     const best = sub.analysis?.bestSegment ?? { startSec: 0, endSec: 5 };
-    const clip: PreviewClip = { id: sub.id, startSec: old?.startSec ?? best.startSec, endSec: old?.endSec ?? best.endSec, caption: quest.said?.trim() || quest.title };
+    const clip: PreviewClip = { id: sub.id, startSec: old?.startSec ?? best.startSec, endSec: old?.endSec ?? best.endSec, caption: titleOf(sub.id) ?? (quest.said?.trim() || quest.title) };
     return [{ ...clip, quest }];
   });
   const shown = view ?? (cut?.videoUrl && !changed ? "final" : "preview");
@@ -85,11 +90,12 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
   // A new cut each time, so earlier versions stay playable.
   const render = () =>
     void run(async () => {
-      const wanted = Object.fromEntries(sequence.map((x) => [x.quest.id, { submissionId: x.id, startSec: x.startSec, endSec: x.endSec }]));
+      const wanted = Object.fromEntries(sequence.map((x) => [x.quest.id, { submissionId: x.id, startSec: x.startSec, endSec: x.endSec, caption: titleOf(x.id) }]));
       const draft = await renderVersion(c.id, wanted);
       setShownCut(draft.id);
       setView(undefined);
       setPicks({});
+      setTitles({});
       refresh();
     });
 
@@ -112,7 +118,7 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
     questId: sequence[0]?.quest.id ?? c.id,
     template: "hook-content-cta",
     clips: sequence.map((x) => ({ submissionId: x.id, url: api.videoUrl(x.id), startSec: x.startSec, endSec: x.endSec, role: x.quest.role ?? "content", questId: x.quest.id })),
-    captions: sequence.map((x, i) => ({ text: x.caption, startSec: starts[i]!, endSec: starts[i]! + x.endSec - x.startSec })),
+    captions: sequence.flatMap((x, i) => (x.caption ? [{ text: x.caption, startSec: starts[i]!, endSec: starts[i]! + x.endSec - x.startSec }] : [])),
     brand: { primaryColor: look.primary, accentColor: look.accent, font: look.font, ctaText: look.ctaText },
     options: { logoOverlay: look.logoOverlay, captions: look.captions, endCard: look.endCard, clipAudio: look.clipAudio },
     ...(look.music ? { music: look.music } : {}),
@@ -154,7 +160,7 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
           {versions.length > 0 && (
             <div className="flex items-center gap-3">
               <span className="eyebrow">Version</span>
-              <Segmented label="Version" value={cut?.id ?? ""} onChange={(id) => (setShownCut(id), setView("final"), setPicks({}))} options={versions.map((v, i) => ({ value: v.id, label: `${i + 1}${v.status === "APPROVED" ? " ✓" : v.status === "RENDERING" ? " ..." : ""}` }))} />
+              <Segmented label="Version" value={cut?.id ?? ""} onChange={(id) => (setShownCut(id), setView("final"), setPicks({}), setTitles({}))} options={versions.map((v, i) => ({ value: v.id, label: `${i + 1}${v.status === "APPROVED" ? " ✓" : v.status === "RENDERING" ? " ..." : ""}` }))} />
             </div>
           )}
           {cut?.timeline && <Thumbnail cut={cut} onChange={refresh} />}
@@ -166,7 +172,7 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
               Export
             </button>
             <button className="btn-ghost col-span-2" disabled={busy || rendering || ready === 0} onClick={render}>
-              {changed ? "Render with these clips" : "Render new version"}
+              {changed ? "Render with changes" : "Render new version"}
             </button>
           </div>
         </aside>
@@ -179,6 +185,19 @@ function Editor({ data, kit, error: loadError, refresh }: { data: CampaignData; 
           sub={details.sub}
           quest={details.quest}
           onClose={() => setDetails(undefined)}
+          title={
+            usable(details.sub)
+              ? {
+                  value: titleOf(details.sub.id),
+                  fallback: details.quest.said?.trim() || details.quest.title,
+                  off: !settings.captions,
+                  onChange: (v) => {
+                    setTitles((t) => ({ ...t, [details.sub.id]: v }));
+                    setView("preview");
+                  },
+                }
+              : undefined
+          }
           onUse={usable(details.sub) ? () => (choose(details.quest.id, details.sub.id), setDetails(undefined)) : undefined}
         />
       )}
@@ -303,7 +322,26 @@ function Timeline({ timeline: t, campaign, part, onPart }: { timeline: CutTimeli
   );
 }
 
-export function ClipDetails({ sub, quest, onClose, onUse }: { sub: Submission; quest: Quest; onClose: () => void; onUse?: () => void }) {
+/** The words drawn over one clip: none, the quest's own, or the organiser's. */
+interface ClipTitle {
+  value: string | null;
+  fallback: string;
+  off: boolean; // captions are off for the whole campaign
+  onChange: (value: string | null) => void;
+}
+
+function TitleFields({ value, fallback, off, onChange }: ClipTitle) {
+  const shown = value !== "";
+  return (
+    <section>
+      <SwitchRow label="Title on this clip" checked={shown} onChange={(on) => onChange(on ? null : "")} />
+      {shown && <input className="field mt-2" aria-label="Title text" maxLength={80} value={value ?? ""} placeholder={fallback} onChange={(e) => onChange(e.target.value || null)} />}
+      <p className="text-muted mt-2 text-xs">{off ? "Captions are off for this campaign, so no title is drawn." : "Shows in the preview now and in the video at the next render."}</p>
+    </section>
+  );
+}
+
+export function ClipDetails({ sub, quest, onClose, onUse, title, editHref }: { sub: Submission; quest: Quest; onClose: () => void; onUse?: () => void; title?: ClipTitle; editHref?: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const a = sub.analysis;
   const seek = (sec: number) => {
@@ -323,6 +361,12 @@ export function ClipDetails({ sub, quest, onClose, onUse }: { sub: Submission; q
         <div className="space-y-3 text-sm">
           <p className="font-display text-5xl font-extrabold">{sub.score ?? "-"}</p>
           {sub.rejectReason && <p className="text-bad">{sub.rejectReason}</p>}
+          {title && <TitleFields {...title} />}
+          {editHref && (
+            <a className="btn-ghost w-full" href={editHref}>
+              Change title in review
+            </a>
+          )}
           {a && (
             <>
               <p>{a.summary}</p>

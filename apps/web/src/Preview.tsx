@@ -134,7 +134,7 @@ export function SequencePreview({ clips, look, jump }: { clips: PreviewClip[]; l
             className={`absolute inset-0 h-full w-full object-cover ${i === part ? "" : "invisible"}`}
           />
         ))}
-        {look.captions && clips[part] && (
+        {look.captions && clips[part]?.caption && (
           <div className="absolute inset-x-0 bottom-[20%] flex justify-center px-[4%] text-center">
             <span className="rounded-[2.6cqw] bg-black/60 px-[3.7cqw] py-[2cqw] text-[5.9cqw] leading-tight font-extrabold text-white" style={{ fontFamily: font, borderBottom: `0.75cqw solid ${look.accent}` }}>
               {clips[part].caption}

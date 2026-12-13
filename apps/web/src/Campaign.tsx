@@ -183,19 +183,39 @@ function QuestEditor({ campaign, quest, role, onClose, onSaved }: Editing & { ca
   return (
     <Modal title={role ? `${ROLE_NAME[role]} quest` : "Quest"} onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
-        <fieldset disabled={locked} className="space-y-3">
-          <label className="label">
-            Title
-            <input className="field" placeholder="Sala e plină" value={form.title} onChange={(e) => set({ title: e.target.value })} required />
-          </label>
-          {QUEST_FIELDS.map(([key, label, example]) => (
-            <label key={key} className="label">
-              {label}
-              <input className="field" placeholder={example} value={form[key]} onChange={(e) => set({ [key]: e.target.value })} />
+        {locked ? (
+          <div>
+            <p className="text-muted mb-2 text-[13px]">Published, so the brief is fixed. Clips are coming in.</p>
+            {[["Title", form.title] as const, ...QUEST_FIELDS.map(([key, label]) => [label, form[key]] as const)].map(([label, value]) =>
+              value ? (
+                <div key={label} className="border-line border-t py-3">
+                  <p className="eyebrow mb-1">{label}</p>
+                  <p className="text-[15px] leading-snug">{value}</p>
+                </div>
+              ) : null,
+            )}
+            {quest && limitsLine(quest) && (
+              <div className="border-line border-t py-3">
+                <p className="eyebrow mb-1">Limits</p>
+                <p className="text-[15px]">{limitsLine(quest)}</p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <label className="label">
+              Title
+              <input className="field" placeholder="Sala e plină" value={form.title} onChange={(e) => set({ title: e.target.value })} required />
             </label>
-          ))}
-          <LimitFields value={form} onChange={set} />
-        </fieldset>
+            {QUEST_FIELDS.map(([key, label, example]) => (
+              <label key={key} className="label">
+                {label}
+                <textarea className="field resize-none" rows={2} placeholder={example} value={form[key]} onChange={(e) => set({ [key]: e.target.value })} />
+              </label>
+            ))}
+            <LimitFields value={form} onChange={set} />
+          </div>
+        )}
         {form.referenceVideoUrl && <video src={form.referenceVideoUrl} controls className="max-h-48 w-full rounded-xl bg-black" />}
         <ErrorText>{error}</ErrorText>
         {!locked && (

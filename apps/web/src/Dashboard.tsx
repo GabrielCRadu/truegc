@@ -86,7 +86,7 @@ export function Dashboard() {
           </div>
         )}
       </div>
-      {details && <ClipDetails sub={details.sub} quest={details.quest} onClose={() => setDetails(undefined)} />}
+      {details && <ClipDetails sub={details.sub} quest={details.quest} editHref={current && `#/campaign/${current.campaign.id}/review`} onClose={() => setDetails(undefined)} />}
     </>
   );
 }

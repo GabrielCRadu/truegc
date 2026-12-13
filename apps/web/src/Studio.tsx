@@ -10,6 +10,7 @@ import { Thumbnail, videoSrc } from "./Thumbnail";
 import { Bar, ErrorText, Loader, Poster, Segmented, SwitchRow, useAction, useAmbient } from "./ui";
 
 const STEP_MS = 2400;
+type Toggle = "music" | "logoOverlay" | "captions" | "endCard" | "clipAudio";
 
 export function Studio({ id }: { id?: string }) {
   const campaigns = usePoll(api.campaigns, "campaigns");
@@ -20,7 +21,7 @@ export function Studio({ id }: { id?: string }) {
     <>
       <h1 className="sr-only">Studio</h1>
       <ErrorText>{campaigns.error}</ErrorText>
-      {current && <Room key={current.id} id={current.id} list={list} load={() => loadCampaign(current)} />}
+      {current && <Room key={current.id} id={current.id} list={list} load={async () => loadCampaign(await api.campaign(current.id))} />}
     </>
   );
 }
@@ -50,7 +51,7 @@ function sequenceOf(d: CampaignData, cut?: Cut) {
     if (!id) return [];
     const seg = inCut ?? best?.analysis?.bestSegment ?? { startSec: 0, endSec: 5 };
     const clip: PreviewClip = { id, startSec: seg.startSec, endSec: seg.endSec, caption: quest.said?.trim() || quest.title };
-    return [{ ...clip, questId: quest.id }];
+    return [{ ...clip, caption: inCut?.caption ?? clip.caption, title: inCut?.caption, questId: quest.id }];
   });
 }
 
@@ -59,6 +60,7 @@ function Room({ id, list, load }: { id: string; list: Campaign[]; load: () => Pr
   const kit = usePoll(api.brandKit, "brand-kit", 10_000);
   const [style, setStyle] = useState<Style>();
   const [versionId, setVersionId] = useState<string>();
+  const [pending, setPending] = useState<Partial<Record<Toggle, boolean>>>({});
   const { busy, error, run } = useAction();
   // Replay walks the agents one by one through the real results; -1 is live.
   const [step, setStep] = useState(-1);
@@ -70,9 +72,18 @@ function Room({ id, list, load }: { id: string; list: Campaign[]; load: () => Pr
   }, [step]);
 
   const d = live.data;
+  const saved = d?.campaign.settings;
+  useEffect(() => {
+    if (!saved) return;
+    setPending((p) => {
+      const left = Object.entries(p).filter(([k, v]) => v !== undefined && saved[k as Toggle] !== v);
+      return left.length === Object.keys(p).length ? p : Object.fromEntries(left);
+    });
+  }, [saved]);
   useAmbient(d ? ambientOf(d.campaign, d.cuts) : null);
   if (!d) return live.error ? <ErrorText>{live.error}</ErrorText> : <Loader />;
-  const c = d.campaign;
+  // A switch moves as soon as it is clicked; the saved value takes over when it arrives.
+  const c = { ...d.campaign, settings: { ...d.campaign.settings, ...Object.fromEntries(Object.entries(pending).filter(([, v]) => v !== undefined)) } };
   const versions = d.cuts.filter((x) => x.videoUrl || x.status === "RENDERING").reverse();
   const rendering = versions.some((x) => x.status === "RENDERING");
   const playable = versions.filter((x) => x.videoUrl);
@@ -104,7 +115,7 @@ function Room({ id, list, load }: { id: string; list: Campaign[]; load: () => Pr
         await api.updateCampaign(c.id, { settings: { primaryColor: style.primaryColor, accentColor: style.accentColor, transition: style.transition } });
         await api.saveBrandKit({ font: style.font, fontUrl: fontUrl(style.font) });
       }
-      const wanted = Object.fromEntries(sequence.map((s) => [s.questId, { submissionId: s.id, startSec: s.startSec, endSec: s.endSec }]));
+      const wanted = Object.fromEntries(sequence.map((s) => [s.questId, { submissionId: s.id, startSec: s.startSec, endSec: s.endSec, caption: s.title ?? null }]));
       await renderVersion(c.id, wanted);
       setStyle(undefined);
       setVersionId(undefined);
@@ -113,9 +124,19 @@ function Room({ id, list, load }: { id: string; list: Campaign[]; load: () => Pr
     });
 
   const status = rendering ? "Rendering..." : cut?.status === "APPROVED" ? "Approved" : cut ? "Waiting for approval" : "Not rendered yet";
-  const toggle = (key: "music" | "logoOverlay" | "captions" | "endCard" | "clipAudio", label: string) => (
-    <SwitchRow key={key} label={label} checked={c.settings[key]} disabled={busy} onChange={(v) => void run(async () => (await api.updateCampaign(c.id, { settings: { [key]: v } }), live.refresh()))} />
-  );
+  const save = (key: Toggle, value: boolean) => {
+    setPending((p) => ({ ...p, [key]: value }));
+    void run(async () => {
+      try {
+        await api.updateCampaign(c.id, { settings: { [key]: value } });
+        live.refresh();
+      } catch (err) {
+        setPending((p) => ({ ...p, [key]: undefined }));
+        throw err;
+      }
+    });
+  };
+  const toggle = (key: Toggle, label: string) => <SwitchRow key={key} label={label} checked={c.settings[key]} disabled={busy} onChange={(v) => save(key, v)} />;
 
   return (
     <div className="space-y-10">

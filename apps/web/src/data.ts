@@ -29,6 +29,7 @@ export interface WantedClip {
   submissionId: string;
   startSec?: number;
   endSec?: number;
+  caption?: string | null;
 }
 
 /** A new cut with these clips per quest id, then render it. Earlier versions stay. */
