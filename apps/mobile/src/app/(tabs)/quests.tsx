@@ -1,33 +1,45 @@
-import Feather from "@expo/vector-icons/Feather";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, StyleSheet, View } from "react-native";
+import Animated, { FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, cacheQuests } from "../../api";
+import { availabilityOf, byUrgency, isBlocked, soonest, type Availability } from "../../availability";
+import { isOver, useNow } from "../../components/Availability";
+import { CampaignCard } from "../../components/CampaignCard";
 import { QuestSheet } from "../../components/QuestSheet";
+import { CardSkeletons } from "../../components/Skeleton";
 import { Ticket } from "../../components/Ticket";
-import { ErrorView, H, Loading, OfflineNote, P } from "../../components/ui";
+import { ErrorView, OfflineNote, P } from "../../components/ui";
 import { t } from "../../i18n";
+import { TIMING } from "../../motion";
 import { usePerson } from "../../person";
-import { colors, RADIUS, SHADOW, type } from "../../theme";
+import { colors } from "../../theme";
 import type { Campaign, Quest } from "../../types";
+
+// The invented deadlines of the mockup count from here.
+const STARTED = Date.now();
+
+const MOVE = LinearTransition.duration(TIMING.enter);
 
 export default function Quests() {
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [open, setOpen] = useState<Quest | null>(null);
+  const [open, setOpen] = useState<{ quest: Quest; a: Availability | null } | null>(null);
   const [done, setDone] = useState<Set<string>>(new Set());
   // Which campaigns are unfolded. The tab stays mounted, so this survives switching.
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  const { person } = usePerson();
+  const leaving = useRef(false); // a double tap must not open two cameras
+  const now = useNow();
+
   const toggle = (id: string) =>
-    setUnfolded((now) => {
-      const next = new Set(now);
+    setUnfolded((current) => {
+      const next = new Set(current);
       if (!next.delete(id)) next.add(id);
       return next;
     });
-  const { person } = usePerson();
-  const leaving = useRef(false); // a double tap must not open two cameras
 
   const load = useCallback(async () => {
     try {
@@ -60,65 +72,75 @@ export default function Quests() {
   };
 
   const film = () => {
-    if (!open || leaving.current) return;
+    if (!open || leaving.current || isBlocked(open.a, now)) return;
     leaving.current = true;
-    const questId = open.id;
+    const questId = open.quest.id;
     setOpen(null);
     router.push({ pathname: "/camera", params: { questId } });
   };
 
   if (error && !campaigns) return <ErrorView message={t.common.network} onRetry={load} />;
-  if (!campaigns) return <Loading />;
+  if (!campaigns) return <CardSkeletons />;
 
-  // A folded campaign keeps its title and hands the list no quests.
-  const sections = campaigns.map((c) => ({ id: c.id, title: c.name, quests: c.quests, data: unfolded.has(c.id) ? c.quests : [] }));
+  // What closes first comes first, both for campaigns and for their quests.
+  const rows = byUrgency(
+    campaigns.map((c) => {
+      const quests = byUrgency(
+        c.quests.map((quest, i) => ({ quest, a: availabilityOf(quest, i, STARTED, now) })),
+        ({ a }) => ({ closesAt: a?.closesAt ?? null, blocked: isOver(a, now) }),
+      );
+      const live = quests.filter((q) => !isOver(q.a, now));
+      const closesAt = soonest(live.map((q) => q.a?.closesAt ?? null));
+      const next = live.find((q) => closesAt !== null && q.a?.closesAt === closesAt)?.a ?? null;
+      return { campaign: c, quests, closesAt, next, blocked: live.length === 0 };
+    }),
+    (row) => row,
+  );
 
   return (
     <SafeAreaView edges={["top"]} style={s.root}>
-      <SectionList
-        sections={sections}
-        keyExtractor={(q) => q.id}
-        stickySectionHeadersEnabled={false}
+      <Animated.ScrollView
         contentContainerStyle={s.list}
-        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-        ListHeaderComponent={<OfflineNote visible={error} />}
-        ListEmptyComponent={<P muted>{t.quests.empty}</P>}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
-        renderSectionHeader={({ section }) => {
-          const open = unfolded.has(section.id);
-          const sent = section.quests.filter((q) => done.has(q.id)).length;
+      >
+        <OfflineNote visible={error} />
+        {rows.length === 0 && <P muted>{t.quests.empty}</P>}
+        {rows.map(({ campaign, quests, next, blocked }) => {
+          const unfoldedNow = unfolded.has(campaign.id);
           return (
-            <Pressable
-              onPress={() => toggle(section.id)}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: open }}
-              accessibilityLabel={`${section.title}. ${t.quests.count(section.quests.length)}`}
-              style={({ pressed }) => [s.campaign, pressed && { backgroundColor: colors.raised }]}
-            >
-              <View style={{ flex: 1, gap: 4 }}>
-                <H level="title">{section.title}</H>
-                <Text style={[type.caption, { color: colors.muted }]}>
-                  {t.quests.count(section.quests.length)}
-                  {sent > 0 ? ` · ${t.quests.progress(sent, section.quests.length)}` : ""}
-                </Text>
-              </View>
-              <View style={s.chevron}>
-                <Feather name={open ? "chevron-up" : "chevron-down"} size={24} color={colors.onAccent} />
-              </View>
-            </Pressable>
+            <Animated.View key={campaign.id} layout={MOVE} style={s.group}>
+              <CampaignCard
+                title={campaign.name}
+                count={quests.length}
+                sent={quests.filter((q) => done.has(q.quest.id)).length}
+                open={unfoldedNow}
+                over={blocked}
+                next={next}
+                now={now}
+                onPress={() => toggle(campaign.id)}
+              />
+              {unfoldedNow &&
+                quests.map(({ quest, a }, i) => (
+                  <Animated.View
+                    key={quest.id}
+                    entering={FadeInDown.duration(TIMING.enter).delay(i * TIMING.stagger)}
+                    exiting={FadeOut.duration(TIMING.exit)}
+                  >
+                    <Ticket quest={quest} done={done.has(quest.id)} a={a} now={now} onPress={() => setOpen({ quest, a })} />
+                  </Animated.View>
+                ))}
+              <View />
+            </Animated.View>
           );
-        }}
-        extraData={[done, unfolded]}
-        renderItem={({ item }) => <Ticket quest={item} done={done.has(item.id)} onPress={() => setOpen(item)} />}
-      />
-      <QuestSheet quest={open} onClose={() => setOpen(null)} onFilm={film} />
+        })}
+      </Animated.ScrollView>
+      <QuestSheet quest={open?.quest ?? null} a={open?.a ?? null} now={now} onClose={() => setOpen(null)} onFilm={film} />
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
-  campaign: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 12, marginBottom: 12, padding: 18, borderRadius: RADIUS.block, backgroundColor: colors.surface, boxShadow: SHADOW },
-  chevron: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
+  list: { paddingHorizontal: 16, paddingTop: 28, paddingBottom: 32, gap: 16 },
+  group: { gap: 12 },
 });

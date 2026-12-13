@@ -11,3 +11,6 @@ export function useReducedMotion(): boolean {
   }, []);
   return reduced;
 }
+
+/** One set of timings for the whole app: things arrive softer than they leave. */
+export const TIMING = { enter: 260, exit: 160, stagger: 45 };

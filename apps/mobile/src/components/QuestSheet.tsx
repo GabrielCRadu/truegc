@@ -1,12 +1,17 @@
 // Quest details: the one prompt saying what to film and where, then Film.
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { isBlocked, isClosed, type Availability } from "../availability";
 import { questPrompt, t } from "../i18n";
 import { colors, type } from "../theme";
 import type { Quest } from "../types";
+import { PlacesLine, TimeLine } from "./Availability";
 import { questIcon } from "./Ticket";
 import { Badge, Button, H, Sheet } from "./ui";
 
-export function QuestSheet({ quest, onClose, onFilm }: { quest: Quest | null; onClose: () => void; onFilm: () => void }) {
+type Props = { quest: Quest | null; a: Availability | null; now: number; onClose: () => void; onFilm: () => void };
+
+export function QuestSheet({ quest, a, now, onClose, onFilm }: Props) {
+  const blocked = isBlocked(a, now);
   return (
     <Sheet visible={!!quest} onClose={onClose}>
       {quest && (
@@ -21,7 +26,18 @@ export function QuestSheet({ quest, onClose, onFilm }: { quest: Quest | null; on
           <ScrollView style={{ flexGrow: 0 }}>
             <Text style={s.prompt}>{questPrompt(quest)}</Text>
           </ScrollView>
-          <Button label={t.quests.film} icon="video" onPress={onFilm} />
+          {a && (
+            <View style={{ gap: 14 }}>
+              <TimeLine a={a} now={now} bar />
+              <PlacesLine a={a} bar />
+            </View>
+          )}
+          <Button
+            label={blocked ? (a && isClosed(a, now) ? t.quests.closed : t.quests.full) : t.quests.film}
+            icon={blocked ? "lock" : "video"}
+            onPress={onFilm}
+            disabled={blocked}
+          />
         </>
       )}
     </Sheet>

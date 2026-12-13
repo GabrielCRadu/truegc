@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect, useRef, useState } from "react";
 import { BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getClip } from "../clip";
 import { Badge, Button, H, Sheet } from "../components/ui";
@@ -25,6 +26,13 @@ export default function Send() {
     p.play();
   });
   const [paused, setPaused] = useState(false);
+
+  // The upload bar glides between the steps the network reports.
+  const filled = useSharedValue(0);
+  useEffect(() => {
+    filled.value = withTiming(progress, { duration: 250 });
+  }, [progress, filled]);
+  const barStyle = useAnimatedStyle(() => ({ width: `${filled.value * 100}%` }));
 
   // What "discard" leads to: film again, or leave.
   const retake = useRef(false);
@@ -85,7 +93,9 @@ export default function Send() {
     return (
       <SafeAreaView style={[s.root, { padding: 20 }]}>
         <View style={s.sent}>
-          <Badge name="check" color={colors.accent} fg={colors.onAccent} size={96} />
+          <Animated.View entering={ZoomIn.springify().damping(14)}>
+            <Badge name="check" color={colors.accent} fg={colors.onAccent} size={96} />
+          </Animated.View>
           <H level="hero" style={{ textAlign: "center" }}>{t.send.sent}</H>
         </View>
         <View style={{ gap: 12 }}>
@@ -147,7 +157,7 @@ export default function Send() {
           <>
         <H level="title">{t.send.uploading}</H>
         <View style={s.bar} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: pct }}>
-          <View style={[s.fill, { width: `${pct}%` }]} />
+          <Animated.View style={[s.fill, barStyle]} />
         </View>
         <Text style={[type.hero, { color: colors.text, textAlign: "center" }]}>{pct}%</Text>
         {/* Once the file is up it can no longer be taken back. */}

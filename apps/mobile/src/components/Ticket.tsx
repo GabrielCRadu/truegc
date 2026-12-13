@@ -2,9 +2,11 @@
 // perforation, then the title and the prompt.
 import Feather from "@expo/vector-icons/Feather";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { Availability } from "../availability";
 import { questPrompt, t } from "../i18n";
 import { colors, fonts, RADIUS, SHADOW, ticketColors, type } from "../theme";
 import type { Quest } from "../types";
+import { isOver, PlacesLine, TimeLine } from "./Availability";
 import type { IconName } from "./ui";
 
 export function questIcon(q: Pick<Quest, "said" | "visible">): IconName {
@@ -15,10 +17,10 @@ export function questIcon(q: Pick<Quest, "said" | "visible">): IconName {
 const STUB = 88;
 const NOTCH = 24;
 
-export function Ticket({ quest, done, onPress }: { quest: Quest; done: boolean; onPress: () => void }) {
+export function Ticket({ quest, done, a, now, onPress }: { quest: Quest; done: boolean; a: Availability | null; now: number; onPress: () => void }) {
   const c = ticketColors(quest.brand?.primaryColor);
   return (
-    <View style={s.lift}>
+    <View style={[s.lift, isOver(a, now) && { opacity: 0.55 }]}>
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
@@ -50,6 +52,12 @@ export function Ticket({ quest, done, onPress }: { quest: Quest; done: boolean; 
         <Text style={s.line} numberOfLines={3}>
           {questPrompt(quest)}
         </Text>
+        {a && (
+          <View style={s.facts}>
+            <TimeLine a={a} now={now} />
+            <PlacesLine a={a} />
+          </View>
+        )}
       </View>
     </Pressable>
     </View>
@@ -68,4 +76,5 @@ const s = StyleSheet.create({
   notch: { position: "absolute", left: STUB - NOTCH / 2, width: NOTCH, height: NOTCH, borderRadius: NOTCH / 2, backgroundColor: colors.bg },
   main: { flex: 1, padding: 16, gap: 6, justifyContent: "center" },
   line: { ...type.body, fontSize: 15, lineHeight: 20, color: colors.muted },
+  facts: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 4, marginTop: 4 },
 });
