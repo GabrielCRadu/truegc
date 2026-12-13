@@ -1,6 +1,7 @@
+import Feather from "@expo/vector-icons/Feather";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { RefreshControl, SectionList, StyleSheet, View } from "react-native";
+import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, cacheQuests } from "../../api";
 import { QuestSheet } from "../../components/QuestSheet";
@@ -8,7 +9,7 @@ import { Ticket } from "../../components/Ticket";
 import { ErrorView, H, Loading, OfflineNote, P } from "../../components/ui";
 import { t } from "../../i18n";
 import { usePerson } from "../../person";
-import { colors } from "../../theme";
+import { colors, RADIUS, SHADOW, type } from "../../theme";
 import type { Campaign, Quest } from "../../types";
 
 export default function Quests() {
@@ -17,6 +18,14 @@ export default function Quests() {
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState<Quest | null>(null);
   const [done, setDone] = useState<Set<string>>(new Set());
+  // Which campaigns are unfolded. The tab stays mounted, so this survives switching.
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  const toggle = (id: string) =>
+    setUnfolded((now) => {
+      const next = new Set(now);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const { person } = usePerson();
   const leaving = useRef(false); // a double tap must not open two cameras
 
@@ -61,7 +70,8 @@ export default function Quests() {
   if (error && !campaigns) return <ErrorView message={t.common.network} onRetry={load} />;
   if (!campaigns) return <Loading />;
 
-  const sections = campaigns.map((c) => ({ id: c.id, title: c.name, data: c.quests }));
+  // A folded campaign keeps its title and hands the list no quests.
+  const sections = campaigns.map((c) => ({ id: c.id, title: c.name, quests: c.quests, data: unfolded.has(c.id) ? c.quests : [] }));
 
   return (
     <SafeAreaView edges={["top"]} style={s.root}>
@@ -74,12 +84,31 @@ export default function Quests() {
         ListHeaderComponent={<OfflineNote visible={error} />}
         ListEmptyComponent={<P muted>{t.quests.empty}</P>}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
-        renderSectionHeader={({ section }) => (
-          <View style={s.campaign}>
-            <H level="display">{section.title}</H>
-          </View>
-        )}
-        extraData={done}
+        renderSectionHeader={({ section }) => {
+          const open = unfolded.has(section.id);
+          const sent = section.quests.filter((q) => done.has(q.id)).length;
+          return (
+            <Pressable
+              onPress={() => toggle(section.id)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              accessibilityLabel={`${section.title}. ${t.quests.count(section.quests.length)}`}
+              style={({ pressed }) => [s.campaign, pressed && { backgroundColor: colors.raised }]}
+            >
+              <View style={{ flex: 1, gap: 4 }}>
+                <H level="title">{section.title}</H>
+                <Text style={[type.caption, { color: colors.muted }]}>
+                  {t.quests.count(section.quests.length)}
+                  {sent > 0 ? ` · ${t.quests.progress(sent, section.quests.length)}` : ""}
+                </Text>
+              </View>
+              <View style={s.chevron}>
+                <Feather name={open ? "chevron-up" : "chevron-down"} size={24} color={colors.onAccent} />
+              </View>
+            </Pressable>
+          );
+        }}
+        extraData={[done, unfolded]}
         renderItem={({ item }) => <Ticket quest={item} done={done.has(item.id)} onPress={() => setOpen(item)} />}
       />
       <QuestSheet quest={open} onClose={() => setOpen(null)} onFilm={film} />
@@ -90,5 +119,6 @@ export default function Quests() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
-  campaign: { marginTop: 16, marginBottom: 16, paddingHorizontal: 4 },
+  campaign: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 12, marginBottom: 12, padding: 18, borderRadius: RADIUS.block, backgroundColor: colors.surface, boxShadow: SHADOW },
+  chevron: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
 });
