@@ -1,5 +1,5 @@
-// Monochrome light: near-white background, white elements, black text.
-// Primary actions are black. States are told by icon and word, not colour.
+// Light: near-white background, white elements, black text. The brand navy (the
+// logo's blue) marks actions and blocks. States are told by icon and word.
 export const colors = {
   bg: "#EDEDEF", // near-white app background
   surface: "#FFFFFF", // white elements: tickets, rows, sheets, tab bar
@@ -7,7 +7,7 @@ export const colors = {
   border: "#D4D4D8",
   text: "#0A0A0A",
   muted: "#5F5F66", // 6.2:1 on white
-  accent: "#0A0A0A", // primary actions are black
+  accent: "#1B264F", // brand navy, 14:1 with white text
   onAccent: "#FFFFFF",
 };
 

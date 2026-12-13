@@ -56,7 +56,7 @@ export function FeedVideo({ item, width, maxHeight, active, onPlay }: Props) {
         </View>
         {status === "loading" && (
           <View style={s.playWrap} pointerEvents="none">
-            <ActivityIndicator size="large" color={colors.text} />
+            <ActivityIndicator size="large" color={colors.accent} />
           </View>
         )}
         {!isPlaying && status !== "loading" && (

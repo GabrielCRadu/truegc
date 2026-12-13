@@ -60,7 +60,7 @@ const s = StyleSheet.create({
   ticket: { flexDirection: "row", borderRadius: RADIUS.block, overflow: "hidden", minHeight: 128 },
   // The shadow sits on a wrapper: the ticket itself clips its notches.
   lift: { borderRadius: RADIUS.block, boxShadow: SHADOW },
-  stub: { width: STUB, alignItems: "center", justifyContent: "center", backgroundColor: colors.text },
+  stub: { width: STUB, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent },
   big: { fontFamily: fonts.heading, fontSize: 36, lineHeight: 38, color: colors.onAccent },
   unit: { ...type.caption, color: colors.onAccent },
   tear: { position: "absolute", left: STUB - 2, top: 16, bottom: 16, justifyContent: "space-between" },

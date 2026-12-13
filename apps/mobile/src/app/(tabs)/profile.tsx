@@ -16,7 +16,7 @@ type Video = ProfileData["videos"][number];
 // Monochrome stamps: the fill and the border tell the states apart, with icon and word.
 const STATE: Record<ProfileVideoState, { label: string; icon: IconName; stamp: ViewStyle; fg: string }> = {
   CHECKING: { label: t.profile.state.checking, icon: "clock", stamp: { backgroundColor: "#E4E4E7", borderColor: "#E4E4E7" }, fg: colors.text },
-  SCORED: { label: t.profile.state.accepted, icon: "check", stamp: { borderColor: colors.text }, fg: colors.text },
+  SCORED: { label: t.profile.state.accepted, icon: "check", stamp: { borderColor: colors.accent }, fg: colors.accent },
   IN_FEED: { label: t.profile.state.inFeed, icon: "star", stamp: { backgroundColor: colors.accent, borderColor: colors.accent }, fg: colors.onAccent },
   REJECTED: { label: t.profile.state.rejected, icon: "x", stamp: { borderColor: colors.text, borderStyle: "dashed" }, fg: colors.text },
 };
@@ -195,7 +195,7 @@ const s = StyleSheet.create({
   avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
   initial: { ...type.title, color: colors.onAccent },
   stamp: { flexDirection: "row", alignItems: "center", gap: 6, height: 30, paddingHorizontal: 12, borderRadius: 15, borderWidth: 1.5 },
-  stats: { flexDirection: "row", backgroundColor: colors.text, borderRadius: RADIUS.block, padding: 20, boxShadow: SHADOW },
+  stats: { flexDirection: "row", backgroundColor: colors.accent, borderRadius: RADIUS.block, padding: 20, boxShadow: SHADOW },
   stat: { flex: 1 },
   statValue: { ...type.display, color: colors.onAccent },
   statLabel: { ...type.caption, color: "#B8B8BE" },

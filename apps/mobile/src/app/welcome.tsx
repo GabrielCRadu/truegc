@@ -4,7 +4,7 @@
 import Feather from "@expo/vector-icons/Feather";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { Image, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "../api";
 import { Button, ErrorView, H, Loading } from "../components/ui";
@@ -140,7 +140,7 @@ export default function Welcome() {
         <View style={s.form}>
           {!typing && (
             <View style={s.poster}>
-              <Text style={s.logo} accessibilityRole="header">trueGC</Text>
+              <Image source={require("../../assets/logo-lockup.png")} style={s.logo} resizeMode="contain" accessibilityRole="header" accessibilityLabel="trueGC" />
             </View>
           )}
 
@@ -203,18 +203,19 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 20, gap: 20 },
   form: { flex: 1, padding: 20, gap: 14 },
-  poster: { backgroundColor: colors.text, borderRadius: RADIUS.pill, paddingHorizontal: 24, paddingVertical: 16 },
-  logo: { ...type.hero, fontSize: 40, lineHeight: 46, color: colors.onAccent },
+  poster: { backgroundColor: colors.accent, alignItems: "center", borderRadius: RADIUS.pill, paddingHorizontal: 24, paddingVertical: 16 },
+  // The lockup file is 1371 x 284.
+  logo: { width: 212, height: 44 },
   input: { ...type.body, fontSize: 18, color: colors.text, backgroundColor: colors.surface, borderRadius: RADIUS.small, paddingHorizontal: 16, minHeight: 56, boxShadow: SHADOW },
   code: { ...type.display, textAlign: "center", letterSpacing: 8, minHeight: 72 },
   // Takes what is left of the screen and no more.
   terms: { flex: 1, minHeight: 0, backgroundColor: colors.surface, borderRadius: RADIUS.block, overflow: "hidden", boxShadow: SHADOW },
   termsText: { padding: 16, gap: 10 },
-  bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.text, marginTop: 9 },
+  bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent, marginTop: 9 },
   point: { ...type.body, fontSize: 15, lineHeight: 22, color: colors.text, flex: 1 },
   error: { flexDirection: "row", gap: 8, alignItems: "center" },
   check: { flexDirection: "row", gap: 12, alignItems: "center", minHeight: TOUCH },
-  checkNudge: { borderWidth: 2, borderColor: colors.text, borderRadius: RADIUS.small, padding: 10 },
-  box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: colors.text, alignItems: "center", justifyContent: "center" },
+  checkNudge: { borderWidth: 2, borderColor: colors.accent, borderRadius: RADIUS.small, padding: 10 },
+  box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: colors.accent, alignItems: "center", justifyContent: "center" },
   checkText: { ...type.caption, fontSize: 14, lineHeight: 19, color: colors.text, flex: 1 },
 });
