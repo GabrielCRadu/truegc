@@ -9,8 +9,42 @@ import type {
   User,
 } from "./types";
 
-// Phone needs the PC LAN IP, e.g. http://192.168.1.20:8787
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL || "http://localhost:8787").replace(/\/+$/, "");
+// Phone needs the PC LAN IP, e.g. http://192.168.1.20:8787. Several addresses
+// may be given, comma separated: an installed app cannot be edited on stage, so
+// it takes the first one that answers (hotspot, then USB with adb reverse).
+const ADDRESSES = (process.env.EXPO_PUBLIC_API_URL || "http://localhost:8787")
+  .split(",")
+  .map((u) => u.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+export let API_URL = ADDRESSES[0]!;
+
+async function answers(url: string): Promise<boolean> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 2500);
+  try {
+    return (await fetch(url + "/health", { signal: abort.signal })).ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+let picked: Promise<void> | null = null;
+function pickAddress(): Promise<void> {
+  if (ADDRESSES.length < 2) return Promise.resolve();
+  picked ??= (async () => {
+    for (const url of ADDRESSES) {
+      if (await answers(url)) {
+        API_URL = url;
+        return;
+      }
+    }
+    // Nothing answered: look again on the next request.
+    picked = null;
+  })();
+  return picked;
+}
 
 /** The API may hand out localhost urls (local file store); point them at the API host. */
 export function fixUrl(url: string): string {
@@ -30,6 +64,7 @@ export const clipUrl = (submissionId: string) => `${API_URL}/submissions/${submi
 const TIMEOUT_MS = 25_000; // the API itself retries flaky database calls
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  await pickAddress();
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
   let res: Response;
@@ -41,6 +76,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
     });
     text = await res.text();
+  } catch (err) {
+    // The network may have changed (cable instead of hotspot): pick again.
+    picked = null;
+    throw err;
   } finally {
     clearTimeout(timer);
   }
