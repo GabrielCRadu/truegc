@@ -1,5 +1,5 @@
 import Feather from "@expo/vector-icons/Feather";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, useEffect, useRef } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../i18n";
+import { delayFor } from "../retry";
 import { useReducedMotion } from "../motion";
 import { colors, RADIUS, SHADOW, TOUCH, type } from "../theme";
 
@@ -116,11 +117,21 @@ export function Loading() {
 
 export function ErrorView({ message, onRetry }: { message: string; onRetry: () => unknown }) {
   const [busy, setBusy] = useState(false);
+  const tries = useRef(0);
   const retry = async () => {
     setBusy(true);
     await onRetry();
     setBusy(false);
   };
+  // While this screen is up, look again on its own, less and less often.
+  useEffect(() => {
+    if (busy) return;
+    const id = setTimeout(() => {
+      tries.current++;
+      retry();
+    }, delayFor(tries.current + 2));
+    return () => clearTimeout(id);
+  }, [busy]);
   if (busy) return <Loading />;
   return (
     <View style={[s.center, { gap: 20, padding: 24 }]}>

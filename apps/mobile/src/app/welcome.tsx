@@ -3,8 +3,8 @@
 // (their text comes from the database).
 import Feather from "@expo/vector-icons/Feather";
 import { router } from "expo-router";
-import { useState } from "react";
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { useEffect, useState } from "react";
+import { Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "../api";
 import { Button, ErrorView, H, Loading } from "../components/ui";
@@ -22,6 +22,17 @@ export default function Welcome() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [nudge, setNudge] = useState(false);
+  const [typing, setTyping] = useState(false);
+
+  // With the keyboard up there is only room for the fields and the button.
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", () => setTyping(true));
+    const hidden = Keyboard.addListener("keyboardDidHide", () => setTyping(false));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
 
   if (!terms) return termsFailed ? <ErrorView message={t.common.network} onRetry={loadTerms} /> : <Loading />;
 
@@ -125,26 +136,33 @@ export default function Welcome() {
   return (
     <SafeAreaView style={s.root}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-          <View style={s.poster}>
-            <Text style={s.logo} accessibilityRole="header">trueGC</Text>
-          </View>
+        {/* One screen, no page scroll: only the terms scroll, the button stays in sight. */}
+        <View style={s.form}>
+          {!typing && (
+            <View style={s.poster}>
+              <Text style={s.logo} accessibilityRole="header">trueGC</Text>
+            </View>
+          )}
 
           {!returning && (
-            <View style={{ gap: 12 }}>
+            <View style={{ gap: 10 }}>
               <Field label={t.welcome.name} value={name} onChangeText={setName} autoComplete="name" autoCapitalize="words" maxLength={60} />
               <Field label={t.welcome.email} value={email} onChangeText={setEmail} autoComplete="email" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
             </View>
           )}
 
           <View style={s.terms}>
-            <H level="headline">{terms.title}</H>
-            {terms.points.map((p, i) => (
-              <View key={i} style={{ flexDirection: "row", gap: 10 }}>
-                <View style={s.bullet} />
-                <Text style={s.point}>{p}</Text>
-              </View>
-            ))}
+            {!typing && (
+              <ScrollView persistentScrollbar contentContainerStyle={s.termsText}>
+                <H level="headline">{terms.title}</H>
+                {terms.points.map((p, i) => (
+                  <View key={i} style={{ flexDirection: "row", gap: 10 }}>
+                    <View style={s.bullet} />
+                    <Text style={s.point}>{p}</Text>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
           </View>
 
           <Pressable
@@ -166,7 +184,7 @@ export default function Welcome() {
             onPress={returning ? agreeAgain : sendCode}
             disabled={busy}
           />
-        </ScrollView>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -184,11 +202,14 @@ function Field({ label, ...input }: { label: string } & TextInputProps) {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 20, gap: 20 },
-  poster: { backgroundColor: colors.text, borderRadius: RADIUS.pill, minHeight: 160, justifyContent: "flex-end", padding: 24, marginTop: 8 },
-  logo: { ...type.hero, fontSize: 64, lineHeight: 70, color: colors.onAccent },
+  form: { flex: 1, padding: 20, gap: 14 },
+  poster: { backgroundColor: colors.text, borderRadius: RADIUS.pill, paddingHorizontal: 24, paddingVertical: 16 },
+  logo: { ...type.hero, fontSize: 40, lineHeight: 46, color: colors.onAccent },
   input: { ...type.body, fontSize: 18, color: colors.text, backgroundColor: colors.surface, borderRadius: RADIUS.small, paddingHorizontal: 16, minHeight: 56, boxShadow: SHADOW },
   code: { ...type.display, textAlign: "center", letterSpacing: 8, minHeight: 72 },
-  terms: { backgroundColor: colors.surface, borderRadius: RADIUS.block, padding: 18, gap: 12, boxShadow: SHADOW },
+  // Takes what is left of the screen and no more.
+  terms: { flex: 1, minHeight: 0, backgroundColor: colors.surface, borderRadius: RADIUS.block, overflow: "hidden", boxShadow: SHADOW },
+  termsText: { padding: 16, gap: 10 },
   bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.text, marginTop: 9 },
   point: { ...type.body, fontSize: 15, lineHeight: 22, color: colors.text, flex: 1 },
   error: { flexDirection: "row", gap: 8, alignItems: "center" },

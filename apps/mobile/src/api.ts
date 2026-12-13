@@ -1,3 +1,4 @@
+import { withRetry } from "./retry";
 import type {
   Campaign,
   CreateSubmissionResponse,
@@ -63,7 +64,12 @@ export const clipUrl = (submissionId: string) => `${API_URL}/submissions/${submi
 // Festival networks are bad: never wait forever.
 const TIMEOUT_MS = 25_000; // the API itself retries flaky database calls
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/** Reads repeat on their own; a write only when the caller says it is safe. */
+function request<T>(path: string, init?: RequestInit, repeatable = !init?.method): Promise<T> {
+  return repeatable ? withRetry(() => once<T>(path, init)) : once<T>(path, init);
+}
+
+async function once<T>(path: string, init?: RequestInit): Promise<T> {
   await pickAddress();
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
@@ -93,7 +99,7 @@ export const api = {
   verifyCode: (input: { email: string; code: string; name: string; termsVersion: string }) =>
     request<User>("/auth/verify", { method: "POST", body: JSON.stringify(input) }),
   consent: (userId: string, termsVersion: string) =>
-    request<null>("/auth/consent", { method: "POST", body: JSON.stringify({ userId, termsVersion }) }),
+    request<null>("/auth/consent", { method: "POST", body: JSON.stringify({ userId, termsVersion }) }, true),
   campaigns: () => request<Campaign[]>("/campaigns?published=1"),
   quest: (id: string) => request<Quest>(`/quests/${id}`),
   terms: (lang: string) => request<Terms>(`/terms?lang=${lang}`),
@@ -101,11 +107,25 @@ export const api = {
   profile: (userId: string) => request<Profile>(`/users/${userId}/profile`),
   submission: (id: string) => request<Submission>(`/submissions/${id}`),
   createSubmission: (questId: string, attendeeId: string) =>
-    request<CreateSubmissionResponse>("/submissions", {
-      method: "POST",
-      body: JSON.stringify({ questId, attendeeId, contentType: "video/mp4" }),
+    // A repeat after a lost answer leaves one empty row, which no screen shows.
+    request<CreateSubmissionResponse>(
+      "/submissions",
+      { method: "POST", body: JSON.stringify({ questId, attendeeId, contentType: "video/mp4" }) },
+      true,
+    ),
+  done: (id: string) =>
+    withRetry(async () => {
+      try {
+        return await once<Submission>(`/submissions/${id}/done`, { method: "POST" });
+      } catch (err) {
+        // Refused because an earlier try already got through: that is success.
+        if (err instanceof ApiError && err.status === 409) {
+          const current = await once<Submission>(`/submissions/${id}`);
+          if (current.status !== "UPLOADED") return current;
+        }
+        throw err;
+      }
     }),
-  done: (id: string) => request<Submission>(`/submissions/${id}/done`, { method: "POST" }),
 };
 
 // Quests seen in the Quests tab, so the camera can show reminders without a refetch.
